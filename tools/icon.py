@@ -1,4 +1,4 @@
-"""Generate a 256px PNG and Windows ICO for the purple/mint marquee mark, no dependencies."""
+"""Generate a 256px PNG and Windows ICO for the purple/mint Overlay Studio mark, no dependencies."""
 from pathlib import Path
 import struct, zlib, math
 root=Path(__file__).resolve().parent.parent/'desktop'
@@ -16,9 +16,10 @@ def inside(x,y):
     t=max(0,1-math.hypot(x-42,y-20)/300)
     color=(int(12+35*t),int(13+19*t),int(20+54*t),255)
     if not rounded(x,y,11,11,245,245,40):color=(121,94,181,255)
-    # A, italic S and a mint divider, large enough for taskbar sizes.
-    for line in [(39,167,79,77),(79,77,118,167),(55,137,103,137)]:
-        if segment(x,y,*line,10):color=(248,248,253,255)
+    # O, italic S and a mint divider, large enough for taskbar sizes.
+    oval=((x-78)/34)**2+((y-123)/47)**2
+    inner=((x-78)/23)**2+((y-123)/36)**2
+    if oval<=1 and inner>=1:color=(248,248,253,255)
     if segment(x,y,121,176,143,74,5):color=(133,241,214,255)
     # Simplified italic S made of rounded, continuous strokes.
     points=[(209,84),(183,80),(168,88),(163,105),(174,117),(197,128),(203,141),(193,158),(175,166),(151,163)]

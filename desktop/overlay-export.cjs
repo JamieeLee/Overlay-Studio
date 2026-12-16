@@ -15,7 +15,7 @@ function visual(html){
  try{const p=JSON.parse(m[1]);return p.version===1&&Array.isArray(p.layers)&&p.layers.length<=100&&Number.isFinite(p.width)&&Number.isFinite(p.height)}catch{return false}
 }
 async function readExisting(output){
- const st=await fs.lstat(output);if(!st.isFile()||st.isSymbolicLink()||st.size>MAX)throw Error('Choose a regular Twitch Overlay visual HTML file.');
+ const st=await fs.lstat(output);if(!st.isFile()||st.isSymbolicLink()||st.size>MAX)throw Error('Choose a regular Overlay Studio visual HTML file.');
  return fs.readFile(output,'utf8');
 }
 async function writeOverlay(output,html,confirmReplace){

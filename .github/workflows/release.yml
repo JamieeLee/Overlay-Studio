@@ -83,5 +83,5 @@ jobs:
             echo "Release $tag already exists; refusing to replace a published build."
             exit 1
           fi
-          title="Twitch Overlay $tag"
+          title="Overlay Studio $tag"
           gh release create "$tag" desktop-release/* --target "$GITHUB_SHA" --title "$title" --notes-file "$RUNNER_TEMP/release-notes.md" --latest

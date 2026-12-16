@@ -17,11 +17,11 @@ $mint = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(13
 $font = New-Object System.Drawing.Font('Segoe UI', 70, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
 $italic = New-Object System.Drawing.Font('Segoe UI', 70, [System.Drawing.FontStyle]::Italic, [System.Drawing.GraphicsUnit]::Pixel)
 $format = [System.Drawing.StringFormat]::GenericTypographic.Clone()
-$w1 = $g.MeasureString('Twitch ', $font, 1000, $format).Width
-$w2 = $g.MeasureString('Overlay', $italic, 1000, $format).Width
+$w1 = $g.MeasureString('Overlay ', $font, 1000, $format).Width
+$w2 = $g.MeasureString('Studio', $italic, 1000, $format).Width
 $x = (1000 - $w1 - $w2 - 12) / 2
-$g.DrawString('Twitch', $font, $white, [single]$x, [single]20, $format)
-$g.DrawString('Overlay', $italic, $lavender, [single]($x+$w1+12), [single]20, $format)
+$g.DrawString('Overlay', $font, $white, [single]$x, [single]20, $format)
+$g.DrawString('Studio', $italic, $lavender, [single]($x+$w1+12), [single]20, $format)
 $g.FillRectangle($mint, [single]0, [single]146, [single]1000, [single]4)
 $bitmap.Save((Join-Path $root 'update-banner.bmp'), [System.Drawing.Imaging.ImageFormat]::Bmp)
 foreach ($obj in @($font,$italic,$white,$lavender,$mint,$bg,$format,$g,$bitmap)) { $obj.Dispose() }

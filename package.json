@@ -2,7 +2,7 @@
   "name": "twitch-overlay",
   "version": "1.2.0",
   "private": true,
-  "description": "Twitch Overlay suite for Twitch and OBS",
+  "description": "Overlay Studio — graphics and overlay creation for streamers",
   "author": "Jamie Linux",
   "license": "MIT",
   "main": "desktop/main.cjs",
@@ -20,7 +20,7 @@
   },
   "build": {
     "appId": "io.github.jamieelee.twitchoverlay",
-    "productName": "Twitch Overlay",
+    "productName": "Overlay Studio",
     "asar": true,
     "directories": {
       "output": "dist"
@@ -54,7 +54,8 @@
       ],
       "icon": "desktop/icon.ico",
       "artifactName": "Twitch_Overlay_Setup_${version}.${ext}",
-      "verifyUpdateCodeSignature": false
+      "verifyUpdateCodeSignature": false,
+      "executableName": "Twitch Overlay"
     },
     "nsis": {
       "oneClick": false,
@@ -62,7 +63,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Twitch Overlay",
+      "shortcutName": "Overlay Studio",
       "deleteAppDataOnUninstall": false,
       "include": "desktop/installer.nsh",
       "installerIcon": "desktop/icon.ico"

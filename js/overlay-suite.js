@@ -5,7 +5,7 @@
  const M=OverlayModel,field=el("suiteCode"),preview=el("suitePreview"),status=el("suiteStatus"),stage=el("suiteCanvas"),well=el("suiteCanvasWell"),space=el("suiteCanvasSpace"),limit=2*1024*1024;
  const props=[...document.querySelectorAll("[data-suite-prop]")],alignButtons=[...document.querySelectorAll("[data-suite-align]")],addButtons=[...document.querySelectorAll("[data-suite-add]")];
  const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; media-src data:; form-action \'none\'; base-uri \'none\'; frame-src \'none\'; object-src \'none\'">';
- let doc=M.create(),mode="visual",selected=null,name="Twitch Overlay.html",busy=false,newDraft=false,scale=1,drag=null,undo=[],redo=[],selectionBox=null,resizeBox=null;
+ let doc=M.create(),mode="visual",selected=null,name="Overlay Studio.html",busy=false,newDraft=false,scale=1,drag=null,undo=[],redo=[],selectionBox=null,resizeBox=null;
  const snap=()=>JSON.stringify({mode,doc,raw:mode==="custom"?field.value:""});
  let baseline=snap(),savedFile=null,selectedPart="",inspectorTab="properties",zoomChoice=0,motionPreview=[];
  const partNames={border:"Frame border",corners:"Corner accents",nameplate:"Nameplate",title:"Title text",panel:"Panel",subtitle:"Subtitle",leftScore:"Left score",rightScore:"Right score",rightTitle:"Right team",value:"Value",accent:"Accent",track:"Progress track",progress:"Progress fill"};
@@ -106,7 +106,7 @@
  function discard(){if(busy)return;restoreSnapshot(baseline);newDraft=false;paint("Edits discarded. Original files were not modified.")}
  function newOverlay(kind=el("suiteTemplate").value){
   if(typeof kind!=="string")kind=el("suiteTemplate").value;if(!replaceAllowed())return;
-  savedFile=null;selectedPart="";zoomChoice=0;mode="visual";doc=M.create(kind);selected=[...doc.layers].reverse().find(l=>!l.locked)?.id||null;undo=[];redo=[];name=(doc.name==="Untitled overlay"?"Twitch Overlay":doc.name)+".html";baseline=snap();newDraft=true;paint("New design · Save when ready.");
+  savedFile=null;selectedPart="";zoomChoice=0;mode="visual";doc=M.create(kind);selected=[...doc.layers].reverse().find(l=>!l.locked)?.id||null;undo=[];redo=[];name=(doc.name==="Untitled overlay"?"Overlay Studio":doc.name)+".html";baseline=snap();newDraft=true;paint("New design · Save when ready.");
  }
  function add(type,extra={}){
   if(busy||doc.layers.length>=100)return;

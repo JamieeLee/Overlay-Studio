@@ -24,7 +24,7 @@ const {normalizePreferences,restoreBounds,loadPreferences,savePreferences}=requi
 const {modes,supportedBackend,applyBackend,startupGuard,activeBackend,detectWindowsAdapters,automaticBackend,startupSelection,gpuIdentity,featureLabel,renderingSummary}=require('./graphics.cjs');
 // Explicitly isolate application settings, browser storage and single-instance lock
 // from the standalone Ad Overlay Studio, even when running from source.
-app.setName('Twitch Overlay');
+app.setName('Overlay Studio');
 const suiteProfile=path.join(app.getPath('appData'),'Twitch Overlay');
 mkdirSync(suiteProfile,{recursive:true});
 app.setPath('userData',suiteProfile);
@@ -220,7 +220,7 @@ function register(){
   if(raster&&!visual(html))throw Error('Image export requires a visual overlay project.');
   const size=outputSize?dimensions(outputSize):null;
   if(raster&&!size)throw Error('Choose an image resolution.');
-  const safe=assertDesignName((name||'Twitch Overlay.html').replace(/\.(html?|png|webp)$/i,'')+'.'+format,format);
+  const safe=assertDesignName((name||'Overlay Studio.html').replace(/\.(html?|png|webp)$/i,'')+'.'+format,format);
   const folder=path.join(app.getPath('documents'),'Twitch Overlay');await fs.mkdir(folder,{recursive:true});
   const chosen=await dialog.showSaveDialog(win,{title:'Save design',defaultPath:path.join(folder,safe),filters:[{name:format.toUpperCase(),extensions:format==='html'?['html','htm']:[format]}]});
   if(chosen.canceled||!chosen.filePath)return null;
@@ -233,7 +233,7 @@ function register(){
    // Do not overwrite an unrelated file when exporting a still image.
    try{await fs.writeFile(output,image,{flag:'wx',mode:0o600});saved=true}catch(e){if(e.code==='EEXIST')throw Error('Image already exists. Choose a new filename.');throw e}
   }else saved=await writeOverlay(output,html,async()=>{
-   const r=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Replace visual overlay'],defaultId:0,cancelId:0,message:'Replace '+path.basename(output)+'?',detail:'This updates the existing editable HTML file with the current design and output settings. Only Twitch Overlay visual exports can be replaced.'});
+   const r=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Replace visual overlay'],defaultId:0,cancelId:0,message:'Replace '+path.basename(output)+'?',detail:'This updates the existing editable HTML file with the current design and output settings. Only Overlay Studio visual exports can be replaced.'});
    return r.response===1;
   });
   if(!saved)return null;
@@ -324,7 +324,7 @@ function configureUpdater(){
 }
 const {installCloseGate}=require('./close-gate.cjs');
 function createWindow(){
- win=new BrowserWindow({width:1260,height:920,...restoreBounds(studioPrefs,screen.getAllDisplays()),minWidth:770,minHeight:620,title:'Twitch Overlay',backgroundColor:'#161321',autoHideMenuBar:false,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
+ win=new BrowserWindow({width:1260,height:920,...restoreBounds(studioPrefs,screen.getAllDisplays()),minWidth:770,minHeight:620,title:'Overlay Studio',backgroundColor:'#161321',autoHideMenuBar:false,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
  const send=command=>{if(win&&!win.isDestroyed())win.webContents.send('studio:command',command)};
  Menu.setApplicationMenu(Menu.buildFromTemplate(buildStudioMenu(send,()=>win?.close())));
  installZoom(win.webContents,send);
@@ -369,6 +369,6 @@ if(!ownsInstance)app.quit();else{
   app.setAppUserModelId('io.github.jamieelee.twitchoverlay');
   session.defaultSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
   store=new FileStore(app.getPath('userData'));await store.init();await loadChannel();await nightly.cleanNightlyCache();register();configureUpdater();createWindow();
- }).catch(()=>{dialog.showErrorBox('Twitch Overlay','Unable to start Studio.');app.quit()});
+ }).catch(()=>{dialog.showErrorBox('Overlay Studio','Unable to start Studio.');app.quit()});
  app.on('window-all-closed',()=>{if(!installing&&!restarting)app.quit()});
 }

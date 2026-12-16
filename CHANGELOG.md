@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Rebrand the full suite as Overlay Studio while retaining the existing installation identity, update feed and saved settings paths.
+
 - Consolidate navigation around Design Studio and Ad Designer, with Twitch pairing, OBS and ad setup in the Settings dialog.
 - Make saving and canvas/inspector commands follow the active workspace; reveal or drag saved designs contextually.
 - Group the design library by Live stream, Stream screens, Channel graphics and Social media, with 30 editable presets and destination-specific new artboards.
@@ -27,7 +29,7 @@
 - Add component-specific content, live appearance sliders and material finishes.
 - Separate output resolution from visual design, support custom resolutions and allow confirmed replacement of existing visual exports.
 
-- Establish Twitch Overlay as a Windows overlay creation and editing suite.
+- Establish Overlay Studio as a Windows overlay creation and editing suite.
 - Add a visual overlay designer with an artboard, layers, positioning, resizing, text, shapes, transparent camera frames and image objects.
 - Add editable webcam, gaming, starting-soon, BRB, ending and lower-third templates; share the existing animated text material library.
 - Embed editable layer metadata and shared rendering assets in exported OBS HTML; retain a separate custom-code editor for arbitrary HTML.

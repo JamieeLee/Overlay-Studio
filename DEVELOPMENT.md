@@ -1,6 +1,6 @@
 # Development
 
-Twitch Overlay is a Windows x64 Electron application. It uses its own application ID, application-data directory and update feeds.
+Overlay Studio is a Windows x64 Electron application. It uses its own application ID, application-data directory and update feeds.
 
 ## Branches
 
@@ -29,7 +29,7 @@ The EXE installer is generated under `dist/`. The GitHub Actions workflows build
 
 Application ID: `io.github.jamieelee.twitchoverlay`.
 
-On Windows, Electron userData and sessionData explicitly use `%APPDATA%\\Twitch Overlay` before initialization. Default marquee storage uses Documents / Twitch Overlay. The standalone Ad Overlay Studio profile is not read or migrated automatically. Imported marquee copies use exclusive file creation; linking original HTML requires explicit confirmation.
+On Windows, Electron userData and sessionData explicitly use `%APPDATA%\\Twitch Overlay` before initialization. Default marquee storage uses Documents / Twitch Overlay. The visible product name is Overlay Studio; the existing executable name, installer artifact names, application ID, update feed and storage paths are intentionally retained for in-place upgrades. The standalone Ad Overlay Studio profile is not read or migrated automatically. Imported marquee copies use exclusive file creation; linking original HTML requires explicit confirmation.
 
 Preserve the existing marquee runtime format and OBS file-path compatibility. Keep arbitrary HTML isolated in the static preview. Test close, update, graphics restart, import, save and discard behavior before promotion.
 

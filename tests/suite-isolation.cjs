@@ -2,7 +2,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=path.join(__dirname,'..'),main=fs.readFileSync(path.join(root,'desktop/main.cjs'),'utf8'),pkg=require('../package.json');
 assert.equal(pkg.name,'twitch-overlay');
 assert.equal(pkg.build.appId,'io.github.jamieelee.twitchoverlay');
-assert.equal(pkg.build.productName,'Twitch Overlay');
+assert.equal(pkg.build.productName,'Overlay Studio');
+assert.equal(pkg.build.win.executableName,'Twitch Overlay');
+assert.equal(pkg.build.nsis.shortcutName,'Overlay Studio');
+assert.match(main,/app\.setName\('Overlay Studio'\)/);
+assert.match(main,/title:'Overlay Studio'/);
 assert.equal(pkg.build.publish[0].repo,'Twitch-Overlay');
 assert.match(main,/path.join\(app.getPath\('appData'\),'Twitch Overlay'\)/);
 for(const key of ['userData','sessionData'])assert(main.indexOf("app.setPath('"+key+"',suiteProfile)")>=0&&main.indexOf("app.setPath('"+key+"',suiteProfile)")<main.indexOf('app.requestSingleInstanceLock()'));

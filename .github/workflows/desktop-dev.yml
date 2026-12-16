@@ -68,4 +68,4 @@ jobs:
           version=$(node -p 'require("./package.json").version')
           awk '/^## Unreleased$/{active=1;next} /^## /{if(active)exit} active' CHANGELOG.md > "$RUNNER_TEMP/ptr-notes.md"
           grep -Eq '^[-] ' "$RUNNER_TEMP/ptr-notes.md"
-          gh release create "v$version" ptr-release/* --target "$GITHUB_SHA" --prerelease --latest=false --title "Twitch Overlay PTR $version" --notes-file "$RUNNER_TEMP/ptr-notes.md"
+          gh release create "v$version" ptr-release/* --target "$GITHUB_SHA" --prerelease --latest=false --title "Overlay Studio PTR $version" --notes-file "$RUNNER_TEMP/ptr-notes.md"

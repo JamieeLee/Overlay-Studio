@@ -131,7 +131,7 @@ Function StudioUpdateSplash
   System::Call 'uxtheme::SetWindowTheme(p r0,w " ",w " ")'
   SendMessage $0 0x409 0 0x00D4EBA1
   SendMessage $0 0x2001 0 0x00434334
-  SendMessage $HWNDPARENT 0x000C 0 "STR:Updating Twitch Overlay"
+  SendMessage $HWNDPARENT 0x000C 0 "STR:Updating Overlay Studio"
   ; The active page covers the entire client area, including the old header.
   System::Call 'user32::SetWindowPos(p r1,p 0,i 0,i 0,i r12,i r13,i 0x50)'
   IntOp $3 $7 + $8
