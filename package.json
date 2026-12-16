@@ -1,14 +1,14 @@
 {
-  "name": "ad-overlay-studio",
+  "name": "twitch-overlay",
   "version": "1.2.0",
   "private": true,
-  "description": "Ad Overlay Studio for Twitch and OBS",
+  "description": "Twitch Overlay suite for Twitch and OBS",
   "author": "Jamie Linux",
   "license": "MIT",
   "main": "desktop/main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node tests/editor.cjs && node tests/runtime.cjs && node tests/desktop.cjs && node tests/update-channel.cjs && node tests/update-install.cjs && node tests/install-integrity.cjs && node tests/nightly-update.cjs && node tests/molten.cjs && node tests/display-motion.cjs && node tests/update-poll.cjs && node tests/obs-live.cjs",
+    "test": "node tests/editor.cjs && node tests/runtime.cjs && node tests/desktop.cjs && node tests/update-channel.cjs && node tests/update-install.cjs && node tests/install-integrity.cjs && node tests/nightly-update.cjs && node tests/molten.cjs && node tests/display-motion.cjs && node tests/update-poll.cjs && node tests/obs-live.cjs && node tests/overlay-suite.cjs",
     "dist": "python tools/icon.py && electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
@@ -19,8 +19,8 @@
     "electron-builder": "26.18.0"
   },
   "build": {
-    "appId": "io.github.jamieelee.adoverlaystudio",
-    "productName": "Ad Overlay Studio",
+    "appId": "io.github.jamieelee.twitchoverlay",
+    "productName": "Twitch Overlay",
     "asar": true,
     "directories": {
       "output": "dist"
@@ -39,7 +39,7 @@
       {
         "provider": "github",
         "owner": "JamieeLee",
-        "repo": "Twitch-Ad-Overlay",
+        "repo": "Twitch-Overlay",
         "releaseType": "release"
       }
     ],
@@ -53,7 +53,7 @@
         }
       ],
       "icon": "desktop/icon.ico",
-      "artifactName": "Ad_Overlay_Studio_Setup_${version}.${ext}",
+      "artifactName": "Twitch_Overlay_Setup_${version}.${ext}",
       "verifyUpdateCodeSignature": false
     },
     "nsis": {
@@ -62,7 +62,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Ad Overlay Studio",
+      "shortcutName": "Twitch Overlay",
       "deleteAppDataOnUninstall": false,
       "include": "desktop/installer.nsh",
       "installerIcon": "desktop/icon.ico"

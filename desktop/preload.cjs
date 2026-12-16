@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('studioDesktop',Object.freeze({
  onCloseRequested:fn=>{const h=()=>fn();ipcRenderer.on('studio:close-requested',h);return ()=>ipcRenderer.removeListener('studio:close-requested',h)},
  pick:(kind,start,name)=>call('pick',kind,start,name),
  defaultFolder:()=>call('default-folder'),
+ exportOverlay:(name,html)=>call('suite-export',name,html),
  read:id=>call('read',id),
  write:(id,text)=>call('write',id,text),
  child:(id,name,create)=>call('child',id,name,create),

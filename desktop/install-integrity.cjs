@@ -6,8 +6,8 @@ const {createReadStream}=disk;
 const fs=disk.promises;
 const path=require('node:path');
 const os=require('node:os');
-const BASE='https://github.com/JamieeLee/Twitch-Ad-Overlay/releases/download/';
-const REPO='JamieeLee/Twitch-Ad-Overlay',ARTIFACT='Ad-Overlay-Studio-Installation-Manifest';
+const BASE='https://github.com/JamieeLee/Twitch-Overlay/releases/download/';
+const REPO='JamieeLee/Twitch-Overlay',ARTIFACT='Twitch-Overlay-Installation-Manifest';
 const HEX=/^[a-f0-9]{64}$/;
 async function hashFile(file,algorithm='sha256'){
  const hash=createHash(algorithm);
@@ -20,7 +20,7 @@ function validPath(name){
 function validateManifest(m,version){
  if(!m||m.schema!==1||m.version!==version||!m.files||typeof m.files!=='object'||Array.isArray(m.files))throw Error('Invalid installation manifest.');
  const rows=Object.entries(m.files),seen=new Set();
- if(!rows.length||rows.length>2000||!HEX.test(m.files['resources/app.asar']||'')||!HEX.test(m.files['Ad Overlay Studio.exe']||''))throw Error('Incomplete installation manifest.');
+ if(!rows.length||rows.length>2000||!HEX.test(m.files['resources/app.asar']||'')||!HEX.test(m.files['Twitch Overlay.exe']||''))throw Error('Incomplete installation manifest.');
  for(const [name,hash] of rows){
   if(!validPath(name)||typeof hash!=='string'||!HEX.test(hash)||seen.has(name.toLowerCase()))throw Error('Invalid installation manifest entry.');
   seen.add(name.toLowerCase());
@@ -72,7 +72,7 @@ async function fetchNightlyManifest(version,command){
  }finally{await fs.rm(dir,{recursive:true,force:true})}
 }
 function releaseChecksum(info){
- const name='Ad_Overlay_Studio_Setup_'+info.version+'.exe';
+ const name='Twitch_Overlay_Setup_'+info.version+'.exe';
  const matches=url=>typeof url==='string'&&decodeURIComponent(new URL(url,'https://github.com/').pathname.split('/').pop())===name;
  const file=Array.isArray(info.files)?info.files.find(f=>matches(f.url)):null;
  const raw=file?.sha512||(!info.files?.length&&matches(info.path)?info.sha512:null);

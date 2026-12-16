@@ -83,7 +83,7 @@ async function downloadSelected(){
    ready=false;stagedVersion=null;releaseFile=null;releaseIntegrity=null;
    const expected=releaseChecksum(releaseCandidate);
    const files=await autoUpdater.downloadUpdate();
-   const name='Ad_Overlay_Studio_Setup_'+version+'.exe';
+   const name='Twitch_Overlay_Setup_'+version+'.exe';
    const file=Array.isArray(files)?files.find(p=>path.basename(p)===name):null;
    releaseIntegrity=await verifyRelease(file,expected);releaseFile=file;stagedVersion=version;publishReady();
   }
@@ -186,7 +186,17 @@ function register(){
   if(chosen.canceled||!chosen.filePaths.length)return null;
   const p=chosen.filePaths[0];await store.stat(p);return store.remember(p,kind==='directory'?'directory':'file')
  });
- handler('default-folder',async()=>{const folder=path.join(app.getPath('documents'),'Ad Overlay Studio');await fs.mkdir(folder,{recursive:true});return store.remember(folder,'directory')});
+ handler('default-folder',async()=>{const folder=path.join(app.getPath('documents'),'Twitch Overlay');await fs.mkdir(folder,{recursive:true});return store.remember(folder,'directory')});
+ handler('suite-export',async(name,html)=>{
+  if(typeof html!=='string'||Buffer.byteLength(html)>2*1024*1024||!html.trim())throw Error('Choose nonempty HTML up to 2 MB.');
+  const safe=assertName(name||'Twitch Overlay.html');
+  const chosen=await dialog.showSaveDialog(win,{title:'Export overlay HTML as a new file',defaultPath:path.join(app.getPath('documents'),safe),filters:[{name:'HTML',extensions:['html','htm']}]});
+  if(chosen.canceled||!chosen.filePath)return null;
+  const output=/\.html?$/i.test(chosen.filePath)?chosen.filePath:chosen.filePath+'.html';
+  assertName(path.basename(output));
+  try{await fs.writeFile(output,html,{flag:'wx',mode:0o600})}catch(e){if(e.code==='EEXIST')throw Error('File already exists. Export to a new filename; your original was not modified.');throw e}
+  return path.basename(output);
+ });
  handler('read',id=>store.read(id));handler('write',(id,t)=>store.write(id,t));
  handler('child',(id,n,c)=>store.child(id,n,c===true));handler('list',id=>store.list(id));
  handler('same',(a,b)=>store.same(a,b));handler('relative',(a,b)=>store.relative(a,b));
@@ -261,7 +271,7 @@ function configureUpdater(){
 }
 const {installCloseGate}=require('./close-gate.cjs');
 function createWindow(){
- win=new BrowserWindow({width:1260,height:920,...restoreBounds(studioPrefs,screen.getAllDisplays()),minWidth:770,minHeight:620,title:'Ad Overlay Studio',backgroundColor:'#161321',autoHideMenuBar:false,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
+ win=new BrowserWindow({width:1260,height:920,...restoreBounds(studioPrefs,screen.getAllDisplays()),minWidth:770,minHeight:620,title:'Twitch Overlay',backgroundColor:'#161321',autoHideMenuBar:false,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
  const send=command=>{if(win&&!win.isDestroyed())win.webContents.send('studio:command',command)};
  Menu.setApplicationMenu(Menu.buildFromTemplate(buildStudioMenu(send,()=>win?.close())));
  installZoom(win.webContents,send);
@@ -282,10 +292,11 @@ function createWindow(){
   try{persistPrefs()}catch{}
  });
  installCloseGate(win,()=>installing||restarting);
+ win.webContents.on('will-frame-navigate',(e,details)=>{if(details?.isMainFrame===false&&details.url!=='about:srcdoc')e.preventDefault()});
  win.webContents.on('will-navigate',(e,u)=>{if(u!==PAGE){e.preventDefault();if(allowedLink(u))void shell.openExternal(u)}});
  win.webContents.setWindowOpenHandler(({url})=>{if(url==='about:blank'||url===''){return {action:'allow',overrideBrowserWindowOptions:{autoHideMenuBar:true,webPreferences:{contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}}}}if(allowedLink(url))void shell.openExternal(url);return {action:'deny'}});
  win.webContents.on('did-create-window',child=>{child.webContents.on('will-navigate',e=>e.preventDefault());child.webContents.setWindowOpenHandler(()=>({action:'deny'}))});
- win.webContents.on('will-prevent-unload',e=>{const choice=dialog.showMessageBoxSync(win,{type:'warning',buttons:['Keep editing','Discard unsaved changes'],defaultId:0,cancelId:0,message:'There are unsaved marquee changes.'});if(choice===1)e.preventDefault()});
+ win.webContents.on('will-prevent-unload',e=>{const choice=dialog.showMessageBoxSync(win,{type:'warning',buttons:['Keep editing','Discard unsaved changes'],defaultId:0,cancelId:0,message:'There are unsaved overlay changes.'});if(choice===1)e.preventDefault()});
  win.on('closed',()=>{updatePoll.stop();win=null});
  win.loadFile(path.join(ROOT,'Setup.html'));
  if(app.isPackaged&&process.platform==='win32')updatePoll.start();
@@ -302,9 +313,9 @@ if(!ownsInstance)app.quit();else{
 
  app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.focus()}});
  app.whenReady().then(async()=>{
-  app.setAppUserModelId('io.github.jamieelee.adoverlaystudio');
+  app.setAppUserModelId('io.github.jamieelee.twitchoverlay');
   session.defaultSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
   store=new FileStore(app.getPath('userData'));await store.init();await loadChannel();await nightly.cleanNightlyCache();register();configureUpdater();createWindow();
- }).catch(()=>{dialog.showErrorBox('Ad Overlay Studio','Unable to start Studio.');app.quit()});
+ }).catch(()=>{dialog.showErrorBox('Twitch Overlay','Unable to start Studio.');app.quit()});
  app.on('window-all-closed',()=>{if(!installing&&!restarting)app.quit()});
 }

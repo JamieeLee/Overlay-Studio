@@ -18,7 +18,7 @@
    wrapper.append(list);content.append(wrapper);
   });
   const github=el("releaseNotesGitHub");
-  github.href=nightly?"https://github.com/JamieeLee/Twitch-Ad-Overlay/actions/workflows/nightly.yml?query=branch%3Anightly":"https://github.com/JamieeLee/Twitch-Ad-Overlay/releases/tag/v"+encodeURIComponent(version);
+  github.href=nightly?"https://github.com/JamieeLee/Twitch-Overlay/actions/workflows/nightly.yml?query=branch%3Anightly":"https://github.com/JamieeLee/Twitch-Overlay/releases/tag/v"+encodeURIComponent(version);
   github.textContent=nightly?"View nightly builds on GitHub ↗":"View release on GitHub ↗";
   dialog.showModal();
  }

@@ -7,7 +7,7 @@ root = Path(__file__).resolve().parent.parent
 version = (root / 'VERSION').read_text().strip()
 if not re.fullmatch(r'\d+\.\d+(?:\.\d+)?', version):
     raise SystemExit('Invalid VERSION')
-output = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else root / f'Ad_Overlay_Studio_v{version}.zip'
+output = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else root / f'Twitch_Overlay_v{version}.zip'
 files = [root / name for name in ('Setup.html', 'README.md', 'CHANGELOG.md', 'LICENSE', 'VERSION')]
 for folder, suffix in [('css', '.css'), ('js', '.js'), ('src', '.js'), ('src', '.html'), ('tests', '.cjs'), ('tests', '.txt'), ('tools', '.py'), ('desktop', '.cjs'), ('desktop', '.js')]:
     files.extend(sorted((root / folder).glob('*' + suffix)))

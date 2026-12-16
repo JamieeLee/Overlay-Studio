@@ -1,0 +1,13 @@
+/* General overlay workspace, separate from the ad marquee. */
+html[data-suite-workspace="overlays"] #saveProject,html[data-suite-workspace="overlays"] #discardProject,html[data-suite-workspace="overlays"] #projectState,html[data-suite-workspace="overlays"] #projectNote{display:none!important}
+#generalOverlayPanel{min-height:0;overflow:auto;padding:12px}
+#generalOverlayPanel[hidden]{display:none!important}
+.suiteIntro .actions{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
+.suiteIntro .actions label{min-width:180px;margin:0}
+.suiteIntro .actions select{display:block;width:100%}
+.suiteEditorGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.suiteEditorGrid article{min-width:0;display:flex;flex-direction:column}
+#suiteCode{width:100%;min-height:360px;flex:1;resize:vertical;font:13px/1.55 ui-monospace,Consolas,monospace;tab-size:2}
+.suitePreview{aspect-ratio:16/9;overflow:hidden;border:1px solid #555;background-color:#292934;background-image:conic-gradient(#353540 25%,#292934 0 50%,#353540 0 75%,#292934 0);background-size:24px 24px}
+.suitePreview iframe{display:block;width:100%;height:100%;border:0;pointer-events:none}
+@media(max-width:900px){.suiteEditorGrid{grid-template-columns:1fr}}

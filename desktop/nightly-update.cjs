@@ -6,7 +6,7 @@ const {createReadStream,existsSync}=require('node:fs');
 const {createHash}=require('node:crypto');
 const path=require('node:path');
 const os=require('node:os');
-const REPO='JamieeLee/Twitch-Ad-Overlay', ARTIFACT='Ad-Overlay-Studio-Unified-Nightly', EXE='Ad_Overlay_Studio_Nightly_Setup.exe';
+const REPO='JamieeLee/Twitch-Overlay', ARTIFACT='Twitch-Overlay-Unified-Nightly', EXE='Twitch_Overlay_Nightly_Setup.exe';
 const execute=promisify(execFile);
 function ghExecutable(){
  if(process.platform==='win32'){
@@ -47,7 +47,7 @@ async function sha256(file){
 }
 async function downloadNightly(run,command=gh){
  if(!run||!Number.isSafeInteger(run.id)||run.id<=0)throw Error('Invalid nightly run.');
- const dir=await fs.mkdtemp(path.join(os.tmpdir(),'ad-overlay-nightly-'));
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'twitch-overlay-nightly-'));
  try{
   await command(['run','download',String(run.id),'--repo',REPO,'--name',ARTIFACT,'--dir',dir]);
   const manifest=JSON.parse(await fs.readFile(path.join(dir,'nightly.json'),'utf8'));validateManifest(manifest,run);
@@ -62,7 +62,7 @@ async function downloadNightly(run,command=gh){
 async function cleanNightlyCache(keep=null,root=os.tmpdir()){
  let entries;try{entries=await fs.readdir(root,{withFileTypes:true})}catch{return}
  for(const entry of entries){
-  if(!entry.isDirectory()||!/^ad-overlay-nightly-[a-zA-Z0-9]{6}$/.test(entry.name))continue;
+  if(!entry.isDirectory()||!/^twitch-overlay-nightly-[a-zA-Z0-9]{6}$/.test(entry.name))continue;
   const dir=path.join(root,entry.name);
   if(keep&&path.resolve(dir)===path.resolve(keep))continue;
   try{

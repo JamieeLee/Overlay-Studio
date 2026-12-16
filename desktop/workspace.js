@@ -217,10 +217,10 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
  native.onCommand(cmd=>{
   if(cmd.startsWith("canvas-")){setZoom(cmd);return}
   switch(cmd){
-   case "import":el("linkSource").click();break;
-   case "save":if(!el("saveProject").disabled)el("saveProject").click();break;
-   case "discard":if(!el("discardProject").disabled)el("discardProject").click();break;
-   case "design":case "source":switchWorkspace(cmd);break;
+   case "import":if(activeWorkspace==="overlays")window.overlaySuite?.open();else el("linkSource").click();break;
+   case "save":if(activeWorkspace==="overlays")void window.overlaySuite?.export();else if(!el("saveProject").disabled)el("saveProject").click();break;
+   case "discard":if(activeWorkspace==="overlays")el("suiteDiscard").click();else if(!el("discardProject").disabled)el("discardProject").click();break;
+   case "overlays":case "design":case "source":switchWorkspace(cmd);break;
    case "connect":switchWorkspace("connect");selectSetupPage("OBS");break;
    case "properties":case "materials":switchWorkspace("design");showDock(cmd);break;
    case "toggle-dock":collapsed=!collapsed;paintDock();persist();break;

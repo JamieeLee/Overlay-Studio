@@ -166,7 +166,7 @@ async function saveLinked(test=false,interactive=true,newPair=false){
 }
 function discardEdits(){if(!baseline)return;clearTimeout(autoTimer);loading=true;try{applyDesign(baseline);needsUpgrade=false}finally{loading=false}projectStatus("Edits discarded. The saved HTML was not changed.")}
 function paintFinishDialog(){
- const dirty=dirtyProject(),busy=writing||loading;
+ const dirty=dirtyProject()||!!window.overlaySuite?.dirty(),busy=writing||loading||!!window.overlaySuite?.busy();
  el("finishNote").textContent=busy?"A save or load is in progress. Please keep Studio open.":dirty?"You have unsaved changes. Save or discard them before exiting. OBS keeps running.":"Are you sure you want to exit? Your saved overlay will keep running in OBS.";
  el("finishSave").hidden=!dirty;el("finishDiscard").hidden=!dirty;el("finishExit").hidden=dirty;
  for(const id of ["finishSave","finishDiscard","finishExit"])el(id).disabled=busy;
@@ -177,7 +177,7 @@ function requestFinish(){
 }
 function cancelFinish(){el("finishDialog").close();projectChanged()}
 async function finishEditor(){
- if(writing||loading||closing||dirtyProject())return;
+ if(writing||loading||closing||dirtyProject()||window.overlaySuite?.dirty()||window.overlaySuite?.busy())return;
  closing=true;el("finishDialog").close();clearTimeout(autoTimer);
  if(popupPreview&&!popupPreview.closed)popupPreview.close();
  clearLocalPreview();
@@ -204,13 +204,13 @@ el("saveProject").onclick=()=>saveLinked();el("createOffline").onclick=async()=>
 el("discardProject").onclick=()=>{if(confirm("Discard unsaved changes?"))discardEdits()};
 el("autoSave").onchange=()=>{storeProjectPrefs();projectChanged()};
 el("finishProject").onclick=requestFinish;
-el("finishSave").onclick=async()=>{if(!writing&&!loading&&await saveLinked()&&!dirtyProject())await finishEditor()};
-el("finishDiscard").onclick=()=>{if(writing||loading)return;discardEdits();void finishEditor()};
+el("finishSave").onclick=async()=>{if(writing||loading||window.overlaySuite?.busy())return;if(window.overlaySuite?.dirty()&&!await window.overlaySuite.export())return;if(dirtyProject()&&!await saveLinked())return;await finishEditor()};
+el("finishDiscard").onclick=()=>{if(writing||loading||window.overlaySuite?.busy())return;discardEdits();window.overlaySuite?.discard();void finishEditor()};
 el("finishExit").onclick=()=>void finishEditor();
 el("finishCancel").onclick=cancelFinish;
 el("finishDialog").addEventListener("cancel",e=>{e.preventDefault();cancelFinish()});
 window.studioDesktop?.onCloseRequested?.(requestFinish);
-function warnClose(e){if(!closing&&(dirtyProject()||writing||loading)){e.preventDefault();e.returnValue=""}}
+function warnClose(e){if(!closing&&(dirtyProject()||writing||loading||window.overlaySuite?.dirty()||window.overlaySuite?.busy())){e.preventDefault();e.returnValue=""}}
 window.addEventListener("beforeunload",warnClose);
 el("offline").onclick=e=>{if(linkedHandle){e.preventDefault();saveLinked(true)}else prepareSave(true)};
 el("upgradeLink").onclick=e=>{if(linkedHandle){e.preventDefault();saveLinked()}else prepareSave(false)};

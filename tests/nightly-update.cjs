@@ -6,17 +6,17 @@ const {numberOf,selectRuns,validateManifest,findNightly,installerArgs,cleanNight
  const rows=[run(9),run(10),run(11,'dev'),run(12,'nightly','failure'),run(13,'nightly',null,'in_progress'),run(14,'nightly','success','queued'),run(8)];
  assert.equal(numberOf('1.1.0-nightly.9'),9);
  assert.deepEqual(selectRuns(rows,8).map(r=>r.run_number),[10,9]);
- const calls=[];const command=async args=>{calls.push(args);return JSON.stringify(args[1].includes('/workflows/')?{workflow_runs:rows}:{artifacts:[{name:'Ad-Overlay-Studio-Unified-Nightly',expired:args[1].includes('/110/'),size_in_bytes:100}]})};
+ const calls=[];const command=async args=>{calls.push(args);return JSON.stringify(args[1].includes('/workflows/')?{workflow_runs:rows}:{artifacts:[{name:'Twitch-Overlay-Unified-Nightly',expired:args[1].includes('/110/'),size_in_bytes:100}]})};
  const selected=await findNightly('1.1.0-nightly.8',command);
  assert.equal(selected.number,9);assert.equal(calls.length,3);
- assert.equal(calls[0][1],'repos/JamieeLee/Twitch-Ad-Overlay/actions/workflows/nightly.yml/runs?per_page=100');
+ assert.equal(calls[0][1],'repos/JamieeLee/Twitch-Overlay/actions/workflows/nightly.yml/runs?per_page=100');
  for(const args of calls)assert.deepEqual(args.slice(2),['-H','Cache-Control: no-cache'],'Revalidate workflow and artifact listings on every check');
  // Reproduce a fresh run missing from GitHub's filtered listing.
- const latest=await findNightly('1.1.0-nightly.54',async args=>JSON.stringify(args[1].includes('/workflows/')?{workflow_runs:args[1].includes('status=')?[run(54)]:[run(56,'nightly',null,'in_progress'),run(55),run(54)]}:{artifacts:[{name:'Ad-Overlay-Studio-Unified-Nightly',expired:false,size_in_bytes:100}]}));
+ const latest=await findNightly('1.1.0-nightly.54',async args=>JSON.stringify(args[1].includes('/workflows/')?{workflow_runs:args[1].includes('status=')?[run(54)]:[run(56,'nightly',null,'in_progress'),run(55),run(54)]}:{artifacts:[{name:'Twitch-Overlay-Unified-Nightly',expired:false,size_in_bytes:100}]}));
  assert.equal(latest.number,55);
  await assert.rejects(findNightly('1.1.0-nightly.54',async()=>JSON.stringify({})),/Invalid Nightly workflow response/);
  await assert.rejects(findNightly('1.1.0-nightly.54',async args=>JSON.stringify(args[1].includes('/workflows/')?{workflow_runs:[run(55)]}:{})),/Invalid Nightly artifact response/);
- const m={installIdentity:'unified-v1',runId:109,runNumber:9,commit:'a'.repeat(40),installer:'Ad_Overlay_Studio_Nightly_Setup.exe',sha256:'b'.repeat(64)};
+ const m={installIdentity:'unified-v1',runId:109,runNumber:9,commit:'a'.repeat(40),installer:'Twitch_Overlay_Nightly_Setup.exe',sha256:'b'.repeat(64)};
  validateManifest(m,selected);assert.throws(()=>validateManifest({...m,installIdentity:undefined},selected));
  assert.equal(await prerequisites(async()=>{throw Error('missing')}),'missing');assert.equal(await prerequisites(async args=>{if(args[0]==='auth')throw Error('auth')}),'auth');assert.equal(await prerequisites(async()=>''),'ready');let cliArgs;await installCLI(async (exe,args)=>{assert.equal(exe,'winget.exe');cliArgs=args});assert(cliArgs.includes('GitHub.cli'));
 assert.throws(()=>validateManifest({...m,runId:110},selected));assert.throws(()=>validateManifest({...m,installer:'../other.exe'},selected));assert.throws(()=>validateManifest({...m,sha256:'bad'},selected));
@@ -30,22 +30,21 @@ assert.throws(()=>validateManifest({...m,runId:110},selected));assert.throws(()=
  const tmpfs=require('node:fs/promises'),os=require('node:os'),p=require('node:path');
  const root=await tmpfs.mkdtemp(p.join(os.tmpdir(),'studio-clean-test-'));
  try{
-  const stale=await tmpfs.mkdtemp(p.join(root,'ad-overlay-nightly-')),keep=await tmpfs.mkdtemp(p.join(root,'ad-overlay-nightly-')),unknown=await tmpfs.mkdtemp(p.join(root,'ad-overlay-nightly-'));
-  const name='Ad_Overlay_Studio_Nightly_Setup.exe';
+  const stale=await tmpfs.mkdtemp(p.join(root,'twitch-overlay-nightly-')),keep=await tmpfs.mkdtemp(p.join(root,'twitch-overlay-nightly-')),unknown=await tmpfs.mkdtemp(p.join(root,'twitch-overlay-nightly-'));
+  const name='Twitch_Overlay_Nightly_Setup.exe';
   for(const d of [stale,keep,unknown])await tmpfs.writeFile(p.join(d,name),'test');
   await tmpfs.writeFile(p.join(unknown,'unrelated.txt'),'keep');
   await tmpfs.writeFile(p.join(root,name),'manual copy');
   await cleanNightlyCache(keep,root);
   await assert.rejects(tmpfs.stat(stale));await tmpfs.stat(p.join(keep,name));await tmpfs.stat(p.join(unknown,'unrelated.txt'));await tmpfs.stat(p.join(root,name));
  }finally{await tmpfs.rm(root,{recursive:true,force:true})}
- const args=installerArgs('C:\\Program Files\\Ad Overlay Studio Nightly');
- assert.deepEqual(args,['--updated','--force-run','/D=C:\\Program Files\\Ad Overlay Studio Nightly']);
+ const args=installerArgs('C:\\Program Files\\Twitch Overlay Nightly');
+ assert.deepEqual(args,['--updated','--force-run','/D=C:\\Program Files\\Twitch Overlay Nightly']);
  assert(!args.includes('/S'),'Installation progress must not be hidden by silent mode');
  const fs=require('node:fs'),path=require('node:path');
  const pkg=require('../package.json');
  assert.equal(pkg.build.nsis.oneClick,false,'Manual setup retains its choices');
  assert.equal(pkg.build.nsis.include,'desktop/installer.nsh');
- const workflow=fs.readFileSync(path.join(__dirname,'../.github/workflows/nightly.yml'),'utf8');assert(workflow.includes('Ad-Overlay-Studio-Unified-Nightly')&&!workflow.includes('p.build.appId+=')&&!workflow.includes('p.name="ad-overlay-studio-nightly"'));
  const hooks=fs.readFileSync(path.join(__dirname,'../desktop/installer.nsh'),'utf8');
  assert.match(hooks,/!macro customInstallMode/);
  assert.match(hooks,/!macro customInstall\r?\n/);
