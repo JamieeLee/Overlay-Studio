@@ -25,7 +25,19 @@ const qhd=vm.runInContext("exportVisualOverlay(project)",ctx),restored=M.decode(
 assert.equal(restored.output.width,2560);assert.equal(restored.output.height,1440);assert.equal(JSON.stringify(restored.layers),before);
 scene.output=M.output({width:1925,height:1080});ctx.project=scene;assert.equal(M.decode(vm.runInContext("exportVisualOverlay(project)",ctx)).output.width,1925);
 assert.equal(M.component("goal",{progress:130}).progress,100);assert.equal(M.component("scoreboard",{right:"BLUE",rightValue:"2"}).rightValue,"2");
-const setup=read("Setup.html");assert(setup.includes('id="suitePreview" sandbox=""'));assert(setup.includes('id="suiteCanvas"'));assert(setup.includes('id="suiteMaterials"'));assert(setup.includes('id="suiteComponents"'));assert(setup.includes('id="suiteExportDialog"'));
+const cam=M.component("camera",{parts:{border:{style:"gold",border:14},corners:{style:"chrome",visible:false},nameplate:{style:"carbon",opacity:60},title:{material:"neon",font:"Georgia",size:52},invalid:{style:"gold"}}});
+assert.equal(cam.parts.border.style,"gold");assert.equal(cam.parts.nameplate.style,"carbon");assert.equal(cam.parts.title.font,"Georgia");assert(!cam.parts.invalid);assert.equal(cam.style,"neon");
+const composite=M.create("blank");composite.layers.push(cam,M.layer("image",{imageFit:"cover",imageX:15,imageY:80}));ctx.project=composite;
+const restoredParts=M.decode(vm.runInContext("exportVisualOverlay(project)",ctx));assert.deepEqual(restoredParts,composite);
+const layerNode=()=>({style:{},dataset:{},children:[],append(...nodes){this.children.push(...nodes)},set textContent(v){this.text=v}});
+const draw=vm.createContext({document:{createElement:layerNode},cssFontFamily:v=>v,looks:{classic:[null,null,{}],neon:[null,null,{fill:"tube"}]},setType(n,c){n.art=c}});
+vm.runInContext(read("js/overlay-render.js"),draw);draw.cam=cam;
+const rendered=vm.runInContext("renderOverlayLayer(cam,true)",draw);
+function flatten(n){return [n,...n.children.flatMap(flatten)]}
+const nodes=flatten(rendered),part=k=>nodes.find(n=>n.dataset.suitePart===k);
+assert.equal(part("border").style.maskComposite,"exclude");assert.equal(part("nameplate").style.opacity,"0.6");assert.equal(part("corners").style.display,"none");assert.equal(part("title").children[0].art.fx.font,"Georgia");assert.equal(part("title").children[0].art.fx.fill,"tube");assert.equal(rendered.style.background,"transparent");
+const setup=read("Setup.html");assert(setup.includes('id="suitePropertiesTab"'));assert(setup.includes('id="suiteMaterialsTab"'));assert(setup.includes('id="suiteFontDialog"'));assert(setup.includes('id="suiteDockResize"'));assert(setup.includes('id="suitePartPicker"'));
+assert(setup.includes('id="suitePreview" sandbox=""'));assert(setup.includes('id="suiteCanvas"'));assert(setup.includes('id="suiteMaterials"'));assert(setup.includes('id="suiteComponents"'));assert(setup.includes('id="suiteExportDialog"'));
 assert(setup.indexOf('data-workspace="overlays"')<setup.indexOf('data-workspace="design"'));assert(setup.indexOf('id="openPreferences"')<setup.indexOf('data-workspace="connect"'));assert(setup.includes('id="suiteDragSaved"'));assert(setup.includes('value="webp"'));assert(setup.includes('id="statusTwitch"'));
 const {dimensions}=require("../desktop/overlay-raster.cjs");assert.deepEqual(dimensions({width:1925,height:1080}),{width:1925,height:1080});assert.throws(()=>dimensions({width:9000,height:1080}));
 const pkg=require("../package.json");assert.equal(pkg.build.publish[0].repo,"Twitch-Overlay");assert.equal(pkg.build.appId,"io.github.jamieelee.twitchoverlay");

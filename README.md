@@ -14,8 +14,8 @@ For experimental builds, see [Development channels](#development-channels). No s
 
 1. Open **Overlays** and select a starter template, or start with a blank artboard.
 2. Select a ready-made component from the library: webcam frame, chat frame, lower third, social card, scoreboard, goal bar, banner or stream screen. Basic text, shapes and images are also available.
-3. Select a component to edit its labels, values, colors, finish, typography and appearance. Use the component controls and sliders rather than editing HTML.
-4. Arrange layers on the artboard. Drag to move and resize; hold Shift while resizing to retain proportions or Alt while dragging to bypass snapping. Reorder, hide, lock, duplicate or delete layers using Layers.
+3. Select a component to edit its labels, values, colors, finish, typography and appearance. Use **Properties** for compact controls and **Materials** for finishes and text art. Select the entire component or expand its parts in Layers to style individual elements. Use the font picker to browse installed and bundled fonts.
+4. Arrange layers on the artboard. Drag to move and resize; hold Shift while resizing to retain proportions or Alt while dragging to bypass snapping. Reorder, hide, lock, duplicate or delete layers using Layers. Drag image files onto the artboard, or use Image to import them; adjust fit and crop in Properties. Drag the inspector divider to resize it or collapse it for more canvas space.
 5. Select **Save overlay**, choose HTML (editable and animated), PNG or WebP (static images), and choose an output resolution or enter a custom size. The original layout remains editable and does not need rebuilding at another resolution.
 6. Drag the saved overlay directly into OBS Sources using **Drag to OBS**, or open the shared **Add to OBS** page. If the drop is not recognized, use **Show in Explorer** or add a Browser source for HTML / Image source for PNG or WebP manually. Set the HTML Browser source dimensions to the selected output resolution.
 

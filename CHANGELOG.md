@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Match the mature studio control palette and compact inspector; separate Properties and Materials, with a resizable and collapsible inspector.
+- Add individually selectable component parts with independent text art, finishes, colors, visibility and typography; retain whole-component styling.
+- Add searchable installed and bundled font selection, image drag-and-drop, fit and crop controls, and width/height sliders.
+
 - Reorder studio navigation and add shared Add to OBS and saved-file drag controls.
 - Add transparent PNG and WebP still-image export alongside editable animated HTML.
 - Keep Twitch and OBS connection indicators available across workspaces.
