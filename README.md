@@ -29,6 +29,14 @@ Reopen an exported visual overlay, choose **Save overlay**, select the new resol
 
 Different aspect ratios can preserve proportions with transparent margins (Fit), or stretch the artwork to fill the output. Fit is the default. Changing output resolution does not alter the saved layer coordinates.
 
+### Component library and effects
+
+Browse or search the Screens, Frames, Labels and Widgets categories. Starting Soon, BRB, Ending, Offline and Technical Difficulties are separate editable presets. Webcam and gameplay frames, guest nameplates, social handles, lower thirds, event cards, scoreboards and goals can be combined on one artboard.
+
+Select any unlocked object and open **Effects** to add neon glow, pulsing glow, fire, electric edge, light sweep or drop shadow. Effects stack independently of the material. For grouped components, select the entire component or an individual part. Change each effect's color, intensity and animation speed where applicable, toggle it off or remove it. HTML retains animations; PNG and WebP capture a still frame. The decorative fire and electric effects use local CSS and browser animations without external resources.
+
+Event cards, scores and goals are manually editable graphics, not automatically triggered Twitch alerts.
+
 ## Edit an existing overlay
 
 Select **Open HTML** and choose a previously exported Twitch Overlay visual document. Its artboard and editable layers are restored. Export changes to a new filename to preserve the original, or explicitly replace an existing visual export.

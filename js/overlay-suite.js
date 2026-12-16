@@ -14,8 +14,8 @@
  const partsOf=l=>M.partMap[l?.type]||[];
  const partValue=l=>({...l,opacity:100,visible:true,...(selectedPart==="nameplate"?{border:1,radius:5}:selectedPart==="corners"?{border:6}:{}),...l?.parts?.[selectedPart]});
  function setPart(l,key,value){const p={...l.parts?.[selectedPart],[key]:value};l.parts=M.normalizeLayer({...l,parts:{...l.parts,[selectedPart]:p}}).parts}
- function setTab(tab){inspectorTab=tab;el("suitePropertiesPane").hidden=tab!=="properties";el("suiteMaterialsPane").hidden=tab!=="materials";el("suitePropertiesTab").setAttribute("aria-pressed",String(tab==="properties"));el("suiteMaterialsTab").setAttribute("aria-pressed",String(tab==="materials"))}
- el("suitePropertiesTab").onclick=()=>setTab("properties");el("suiteMaterialsTab").onclick=()=>setTab("materials");
+ function setTab(tab){inspectorTab=tab;el("suitePropertiesPane").hidden=tab!=="properties";el("suiteMaterialsPane").hidden=tab!=="materials";el("suiteEffectsPane").hidden=tab!=="effects";el("suiteEffectsTab").setAttribute("aria-pressed",String(tab==="effects"));el("suitePropertiesTab").setAttribute("aria-pressed",String(tab==="properties"));el("suiteMaterialsTab").setAttribute("aria-pressed",String(tab==="materials"))}
+ el("suitePropertiesTab").onclick=()=>setTab("properties");el("suiteMaterialsTab").onclick=()=>setTab("materials");el("suiteEffectsTab").onclick=()=>setTab("effects");
  const dirty=()=>newDraft||snap()!==baseline;
  const current=()=>doc.layers.find(l=>l.id===selected);
  const note=t=>{status.textContent=t};
@@ -57,7 +57,7 @@
   const l=current(),list=el("suiteLayers");list.replaceChildren();el("suiteLayerCount").textContent=doc.layers.length;
   for(const item of [...doc.layers].reverse()){
    const row=document.createElement("div");row.className="suiteLayerRow";row.dataset.selected=String(item.id===selected);row.dataset.visible=String(item.visible);row.setAttribute("role","listitem");
-   const names={text:"T",rectangle:"▭",ellipse:"○",camera:"▣",image:"▧",lowerthird:"▰",social:"@",scoreboard:"▥",goal:"▤",banner:"▱",chatframe:"▯",screen:"▣"};
+   const names={text:"T",rectangle:"▭",ellipse:"○",line:"―",triangle:"△",diamond:"◇",hexagon:"⬡",arrow:"➜",ring:"◉",camera:"▣",image:"▧",lowerthird:"▰",social:"@",scoreboard:"▥",goal:"▤",banner:"▱",chatframe:"▯",screen:"▣"};
    const nameButton=button(names[item.type]+"  "+item.name,"suiteLayerName",()=>select(item.id),item.name);
    const eye=button(item.visible?"◉":"○","suiteLayerToggle",()=>{if(busy)return;remember();item.visible=!item.visible;paint("Layer visibility changed.")},item.visible?"Hide layer":"Show layer");
    const lock=button(item.locked?"🔒":"◇","suiteLayerToggle",()=>{if(busy)return;remember();item.locked=!item.locked;paint("Layer lock changed.")},item.locked?"Unlock layer":"Lock layer");
@@ -79,18 +79,19 @@
   const pv=partValue(l),isText=M.textParts.includes(selectedPart);el("suitePartTextControls").hidden=!isText;el("suitePartSurfaceControls").hidden=isText;el("suitePartTextRow").hidden=!isText;el("suitePartText").disabled=busy||!l||l.locked;el("suitePartText").value=l?.[partTextKeys[selectedPart]]||"";
   for(const p of partProps){p.disabled=busy||!l||l.locked||!selectedPart;const key=p.dataset.suitePartProp;if(["fill","accent","border","radius"].includes(key)){const show=selectedPart==="corners"?["accent","border"].includes(key):["track","progress"].includes(selectedPart)?["fill","accent","radius"].includes(key):selectedPart==="accent"?["accent","border","radius"].includes(key):true;p.closest("label").hidden=!show}if(p.type==="checkbox")p.checked=pv.visible!==false;else p.value=String(pv[p.dataset.suitePartProp]??"")}
   for(const o of document.querySelectorAll("[data-suite-part-value]"))o.textContent=String(pv[o.dataset.suitePartValue]??"");
-  el("suiteComponentProps").hidden=!component;el("suiteTextProps").hidden=l?.type!=="text";el("suiteShapeProps").hidden=!l||!["rectangle","ellipse"].includes(l.type);
+  el("suiteComponentProps").hidden=!component;el("suiteTextProps").hidden=l?.type!=="text";el("suiteShapeProps").hidden=!l||!M.shapes.includes(l.type);
   el("suiteScoreFields").hidden=l?.type!=="scoreboard";el("suiteGoalFields").hidden=l?.type!=="goal";el("suiteSubLabel").hidden=!!l&&["camera","chatframe","goal"].includes(l.type);el("suitePrimaryLabel").textContent=l?.type==="scoreboard"?"Left team":l?.type==="camera"?"Nameplate":"Title";
   for(const p of props){p.disabled=busy||!l||l.locked;if(l){const k=p.dataset.suiteProp;if(p.type==="range"&&["w","h"].includes(k))p.max=Math.max(k==="w"?doc.width:doc.height,l[k]);p.value=String(l[k]??"")}}
   for(const o of document.querySelectorAll("[data-suite-value]"))o.textContent=l?String(l[o.dataset.suiteValue]??""):"";
   for(const b of alignButtons)b.disabled=busy||!l||l.locked;for(const b of document.querySelectorAll(".suiteFontBrowse"))b.disabled=busy||!l||l.locked;
-  const textTarget=!!l&&(l.type==="text"||component&&(!selectedPart||isText)),surfaceTarget=!!l&&(["rectangle","ellipse"].includes(l.type)||component&&(!selectedPart||!isText));
+  const textTarget=!!l&&(l.type==="text"||component&&(!selectedPart||isText)),surfaceTarget=!!l&&(M.shapes.includes(l.type)||component&&(!selectedPart||!isText));
   const use=textTarget&&!l.locked&&!busy, surfaceUse=surfaceTarget&&!l.locked&&!busy;
   el("suiteMaterials").hidden=!textTarget;el("suiteComponentMaterials").hidden=!surfaceTarget;
   el("suiteMaterialHint").textContent=!l?"Select an object to view available materials.":l.locked?"Unlock the layer to apply materials.":selectedPart?"Apply to "+partNames[selectedPart]+".":component?"Apply a finish to the component or text art to its lettering.":l.type==="image"?"Images use crop and fit controls in Properties.":"Choose a material for the selected layer.";
   const chosenStyle=selectedPart?pv.style:partsOf(l).some(k=>!M.textParts.includes(k)&&l.parts?.[k]?.style&&l.parts[k].style!==l.style)?"":l?.style,chosenText=selectedPart?pv.material:partsOf(l).some(k=>M.textParts.includes(k)&&l.parts?.[k]?.material&&l.parts[k].material!==l.material)?"":l?.material;
   for(const b of el("suiteComponentMaterials").children){b.disabled=!surfaceUse;b.dataset.selected=String(surfaceUse&&chosenStyle===b.dataset.style)}
   for(const b of el("suiteMaterials").children){b.disabled=!use;b.dataset.selected=String(use&&chosenText===b.dataset.material)}
+  paintEffects();
  }
  function paint(msg){
   setTab(inspectorTab);
@@ -169,14 +170,35 @@
    p.onchange=()=>{if(before!==null){undo.push(before);if(undo.length>25)undo.shift();redo=[];before=null;paint("Property updated.")}};
   }else p.onchange=()=>{const l=current();if(!l||l.locked||busy)return;const k=p.dataset.suiteProp;change(()=>Object.assign(l,M.normalizeLayer({...l,[k]:p.value})))};
  }
- for(const [key,config] of Object.entries(M.library)){
-  const card=document.createElement("button");card.type="button";card.className="suiteComponentCard alt";card.title="Add "+config.name;
+ const category=el("suiteCategory"),librarySearch=el("suiteLibrarySearch");
+ function addPreset(key){if(busy||doc.layers.length>=100)return;change(()=>{const l=M.preset(key);l.x=(doc.width-l.w)/2;l.y=(doc.height-l.h)/2;doc.layers.push(l);selected=l.id;selectedPart=""},"Component added.")}
+ function filterLibrary(){const q=librarySearch.value.trim().toLowerCase();for(const card of el("suiteComponents").children)card.hidden=(category.value!=="All"&&card.dataset.category!==category.value)||!card.dataset.search.includes(q)}
+ for(const config of M.catalog){
+  const card=document.createElement("button");card.type="button";card.className="suiteComponentCard alt";card.title="Add "+config.name;card.dataset.category=config.category;card.dataset.search=(config.name+" "+config.category).toLowerCase();
   const thumb=document.createElement("div");thumb.className="suiteComponentPreview";
-  const mini=M.component(key,{x:0,y:0});const item=renderOverlayLayer(mini,false);item.style.setProperty("transform","scale("+Math.min(65/mini.w,30/mini.h)+")","important");thumb.append(item);
-  const label=document.createElement("span");label.textContent=config.name;card.append(thumb,label);
-  card.onclick=()=>{if(busy||doc.layers.length>=100)return;change(()=>{const l=M.component(key);l.x=(doc.width-l.w)/2;l.y=(doc.height-l.h)/2;doc.layers.push(l);selected=l.id},"Component added: "+config.name)};
-  el("suiteComponents").append(card);
+  const mini=M.preset(config.key,{x:0,y:0}),item=renderOverlayLayer(mini,false);item.style.setProperty("transform","scale("+Math.min(70/mini.w,36/mini.h)+")","important");thumb.append(item);
+  const label=document.createElement("span");label.textContent=config.name;card.append(thumb,label);card.onclick=()=>addPreset(config.key);el("suiteComponents").append(card);
  }
+ category.onchange=librarySearch.oninput=filterLibrary;
+ const effectLabels={glow:"Neon glow",pulse:"Pulsing glow",fire:"Fire",electric:"Electric edge",shimmer:"Light sweep",shadow:"Drop shadow"};
+ function effectList(l){return selectedPart?(l.parts?.[selectedPart]?.effects||[]):(l.effects||[])}
+ function setEffects(l,list){if(selectedPart)setPart(l,"effects",M.normalizeEffects(list));else l.effects=M.normalizeEffects(list)}
+ function paintEffects(){
+  const l=current(),target=el("suiteEffectTarget"),has=!!l&&M.components.includes(l.type),enabled=!!l&&!l.locked&&!busy;
+  el("suiteEffectTargetRow").hidden=!has;target.replaceChildren(...["",...partsOf(l)].map(k=>{const o=document.createElement("option");o.value=k;o.textContent=k?partNames[k]:"Entire component";return o}));target.value=selectedPart;target.disabled=!enabled;
+  const list=l?effectList(l):[],stack=el("suiteEffectStack");stack.replaceChildren();el("suiteEffectHint").textContent=!l?"Select an object first.":l.locked?"Unlock the layer to edit effects.":list.length?"Applied effects · "+list.length:"No effects applied.";
+  for(const b of el("suiteEffectChoices").children){b.disabled=!enabled||list.some(e=>e.kind===b.dataset.effect);b.dataset.selected=String(list.some(e=>e.kind===b.dataset.effect))}
+  for(const fx of list){
+   const box=document.createElement("section");box.className="suiteEffectItem";const top=document.createElement("div");top.className="suiteEffectHead";const title=document.createElement("strong");title.textContent=effectLabels[fx.kind];const toggle=button(fx.enabled?"On":"Off","alt",()=>change(()=>setEffects(l,list.map(e=>e.kind===fx.kind?{...e,enabled:!e.enabled}:e))),"Toggle effect");toggle.setAttribute("aria-pressed",String(fx.enabled));const remove=button("×","alt",()=>change(()=>setEffects(l,list.filter(e=>e.kind!==fx.kind))),"Remove effect");toggle.disabled=remove.disabled=!enabled;top.append(title,toggle,remove);box.append(top);
+   for(const [key,label,type,min,max] of [["color","Color","color"],["intensity","Intensity","range",0,100],["speed","Speed","range",10,200]]){
+    if(key==="speed"&&["glow","shadow"].includes(fx.kind))continue;
+    const row=document.createElement("label");row.textContent=label;const input=document.createElement("input");input.type=type;if(min!==undefined){input.min=min;input.max=max}input.value=fx[key];input.disabled=!enabled;const val=document.createElement("output");val.textContent=type==="range"?input.value:"";row.append(input,val);box.append(row);
+    let before=null;input.oninput=()=>{if(!enabled)return;if(before===null)before=JSON.stringify(doc);const next=effectList(l).map(e=>e.kind===fx.kind?{...e,[key]:type==="range"?Number(input.value):input.value}:e);setEffects(l,next);val.textContent=type==="range"?input.value:"";paintCanvas();actions()};input.onchange=()=>{if(before!==null){undo.push(before);if(undo.length>25)undo.shift();redo=[];before=null;paint("Effect updated.")}};
+   }stack.append(box);
+  }
+ }
+ el("suiteEffectTarget").onchange=e=>select(selected,e.target.value);
+ for(const kind of M.effectKinds){const b=button(effectLabels[kind],"alt",()=>{const l=current();if(!l||l.locked||busy||effectList(l).some(e=>e.kind===kind))return;change(()=>setEffects(l,[...effectList(l),{kind}]),"Effect added.")},effectLabels[kind]);b.dataset.effect=kind;el("suiteEffectChoices").append(b)}
  const finishes={classic:"Solid",glass:"Glass",neon:"Neon",gold:"Gold",carbon:"Carbon",ice:"Frost",ocean:"Ocean",molten:"Molten",chrome:"Chrome",minimal:"Minimal"};
  for(const [key,label] of Object.entries(finishes)){
   const b=document.createElement("button");b.type="button";b.className="suiteMaterial alt";b.dataset.style=key;const sw=document.createElement("div");sw.className="suiteMaterialSample";

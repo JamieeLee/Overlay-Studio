@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Expand the visual library to 22 categorized, searchable stream-ready presets, including distinct BRB, Ending, Offline and Technical Difficulties screens.
+- Add divider, triangle, diamond, hexagon, arrow and ring objects.
+- Add independently stackable glow, pulse, fire, electric, light-sweep and shadow effects, with per-component and per-part controls.
+
 - Separate canvas clicks from dragging: move unlocked components from any part, show a thin whole-object outline during movement, and preserve click-to-select behavior.
 
 - Match the mature studio control palette and compact inspector; separate Properties and Materials, with a resizable and collapsible inspector.
