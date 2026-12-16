@@ -51,7 +51,7 @@ def main():
     current = {"run_number": int(os.environ["GITHUB_RUN_NUMBER"]), "head_sha": os.environ["GITHUB_SHA"]}
     repo = os.environ["GITHUB_REPOSITORY"]
     url = f"https://api.github.com/repos/{repo}/actions/workflows/nightly.yml/runs?per_page=100"
-    request = urllib.request.Request(url, headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json", "User-Agent": "Ad-Overlay-Studio-CI", "Cache-Control": "no-cache"})
+    request = urllib.request.Request(url, headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json", "User-Agent": "Twitch-Overlay-CI", "Cache-Control": "no-cache"})
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
             runs = json.load(response)["workflow_runs"]
