@@ -1,13 +1,60 @@
-/* General overlay workspace, separate from the ad marquee. */
+/* General-purpose visual designer; uses the same dark docked workspace as ad design. */
 html[data-suite-workspace="overlays"] #saveProject,html[data-suite-workspace="overlays"] #discardProject,html[data-suite-workspace="overlays"] #projectState,html[data-suite-workspace="overlays"] #projectNote{display:none!important}
-#generalOverlayPanel{min-height:0;overflow:auto;padding:12px}
-#generalOverlayPanel[hidden]{display:none!important}
-.suiteIntro .actions{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
-.suiteIntro .actions label{min-width:180px;margin:0}
-.suiteIntro .actions select{display:block;width:100%}
-.suiteEditorGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
-.suiteEditorGrid article{min-width:0;display:flex;flex-direction:column}
+#generalOverlayPanel{min-height:0;min-width:0;padding:0!important;display:flex;flex-direction:column;overflow:hidden!important;background:#151621}
+#generalOverlayPanel[hidden],#generalOverlayPanel [hidden]{display:none!important}
+#generalOverlayPanel button,#generalOverlayPanel select,#generalOverlayPanel input,#generalOverlayPanel textarea{font-size:12px;border-radius:4px;margin:0;min-width:0}
+#generalOverlayPanel button{padding:5px 8px;line-height:1.25;min-height:28px;white-space:nowrap}
+#generalOverlayPanel input:not([type=checkbox]),#generalOverlayPanel select{padding:4px 6px;width:100%;height:29px}
+#generalOverlayPanel input[type=color]{padding:2px;width:100%}
+#generalOverlayPanel textarea{width:100%;padding:7px;resize:vertical}
+#generalOverlayPanel label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:#c0bed1;margin:0;min-width:0}
+.suiteToolbar,.suiteCanvasBar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:6px 9px;background:#222330;border-bottom:1px solid #414254;flex:none}
+.suiteToolbar label,.suiteCanvasBar label{flex-direction:row!important;align-items:center;white-space:nowrap}
+.suiteToolbar label select{min-width:130px}
+.suiteToolbarSpacer{flex:1}
+.suiteWorkspace{display:grid;grid-template-columns:minmax(145px,195px) minmax(0,1fr) minmax(245px,300px);flex:1;min-height:0;gap:1px;background:#414254}
+.suiteLeft,.suiteInspector{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:auto;background:#1a1b27}
+.suiteDockTitle{display:flex;justify-content:space-between;align-items:center;background:#222330;color:#efedf8;font-weight:600;letter-spacing:.02em;padding:8px 10px;border-block:1px solid #3a3b4d;font-size:12px}
+.suiteTools{padding:7px;display:grid;grid-template-columns:1fr;gap:4px}
+.suiteTools button{text-align:left;background:#272839;border-color:#414254}
+.suiteTools b{display:inline-block;text-align:center;width:19px;color:#c3a9ff;font-size:15px}
+.suiteLayers{flex:1;min-height:80px;overflow:auto;padding:4px}
+.suiteLayerRow{display:flex;align-items:center;gap:3px;padding:3px;border:1px solid transparent;border-radius:4px}
+.suiteLayerRow[data-selected="true"]{background:#35304a;border-color:#9471d0}
+.suiteLayerRow .suiteLayerName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;border:0;background:transparent;color:#e8e7f1}
+.suiteLayerRow .suiteLayerToggle{padding:3px 5px!important;background:transparent;border:0;font-size:11px!important;color:#bbb9ce}
+.suiteLayerRow[data-visible="false"] .suiteLayerName{opacity:.5}
+.suiteLayerActions{padding:7px;display:flex;gap:4px;flex-wrap:wrap;border-top:1px solid #414254}
+.suiteCenter{display:flex;flex-direction:column;min-width:0;min-height:0;background:#11111a}
+.suiteCanvasBar{font-size:11px;flex-wrap:wrap}
+.suiteCanvasBar strong{font-size:13px}
+#suiteCanvasSize{color:#a8a8bd}
+.suiteCanvasWell{flex:1;min-width:0;min-height:0;overflow:auto;display:flex;padding:24px;background:radial-gradient(ellipse at 50% 30%,#26263a,#12131d)}
+#suiteCanvasSpace{position:relative;flex:none;margin:auto;box-shadow:0 5px 22px #0009;outline:1px solid #59586a;overflow:visible}
+.suiteArtboard{position:absolute;top:0;left:0;transform-origin:top left;overflow:hidden;isolation:isolate;background-color:#262630;background-image:conic-gradient(#32323e 25%,#262630 0 50%,#32323e 0 75%,#262630 0);background-size:48px 48px;touch-action:none}
+.suite-edit-layer{cursor:move;user-select:none}
+.suite-edit-layer[data-locked="true"]{cursor:default}
+.suite-edit-layer>*{pointer-events:none}
+.suite-camera-label{font:500 21px system-ui,sans-serif;color:#c1b8d6;letter-spacing:2px}
+.suiteSelection{position:absolute;border:2px solid #a970ff;outline:1px solid #111;pointer-events:none;box-sizing:border-box;z-index:10000}
+.suiteResize{pointer-events:auto;position:absolute;right:-8px;bottom:-8px;width:16px;height:16px;background:#fff;border:2px solid #a970ff;cursor:nwse-resize}
+.suiteCanvasFooter,.suiteStatusBar{flex:none;padding:6px 9px;background:#20202d;border-top:1px solid #414254;color:#b7b5ca;font-size:11px}
+.suiteInspectorBody{padding:8px;display:grid;gap:7px}
+.suiteInspectorBody .suiteDockTitle{margin:7px -8px;padding:6px 8px}
+.suiteFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.suiteAlign{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:7px 0}
+.suiteAlign button{padding:4px!important;font-size:10px!important}
+#suiteTextProps,#suiteShapeProps{display:grid;gap:5px}
+.suiteMaterialHint{font-size:11px;color:#aaa8be;padding:7px 9px;margin:0!important}
+.suiteMaterials{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:6px}
+.suiteMaterial{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:55px!important;overflow:hidden;background:#141521;border:1px solid #414254}
+.suiteMaterial[data-selected="true"]{border-color:#a970ff!important;background:#312845}
+.suiteMaterial span{font-size:10px;color:#d5d3e6;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.suiteMaterial .fx{position:relative}
+.suiteEditorGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px;flex:1;overflow:auto;min-height:0}
+.suiteEditorGrid article{min-width:0;display:flex;flex-direction:column;background:#1a1b27}
 #suiteCode{width:100%;min-height:360px;flex:1;resize:vertical;font:13px/1.55 ui-monospace,Consolas,monospace;tab-size:2}
 .suitePreview{aspect-ratio:16/9;overflow:hidden;border:1px solid #555;background-color:#292934;background-image:conic-gradient(#353540 25%,#292934 0 50%,#353540 0 75%,#292934 0);background-size:24px 24px}
 .suitePreview iframe{display:block;width:100%;height:100%;border:0;pointer-events:none}
-@media(max-width:900px){.suiteEditorGrid{grid-template-columns:1fr}}
+@media(max-width:1000px){.suiteWorkspace{grid-template-columns:140px minmax(0,1fr) 245px}.suiteToolbar button{padding:4px 6px!important}.suiteMaterials{grid-template-columns:1fr}}
+@media(max-width:760px){.suiteWorkspace{grid-template-columns:112px minmax(0,1fr) 200px}.suiteCanvasWell{padding:12px}.suiteEditorGrid{grid-template-columns:1fr}}

@@ -1,6 +1,6 @@
 # Twitch Overlay
 
-Twitch Overlay is a Windows desktop application for creating, editing and testing Twitch stream overlays for OBS Studio. Create general-purpose HTML browser sources or configure Twitch-aware ad marquees using the integrated designer.
+Twitch Overlay is a Windows desktop application for creating, editing and testing Twitch stream overlays for OBS Studio. Create visual browser-source overlays and Twitch-aware ad marquees in one integrated studio. The visual designer includes an artboard, layers, object tools, properties and the shared text material library.
 
 ## Download and install
 
@@ -12,18 +12,21 @@ For experimental builds, see [Development channels](#development-channels). No s
 
 ## Create an overlay
 
-1. Open **Overlays**.
-2. Choose a starter design: Blank canvas, Starting soon, Be right back, Stream ending or Lower third.
-3. Select **New overlay**.
-4. Edit the HTML, CSS or JavaScript and review the static preview.
-5. Select **Export HTML** and save the overlay to a new file.
-6. In OBS, add a **Browser** source, enable **Local file**, choose the exported HTML and set the dimensions for your scene.
+1. Open **Overlays** and select a template: Blank canvas, Webcam frame, Gaming overlay, Starting soon, Be right back, Stream ending or Lower third.
+2. Select **New** to create an editable layered document.
+3. Add text, rectangles, ellipses, camera frames or images from the object tools.
+4. Select an object on the canvas or in Layers. Drag to position it and drag its corner handle to resize. Hold Shift while resizing to preserve the aspect ratio; hold Alt to bypass snapping.
+5. Use Properties to adjust dimensions, position, rotation, opacity, typography, fill and border. Apply shared text materials using the material library.
+6. Reorder, duplicate, hide or lock layers as needed. Use Undo and Redo to revise changes.
+7. Select **Export HTML**. In OBS, add a **Browser** source, enable **Local file**, select the exported HTML and set its dimensions to match the canvas.
 
-The preview displays inline HTML and CSS without executing JavaScript or loading external resources. Test trusted interactive overlays in OBS. Keep any relative assets alongside the exported file.
+Camera frames have transparent centers; position the OBS camera underneath the overlay in the source list. Supported images are embedded in the exported file. Keep the complete HTML file private if it contains private information.
 
 ## Edit an existing overlay
 
-Open **Overlays → Import HTML**, select an existing HTML file and make the desired changes. Export to a new filename to preserve the original. Update the corresponding OBS Browser source to use the new file when ready.
+Select **Open HTML** and choose a previously exported Twitch Overlay visual document. Its artboard and editable layers are restored. Export changes to a new filename to preserve the original.
+
+Third-party or hand-written HTML opens in **Custom HTML** mode. Use the source editor for HTML, CSS and JavaScript changes. The static preview does not execute scripts or load external resources; test trusted interactive overlays in OBS. Arbitrary HTML is not automatically converted to visual layers. Keep any relative assets alongside its exported file.
 
 ## Configure an ad marquee
 

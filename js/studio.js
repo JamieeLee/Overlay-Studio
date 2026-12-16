@@ -8,7 +8,7 @@ function switchWorkspace(name){
  for(const panel of document.querySelectorAll("[data-panel]"))panel.hidden=panel.dataset.panel!==name;
  for(const btn of document.querySelectorAll("[data-workspace]")){const selected=btn.dataset.workspace===name;btn.setAttribute("aria-pressed",String(selected));if(selected)btn.setAttribute("aria-current","step");else btn.removeAttribute("aria-current")}
  el("passLength").textContent="("+config().seconds+"s)";
- if(name==="design")requestAnimationFrame(()=>{window.studioWorkspace?.layoutCanvas();sample();window.studioWorkspace?.scheduleReflow()});else stopInlinePreview();
+ if(name==="design")requestAnimationFrame(()=>{window.studioWorkspace?.layoutCanvas();sample();window.studioWorkspace?.scheduleReflow()});else {stopInlinePreview();if(name==="overlays")requestAnimationFrame(()=>window.overlaySuite?.fit())}
  try{localStorage.setItem("jamie.overlay.workspace",name)}catch{}
  for(const panel of document.querySelectorAll("[data-panel]"))if(!panel.hidden)panel.scrollTop=0;
  window.scrollTo({top:0,behavior:"instant"});
