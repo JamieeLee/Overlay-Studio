@@ -44,7 +44,7 @@
   selectionBox?.remove();selectionBox=null;resizeBox=null;for(const n of stage.querySelectorAll("[data-part-selected]"))delete n.dataset.partSelected;const l=current();if(!l||!l.visible)return;
   if(selectedPart){const node=[...stage.children].find(n=>n.dataset.layerId===l.id);for(const n of node?.querySelectorAll("[data-suite-part]")||[])if(n.dataset.suitePart===selectedPart)n.dataset.partSelected="true";return}
   selectionBox=document.createElement("div");selectionBox.className="suiteSelection";
-  if(!l.locked&&!busy){resizeBox=document.createElement("div");resizeBox.className="suiteResize";resizeBox.dataset.resize=l.id;resizeBox.title="Drag to resize";selectionBox.append(resizeBox)}
+  if(!l.locked&&!busy&&!stage.dataset.dragging){resizeBox=document.createElement("div");resizeBox.className="suiteResize";resizeBox.dataset.resize=l.id;resizeBox.title="Drag to resize";selectionBox.append(resizeBox)}
   stage.append(selectionBox);selectionGeometry();
  }
  function paintCanvas(){
@@ -206,21 +206,47 @@
  function travel(from,to){if(busy||mode!=="visual"||!from.length)return;to.push(JSON.stringify(doc));doc=M.normalize(JSON.parse(from.pop()));if(!current())selected=null;paint("History restored.")}
  el("suiteUndo").onclick=()=>travel(undo,redo);el("suiteRedo").onclick=()=>travel(redo,undo);el("suiteZoom").onchange=fit;
  stage.onpointerdown=e=>{
-  if(busy||mode!=="visual"||e.button!==0)return;
+  if(busy||mode!=="visual"||e.button!==0||drag)return;
   const resize=e.target.closest("[data-resize]"),hit=e.target.closest("[data-layer-id]"),id=resize?.dataset.resize||hit?.dataset.layerId;
-  if(!id){select(null);return}const hitPart=e.target.closest("[data-suite-part]")?.dataset.suitePart;if(!resize&&id===selected&&hitPart&&partsOf(current()).includes(hitPart)){select(id,hitPart);e.preventDefault();return}select(id);const l=current();if(!l||l.locked||!l.visible)return;
-  e.preventDefault();stage.setPointerCapture(e.pointerId);drag={id,resize:!!resize,x:e.clientX,y:e.clientY,original:{...l},before:JSON.stringify(doc),moved:false};
+  if(!id){select(null);return}
+  const l=doc.layers.find(item=>item.id===id);if(!l||!l.visible)return;
+  const hitPart=e.target.closest("[data-suite-part]")?.dataset.suitePart;
+  const clickPart=!resize&&id===selected&&partsOf(l).includes(hitPart)?hitPart:"";
+  const previous={id:selected,part:selectedPart};
+  // Select a new object immediately, but defer part selection until a stationary click ends.
+  // This allows a press on ANY visible part to become a whole-component drag.
+  if(id!==selected)select(id);
+  e.preventDefault();
+  if(l.locked){select(id,clickPart);return}
+  stage.setPointerCapture(e.pointerId);
+  drag={id,pointerId:e.pointerId,resize:!!resize,clickPart,previous,x:e.clientX,y:e.clientY,original:{...l},before:JSON.stringify(doc),moved:false};
  };
  stage.onpointermove=e=>{
-  if(!drag)return;const l=current();if(!l||l.id!==drag.id)return;
-  let dx=(e.clientX-drag.x)/scale,dy=(e.clientY-drag.y)/scale;if(Math.abs(dx)+Math.abs(dy)<1&&!drag.moved)return;
-  drag.moved=true;const grid=el("suiteSnap").checked&&!e.altKey?8:1,round=n=>Math.round(n/grid)*grid;
-  if(drag.resize){const a=-l.rotation*Math.PI/180;const localX=dx*Math.cos(a)-dy*Math.sin(a),localY=dx*Math.sin(a)+dy*Math.cos(a);l.w=Math.max(8,Math.min(7680,round(drag.original.w+localX)));l.h=Math.max(8,Math.min(7680,round(drag.original.h+localY)));if(e.shiftKey){l.h=Math.min(7680,Math.max(8,Math.round(l.w*drag.original.h/drag.original.w)))}}
+  if(!drag||e.pointerId!==drag.pointerId)return;
+  const l=doc.layers.find(item=>item.id===drag.id);if(!l||l.locked||!l.visible)return;
+  const sx=e.clientX-drag.x,sy=e.clientY-drag.y;
+  // Use screen pixels, not artboard units: the click/drag threshold stays the same at every zoom.
+  if(!drag.moved&&Math.hypot(sx,sy)<3)return;
+  if(!drag.moved){
+   drag.moved=true;
+   if(selected!==l.id||selectedPart)select(l.id);
+   stage.dataset.dragging=drag.resize?"resize":"move";
+   paintSelection();
+  }
+  const dx=sx/scale,dy=sy/scale,grid=el("suiteSnap").checked&&!e.altKey?8:1,round=n=>Math.round(n/grid)*grid;
+  if(drag.resize){const a=-drag.original.rotation*Math.PI/180;const localX=dx*Math.cos(a)-dy*Math.sin(a),localY=dx*Math.sin(a)+dy*Math.cos(a);l.w=Math.max(8,Math.min(7680,round(drag.original.w+localX)));l.h=Math.max(8,Math.min(7680,round(drag.original.h+localY)));if(e.shiftKey){l.h=Math.min(7680,Math.max(8,Math.round(l.w*drag.original.h/drag.original.w)))}}
   else{l.x=Math.max(-7680,Math.min(7680,round(drag.original.x+dx)));l.y=Math.max(-7680,Math.min(7680,round(drag.original.y+dy)))}
   const node=[...stage.children].find(n=>n.dataset.layerId===l.id);if(node)Object.assign(node.style,{left:l.x+"px",top:l.y+"px",width:l.w+"px",height:l.h+"px"});selectionGeometry();
  };
- function finishDrag(cancel=false){if(!drag)return;const d=drag;drag=null;if(cancel){doc=M.normalize(JSON.parse(d.before));paint();return}if(d.moved){undo.push(d.before);if(undo.length>25)undo.shift();redo=[];paint("Layer transformed.")}}
- stage.onpointerup=()=>finishDrag();stage.onpointercancel=()=>finishDrag(true);stage.onlostpointercapture=()=>finishDrag();
+ function finishDrag(e,cancel=false){
+  if(!drag||e&&e.pointerId!==drag.pointerId)return;
+  const d=drag;drag=null;delete stage.dataset.dragging;
+  if(cancel){doc=M.normalize(JSON.parse(d.before));selected=d.previous.id;selectedPart=d.previous.part;paint();return}
+  if(!d.moved){select(d.id,d.resize?"":d.clickPart);return}
+  if(JSON.stringify(doc)!==d.before){undo.push(d.before);if(undo.length>25)undo.shift();redo=[]}
+  paint(d.resize?"Layer resized.":"Layer moved.");
+ }
+ stage.onpointerup=e=>finishDrag(e);stage.onpointercancel=e=>finishDrag(e,true);stage.onlostpointercapture=e=>finishDrag(e,true);
  document.addEventListener("keydown",e=>{if(mode!=="visual"||busy||typeof activeWorkspace==="undefined"||activeWorkspace!=="overlays"||e.target.closest?.("input,textarea,select,button,[contenteditable]"))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();travel(e.shiftKey?redo:undo,e.shiftKey?undo:redo);return}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();travel(redo,undo);return}const l=current();if(!l||l.locked)return;if(selectedPart&&e.key!=="Delete")return;if(e.key==="Delete"){e.preventDefault();if(selectedPart)change(()=>setPart(l,"visible",false),"Element hidden.");else el("suiteDelete").click()}const offsets={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};if(offsets[e.key]){e.preventDefault();const [x,y]=offsets[e.key];change(()=>{Object.assign(l,M.normalizeLayer({...l,x:l.x+x*(e.shiftKey?10:1),y:l.y+y*(e.shiftKey?10:1)}))})}});
  field.oninput=()=>{preview.srcdoc="<!doctype html>"+policy+field.value;actions();note("Unsaved custom-code edits.")};
  el("suiteNew").onclick=newOverlay;el("suiteOpen").onclick=open;el("suiteFile").onchange=async e=>{try{await importFile(e.target.files?.[0])}finally{e.target.value=""}};

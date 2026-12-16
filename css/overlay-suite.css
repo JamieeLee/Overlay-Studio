@@ -138,3 +138,15 @@ html[data-suite-workspace="connect"][data-suite-setup-page="Source"] #saveProjec
 #suiteVisual[data-inspector-hidden=true] :is(#suiteDockResize,.suiteInspector){display:none}
 #generalOverlayPanel .suiteDockTabs #suiteHideInspector{flex:0 0 auto}
 @media(max-width:1000px){#suiteVisual{grid-template-columns:140px minmax(0,1fr) 5px minmax(200px,min(var(--suite-inspector-width,300px),38vw))}#suiteVisual[data-inspector-hidden=true]{grid-template-columns:140px minmax(0,1fr)}}
+
+/* Moving and selecting are separate gestures. The outline never intercepts a drag. */
+.studio-desktop #generalOverlayPanel .suite-edit-layer:not([data-locked=true]),
+.studio-desktop #generalOverlayPanel .suite-edit-layer:not([data-locked=true]) [data-suite-part]{cursor:grab}
+.studio-desktop #generalOverlayPanel .suite-edit-layer[data-locked=true],
+.studio-desktop #generalOverlayPanel .suite-edit-layer[data-locked=true] [data-suite-part]{cursor:default}
+.studio-desktop #generalOverlayPanel #suiteCanvas[data-dragging=move],
+.studio-desktop #generalOverlayPanel #suiteCanvas[data-dragging=move] *{cursor:grabbing!important}
+.studio-desktop #generalOverlayPanel #suiteCanvas[data-dragging=resize],
+.studio-desktop #generalOverlayPanel #suiteCanvas[data-dragging=resize] *{cursor:nwse-resize!important}
+.studio-desktop #generalOverlayPanel #suiteCanvas[data-dragging] .suiteSelection{border-style:solid;pointer-events:none}
+.studio-desktop #generalOverlayPanel .suiteResize{cursor:nwse-resize;touch-action:none}

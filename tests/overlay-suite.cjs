@@ -42,3 +42,24 @@ assert(setup.indexOf('data-workspace="overlays"')<setup.indexOf('data-workspace=
 const {dimensions}=require("../desktop/overlay-raster.cjs");assert.deepEqual(dimensions({width:1925,height:1080}),{width:1925,height:1080});assert.throws(()=>dimensions({width:9000,height:1080}));
 const pkg=require("../package.json");assert.equal(pkg.build.publish[0].repo,"Twitch-Overlay");assert.equal(pkg.build.appId,"io.github.jamieelee.twitchoverlay");
 console.log("Visual templates, layer ordering, validation, embedded project round-trip and shared material export passed.");
+
+// Exercise the actual canvas gesture handlers without a native window.
+const pointerSource=read("js/overlay-suite.js");
+const pointerBlock=pointerSource.slice(pointerSource.indexOf("stage.onpointerdown="),pointerSource.indexOf(' document.addEventListener("keydown"'));
+const gesture=new Function("M",`
+ const l=M.component("camera",{x:100,y:100}),node={dataset:{layerId:l.id},style:{}},stage={dataset:{},children:[node],setPointerCapture(id){this.captured=id}};
+ let doc={...M.create("blank"),layers:[l]},selected=l.id,selectedPart="title",drag=null,busy=false,mode="visual",scale=.5,undo=[],redo=[];
+ const partsOf=l=>M.partMap[l?.type]||[],el=()=>({checked:false}),select=(id,p="")=>{selected=id;selectedPart=p},paint=()=>{},paintSelection=()=>{},selectionGeometry=()=>{};
+ ${pointerBlock}
+ const event=(x,y,part="title",pointerId=1,resize=false)=>({button:0,pointerId,clientX:x,clientY:y,preventDefault(){},target:{closest(q){return q==="[data-layer-id]"?node:q==="[data-suite-part]"&&part?{dataset:{suitePart:part}}:q==="[data-resize]"&&resize?{dataset:{resize:l.id}}:null}}});
+ return {stage,event,state:()=>({layer:doc.layers[0],selectedPart,undo:undo.length,dragging:stage.dataset.dragging}),lock:v=>doc.layers[0].locked=v,zoom:v=>scale};
+`)(M);
+const g=gesture;
+g.stage.onpointerdown(g.event(20,20));g.stage.onpointermove(g.event(21,21));assert.equal(g.state().layer.x,100);g.stage.onpointermove(g.event(40,35));assert.equal(g.state().selectedPart,"");assert.equal(g.state().dragging,"move");assert.equal(g.state().layer.x,140);assert.equal(g.state().layer.y,130);g.stage.onpointerup(g.event(40,35));assert.equal(g.state().undo,1);assert.equal(g.state().dragging,undefined);
+g.stage.onpointerdown(g.event(20,20,"nameplate"));g.stage.onpointerup(g.event(20,20,"nameplate"));assert.equal(g.state().selectedPart,"nameplate");assert.equal(g.state().undo,1);
+g.lock(true);g.stage.onpointerdown(g.event(20,20));g.stage.onpointermove(g.event(40,40));g.stage.onpointerup(g.event(40,40));assert.equal(g.state().layer.x,140);
+g.lock(false);g.stage.onpointerdown(g.event(20,20));g.stage.onpointermove(g.event(50,20));g.stage.onpointerup(g.event(50,20));assert.equal(g.state().layer.x,200);assert.equal(g.state().undo,2);
+g.stage.onpointerdown(g.event(20,20));g.stage.onpointermove(g.event(60,60));g.stage.onpointercancel(g.event(60,60));assert.equal(g.state().layer.x,200);assert.equal(g.state().undo,2);
+const width=g.state().layer.w;g.stage.onpointerdown(g.event(20,20,"",1,true));g.stage.onpointermove(g.event(40,40,"",2,true));assert.equal(g.state().layer.w,width);g.stage.onpointermove(g.event(40,40,"",1,true));g.stage.onpointerup(g.event(40,40,"",1,true));assert.equal(g.state().layer.w,width+40);assert.equal(g.state().undo,3);
+g.zoom(.1);g.stage.onpointerdown(g.event(20,20));g.stage.onpointermove(g.event(21,20));g.stage.onpointerup(g.event(21,20));assert.equal(g.state().undo,3);
+console.log("Pointer gestures: drag from part, click select, locked/unlocked, cancel, resize, pointer identity and zoom threshold passed.");
