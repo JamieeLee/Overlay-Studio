@@ -1,5 +1,7 @@
 name: Desktop development build
 on:
+  push:
+    branches: [dev]
   workflow_dispatch:
     inputs:
       approved:
@@ -14,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   windows:
-    if: github.ref == 'refs/heads/dev' && inputs.approved == true
+    if: github.ref == 'refs/heads/dev' && ((github.event_name == 'workflow_dispatch' && inputs.approved == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish ptr]')))
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -67,5 +69,9 @@ jobs:
           set -euo pipefail
           version=$(node -p 'require("./package.json").version')
           awk '/^## Unreleased$/{active=1;next} /^## /{if(active)exit} active' CHANGELOG.md > "$RUNNER_TEMP/ptr-notes.md"
+          if ! grep -Eq '^[-] ' "$RUNNER_TEMP/ptr-notes.md"; then
+            base=$(tr -d '\r\n' < VERSION)
+            awk -v v="$base" '/^## /{if(active)exit;if($2==v)active=1;next} active' CHANGELOG.md > "$RUNNER_TEMP/ptr-notes.md"
+          fi
           grep -Eq '^[-] ' "$RUNNER_TEMP/ptr-notes.md"
           gh release create "v$version" ptr-release/* --target "$GITHUB_SHA" --prerelease --latest=false --title "Overlay Studio PTR $version" --notes-file "$RUNNER_TEMP/ptr-notes.md"

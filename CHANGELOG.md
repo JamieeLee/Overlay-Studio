@@ -2,39 +2,35 @@
 
 ## Unreleased
 
-- Prepare the update feed and project links for the repository rename to Overlay-Studio; keep the existing installer and app identity.
+## 1.2.0 — 2026-12-16
 
-- Rebrand the full suite as Overlay Studio while retaining the existing installation identity, update feed and saved settings paths.
+Initial public release of Overlay Studio.
 
-- Consolidate navigation around Design Studio and Ad Designer, with Twitch pairing, OBS and ad setup in the Settings dialog.
-- Make saving and canvas/inspector commands follow the active workspace; reveal or drag saved designs contextually.
-- Group the design library by Live stream, Stream screens, Channel graphics and Social media, with 30 editable presets and destination-specific new artboards.
-- Add the contextual type toolbar, position and motion controls, transitions, bottom zoom tools, preview backgrounds and compact material shelf.
-- Offer Save, Discard or Cancel when updating with unsaved work; skip the prompt for clean projects.
-- Fix PNG/WebP filename validation and suppress entrance and scroll animation when capturing still images.
+### Added
 
-- Expand the visual library to 22 categorized, searchable stream-ready presets, including distinct BRB, Ending, Offline and Technical Difficulties screens.
-- Add divider, triangle, diamond, hexagon, arrow and ring objects.
-- Add independently stackable glow, pulse, fire, electric, light-sweep and shadow effects, with per-component and per-part controls.
+- Integrated Design Studio and Ad Designer with shared settings, Twitch authorization and OBS WebSocket connection.
+- Visual artboard with editable layers, text, images, shapes and grouped stream components.
+- 30 editable presets for live stream overlays, stream screens, channel graphics and social media.
+- Webcam and chat frames, lower thirds, banners, social cards, scoreboards, goals and other stream graphics.
+- Individual component-part styling, installed and bundled fonts, surface finishes and animated text materials.
+- Stackable glow, pulse, fire, electric, light-sweep and shadow effects.
+- Contextual typography tools, nine-point positioning, snapping, resizing, crop controls, motion and transitions.
+- Editable HTML, transparent PNG and WebP export with independent output dimensions, fit/stretch options and protected replacement of existing visual exports.
+- Saved-file drag into OBS, contextual file reveal and an isolated Custom HTML editor.
+- Dedicated ad marquee design, optional automatic Twitch ad detection and OBS live testing.
+- Copy-import or explicit linking of existing Ad Overlay Studio marquees.
+- Separate installation profile and stable, PTR and Nightly update channels with installation integrity verification.
 
-- Separate canvas clicks from dragging: move unlocked components from any part, show a thin whole-object outline during movement, and preserve click-to-select behavior.
+### Improved
 
-- Match the mature studio control palette and compact inspector; separate Properties and Materials, with a resizable and collapsible inspector.
-- Add individually selectable component parts with independent text art, finishes, colors, visibility and typography; retain whole-component styling.
-- Add searchable installed and bundled font selection, image drag-and-drop, fit and crop controls, and width/height sliders.
+- Shared workspace navigation, compact and resizable inspector, quick materials shelf, canvas zoom and preview backgrounds.
+- Canvas selection and dragging with whole-component movement and individual part selection.
+- Save, Discard or Cancel when an update encounters unsaved work.
+- PNG/WebP filename validation and resting-layout capture for still exports.
+- Consistent Overlay Studio product branding and repository links, preserving existing application identity, configuration and installer compatibility.
 
-- Reorder studio navigation and add shared Add to OBS and saved-file drag controls.
-- Add transparent PNG and WebP still-image export alongside editable animated HTML.
-- Keep Twitch and OBS connection indicators available across workspaces.
+### Current limitations
 
-- Add an editable stream component library with camera and chat frames, scoreboards, goals, banners, social cards and lower thirds.
-- Add component-specific content, live appearance sliders and material finishes.
-- Separate output resolution from visual design, support custom resolutions and allow confirmed replacement of existing visual exports.
-
-- Establish Overlay Studio as a Windows overlay creation and editing suite.
-- Add a visual overlay designer with an artboard, layers, positioning, resizing, text, shapes, transparent camera frames and image objects.
-- Add editable webcam, gaming, starting-soon, BRB, ending and lower-third templates; share the existing animated text material library.
-- Embed editable layer metadata and shared rendering assets in exported OBS HTML; retain a separate custom-code editor for arbitrary HTML.
-- Preserve existing marquee compatibility and provide a copy-import option.
-- Isolate application settings, browser storage, installer identity and update feeds from Ad Overlay Studio.
-- Configure separate Nightly, Development (PTR) and Release installer channels.
+- Scoreboards, event cards and goals use manual values rather than live event bindings.
+- Static image exports do not retain animation or editable layers.
+- Custom HTML preview is isolated and does not execute scripts.

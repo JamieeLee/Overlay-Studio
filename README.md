@@ -1,94 +1,79 @@
 # Overlay Studio
 
-Overlay Studio is a Windows desktop application for creating, editing and testing streaming graphics and OBS overlays. Create visual browser-source overlays and Twitch-aware ad marquees in one integrated studio. The visual designer includes an artboard, layers, object tools, properties and the shared text material library.
+**Create stream overlays, channel graphics, social artwork and automatic Twitch ad marquees in one Windows desktop application.**
 
-## Download and install
+Overlay Studio combines a visual graphics editor and a dedicated ad marquee designer for streamers. Create editable browser-source overlays for OBS Studio, or export transparent still images for use on stream and elsewhere.
 
-1. Open [Releases](https://github.com/JamieeLee/Overlay-Studio/releases).
-2. Download the Windows x64 installer (`Twitch_Overlay_Setup_<version>.exe`) when a release is available.
-3. Run the installer and launch **Overlay Studio** from the Start menu.
+## Download
 
-For experimental builds, see [Development channels](#development-channels). No separate HTML editor or background service is required.
+[Download the latest stable Windows x64 installer](https://github.com/JamieeLee/Overlay-Studio/releases/latest) · [All releases](https://github.com/JamieeLee/Overlay-Studio/releases)
 
-## Create an overlay
+Run the installer and open **Overlay Studio** from the Start menu. OBS Studio is required for live stream integration, but you can design graphics without connecting OBS or Twitch.
 
-1. Open **Design Studio** and select a starter template, or start with a blank artboard.
-2. Select a ready-made component from the library: webcam frame, chat frame, lower third, social card, scoreboard, goal bar, banner or stream screen. Basic text, shapes and images are also available.
-3. Select a component to edit its labels, values, colors, finish, typography and appearance. Use **Properties** for compact controls and **Materials** for finishes and text art. Select the entire component or expand its parts in Layers to style individual elements. Use the font picker to browse installed and bundled fonts.
-4. Arrange layers on the artboard. Drag to move and resize; hold Shift while resizing to retain proportions or Alt while dragging to bypass snapping. Reorder, hide, lock, duplicate or delete layers using Layers. Drag image files onto the artboard, or use Image to import them; adjust fit and crop in Properties. Drag the inspector divider to resize it or collapse it for more canvas space.
-5. Select **Save**, choose HTML (editable and animated), PNG or WebP (static images), and choose an output resolution or enter a custom size. The original layout remains editable and does not need rebuilding at another resolution.
-6. Drag the saved overlay directly into OBS Sources using **Drag to OBS**, or open the ad installation controls from **Settings** when working with an ad marquee. If the drop is not recognized, use **Show in Explorer** or add a Browser source for HTML / Image source for PNG or WebP manually. Set the HTML Browser source dimensions to the selected output resolution.
+## Features
 
-Camera and chat frames have transparent centers. Place the matching OBS camera or chat source underneath the overlay. Scoreboards and goal bars currently use manually entered values; live event/data bindings are not included yet.
+### Design Studio
 
-PNG and WebP are still images with transparency; they do not contain editable layers or animations. Save an HTML version to preserve your editable project. If OBS does not accept WebP, use PNG.
+- Editable artboards, layers, text, shapes, images and grouped components.
+- 30 starter presets across live streams, stream screens, channel graphics and social media.
+- Webcam and gameplay frames, chat frames, lower thirds, social cards, scoreboards, goal bars, banners and stream screens.
+- Independent component and part styling, installed and bundled fonts, material finishes and stackable decorative effects.
+- Positioning, snapping, resizing, image crop, motion and entrance/exit transitions.
+- Editable animated HTML export, transparent PNG and WebP still-image export, and custom output resolutions.
+- Reopen previously exported visual designs or edit third-party HTML, CSS and JavaScript in Custom HTML mode.
 
-### Change output resolution
+### Ad Designer
 
-Reopen an exported visual overlay, choose **Save**, select the new resolution, and select the existing export file. Confirm replacement when prompted. The studio refuses to overwrite unrelated HTML and ad marquee files. Change the Browser source width and height in OBS to match, then refresh it if needed.
+- Design scrolling or stationary ad messages with customizable text, fonts, materials, placement, motion and transitions.
+- Optional Twitch authorization for automatic ad detection and OBS WebSocket integration for testing.
+- Import a copy of an existing Ad Overlay Studio marquee or explicitly link the original HTML file.
+- Saved marquees run directly in OBS without keeping Overlay Studio open.
 
-Different aspect ratios can preserve proportions with transparent margins (Fit), or stretch the artwork to fill the output. Fit is the default. Changing output resolution does not alter the saved layer coordinates.
+## Getting started
 
-### Component library and effects
+1. Open **Design Studio** and select a template or start with a blank artboard.
+2. Choose **New design** to start with a preset's intended dimensions, or **Insert object** to add a component to your current artboard.
+3. Select objects or individual parts and customize them using **Properties**, **Materials** and **Effects**. Arrange, resize, reorder, hide or lock layers as needed.
+4. Select **Save** and choose an output format and resolution. Use HTML to retain editable layers and animations; PNG and WebP are static images.
+5. For OBS, use **Drag to OBS** on a saved stream design, or add the file manually as a Browser source (HTML) or Image source (PNG/WebP). Match the Browser source dimensions to the selected export resolution.
 
-Browse or search Live stream, Stream screens, Channel graphics and Social media. Starting Soon, BRB, Ending, Offline and Technical Difficulties are separate editable presets. Webcam and gameplay frames, guest nameplates, social handles, lower thirds, event cards, scoreboards and goals can be combined on one artboard.
+To revise an existing design, select **Open HTML** and choose its saved HTML file. Confirm replacement only when you intend to update that file. Preserve an HTML copy even when exporting still images.
 
-Select any unlocked object and open **Effects** to add neon glow, pulsing glow, fire, electric edge, light sweep or drop shadow. Effects stack independently of the material. For grouped components, select the entire component or an individual part. Change each effect's color, intensity and animation speed where applicable, toggle it off or remove it. HTML retains animations; PNG and WebP capture a still frame. The decorative fire and electric effects use local CSS and browser animations without external resources.
+## Set up an ad marquee
 
-Event cards, scores and goals are manually editable graphics, not automatically triggered Twitch alerts.
+1. Open **Settings → Connections & ad setup → Add to OBS** to create a marquee, or **Overlay file** to import one.
+2. Use **Ad Designer** to customize the message and appearance, then save the marquee.
+3. Add the saved HTML to OBS as a local Browser source.
+4. For automatic ad detection, follow the authorization instructions under **Settings → Connections & ad setup → Twitch** using a Twitch application client ID.
+5. Configure **OBS WebSocket** in the same settings area to enable live testing.
 
-### Workspace and destinations
+Twitch authorization is optional for design and local testing. Keep paired HTML files, tokens, pairing codes and OBS credentials private.
 
-Use **Design Studio** for general graphics and **Ad Designer** for the Twitch ad marquee. **Settings** contains the existing Twitch pairing, OBS connection and ad setup pages. Click a connection indicator to open its settings directly.
+Overlay Studio and Ad Overlay Studio maintain separate installation profiles and update feeds. Import a copy to preserve the original marquee, or link the existing file only if you intend to edit it in place. Do not run two paired copies simultaneously.
 
-Choose a library category for Live stream, Stream screens, Channel graphics or Social media. Select **New design** in the library to start with the preset's intended dimensions, or **Insert object** to add it to the current design. Save HTML to retain editable layers and animations, or PNG/WebP for still graphics. Saved OBS designs show a contextual drag action.
+## Updates and development channels
 
-The contextual typography toolbar, nine-point positioning, motion, transitions and quick materials shelf follow the Ad Designer's visual style. Preview motion before exporting; HTML plays it on load, while still images use the resting layout. An exit animation needs a nonzero auto-exit time.
+Choose an update channel under **Settings → Updates**.
 
-## Edit an existing design
+| Channel | Downloads |
+| --- | --- |
+| Stable | [Latest release](https://github.com/JamieeLee/Overlay-Studio/releases/latest) |
+| Development (PTR) | [Prereleases](https://github.com/JamieeLee/Overlay-Studio/releases) |
+| Nightly | [GitHub Actions builds](https://github.com/JamieeLee/Overlay-Studio/actions/workflows/nightly.yml) |
 
-Select **Open HTML** and choose a previously exported Overlay Studio visual document. Its artboard and editable layers are restored. Export changes to a new filename to preserve the original, or explicitly replace an existing visual export.
+Nightly installers are distributed as GitHub Actions artifacts. Extract the installer from a successful build before running it. In-app Nightly updates require an authenticated GitHub CLI installation. PTR and Nightly are intended for testing.
 
-Third-party or hand-written HTML opens in **Custom HTML** mode. Use the source editor for HTML, CSS and JavaScript changes. The static preview does not execute scripts or load external resources; test trusted interactive overlays in OBS. Arbitrary HTML is not automatically converted to visual layers. Keep any relative assets alongside its exported file.
+## Notes and troubleshooting
 
-## Configure an ad marquee
+- Camera and chat frames have transparent centers; place the matching OBS sources underneath them.
+- Event cards, scoreboards and goals use manually entered values. Automatic live event bindings are not currently included.
+- PNG and WebP do not retain editable layers or animation. Use HTML for editable designs and animated Browser sources.
+- Custom HTML previews do not execute scripts or load external resources. Test trusted interactive files in OBS.
+- If an OBS overlay is not visible, check its file path, dimensions and visibility. Refresh the Browser source after editing its HTML if necessary.
+- If ad detection or live testing fails, check Twitch authorization and OBS WebSocket settings respectively.
 
-1. Open **Settings → Connections & ad setup → Add to OBS** and create a marquee, or open **Overlay file** to import one.
-2. Open **Ad Designer** to customize text, fonts, colors, placement, motion, materials and transitions.
-3. Save the marquee and add it to OBS using the source instructions.
-4. For automatic ad detection, open **Settings → Connections & ad setup → Twitch** and follow the authorization steps using a Twitch application client ID.
-5. Configure OBS WebSocket in **Settings → Connections & ad setup → OBS** to enable testing from the designer.
-
-Twitch authorization is optional for design and local testing. Saved marquees run in OBS independently of Overlay Studio.
-
-## Import from Ad Overlay Studio
-
-Overlay Studio and Ad Overlay Studio have separate installation identities, application profiles and update feeds. Neither application automatically migrates or overwrites the other's settings.
-
-- **Import a copy:** In **Settings → Connections & ad setup → Overlay file**, select **Import a copy**, then choose an existing generated marquee HTML. The suite saves a separate copy under Documents / Twitch Overlay and retains the design and pairing data. Point OBS at the copied source when ready. Do not run both paired copies simultaneously.
-- **Link existing marquee:** Select this option only when intentionally editing the original HTML in place. Saving changes can affect the existing OBS source and the standalone editor's linked file.
-
-Configure OBS WebSocket, preferences and the update channel separately in each application. Keep paired HTML files private.
-
-## Development channels
-
-| Channel | Git branch | Distribution |
-| --- | --- | --- |
-| Nightly | `nightly` | [GitHub Actions](https://github.com/JamieeLee/Overlay-Studio/actions/workflows/nightly.yml) — Windows installer artifact from a successful build |
-| Development (PTR) | `dev` | [Releases](https://github.com/JamieeLee/Overlay-Studio/releases) — approved prerelease installer |
-| Release (stable) | `main` | [Releases](https://github.com/JamieeLee/Overlay-Studio/releases) — stable installer |
-
-Nightly artifacts include an EXE installer and verification metadata. Extract the downloaded artifact and run the installer. Nightly in-app updates require the GitHub CLI and GitHub authentication. Choose the update channel in **Settings → Updates**. All channels of Overlay Studio share its own profile; they do not share Ad Overlay Studio's profile.
-
-## Troubleshooting
-
-- If an overlay is not visible in OBS, verify the Browser source's local file, dimensions and visibility.
-- For automatic ad detection, verify Twitch authorization in the ad source. Use only one active copy of a paired marquee.
-- For live OBS tests, verify the OBS WebSocket server, port and password.
-- For changes to a saved HTML file, refresh the matching OBS browser source if necessary.
-
-[Report an issue](https://github.com/JamieeLee/Overlay-Studio/issues) · [Development guide](DEVELOPMENT.md) · [Changelog](CHANGELOG.md)
+[Changelog](CHANGELOG.md) · [Report an issue](https://github.com/JamieeLee/Overlay-Studio/issues) · [Development guide](DEVELOPMENT.md)
 
 MIT License. Created by Jamie Linux.
 
-Independent software; not affiliated with, endorsed by, or sponsored by Twitch or OBS Studio. Existing internal filenames, repository URLs and storage paths retain their original names for compatibility.
+Independent software; not affiliated with, endorsed by, or sponsored by Twitch or OBS Studio.
