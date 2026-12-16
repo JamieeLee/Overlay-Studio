@@ -1,6 +1,8 @@
 const prefs=projectPrefs();el("autoSave").checked=prefs.auto===true;el("dragPath").value=typeof prefs.path==="string"?prefs.path:"";
 let activeWorkspace="connect";
 function switchWorkspace(name){
+ if(window.studioWorkspace?.openSettings&&(name==="connect"||name==="source")){window.studioWorkspace.openSettings(name==="source"?"Source":"Twitch");return}
+ if(window.studioDesktop&&["overlays","design","test"].includes(name)&&el("preferencesDialog").open)el("preferencesDialog").close();
  const source=name==="source";
  if(name==="test")name="design";if(source)name="connect";if(!["connect","design","overlays"].includes(name))return;
  activeWorkspace=name;
@@ -17,4 +19,4 @@ function switchWorkspace(name){
 for(const btn of document.querySelectorAll("[data-workspace]"))btn.onclick=()=>switchWorkspace(btn.dataset.workspace);
 baseline=config();projectReady=true;projectStatus();
 let lastWorkspace=window.studioDesktop?"overlays":"design";try{lastWorkspace=localStorage.getItem("jamie.overlay.workspace")||lastWorkspace}catch{}
-switchWorkspace("connect");restoreProject().then(()=>{if(activeWorkspace==="connect"&&lastWorkspace==="overlays")switchWorkspace("overlays");else if(imported&&activeWorkspace==="connect"&&["design","source","test"].includes(lastWorkspace))switchWorkspace(lastWorkspace)});
+switchWorkspace(window.studioDesktop?(["design","test","source"].includes(lastWorkspace)?"design":"overlays"):"connect");restoreProject().then(()=>{if(!window.studioDesktop&&activeWorkspace==="connect"&&lastWorkspace==="overlays")switchWorkspace("overlays");else if(!window.studioDesktop&&imported&&activeWorkspace==="connect"&&["design","source","test"].includes(lastWorkspace))switchWorkspace(lastWorkspace)});

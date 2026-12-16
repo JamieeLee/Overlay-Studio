@@ -4,7 +4,7 @@ const path=require('node:path');
 const fs=require('node:fs/promises');
 const {pathToFileURL}=require('node:url');
 const {FileStore,assertName,isMarquee}=require('./file-store.cjs');
-const {writeOverlay,visual}=require('./overlay-export.cjs');
+const {writeOverlay,visual,assertDesignName}=require('./overlay-export.cjs');
 const {renderRaster,dimensions}=require('./overlay-raster.cjs');
 const {randomUUID}=require('node:crypto');
 const savedSuiteFiles=new Map();
@@ -220,20 +220,20 @@ function register(){
   if(raster&&!visual(html))throw Error('Image export requires a visual overlay project.');
   const size=outputSize?dimensions(outputSize):null;
   if(raster&&!size)throw Error('Choose an image resolution.');
-  const safe=assertName((name||'Twitch Overlay.html').replace(/\.(html?|png|webp)$/i,'')+'.'+format);
+  const safe=assertDesignName((name||'Twitch Overlay.html').replace(/\.(html?|png|webp)$/i,'')+'.'+format,format);
   const folder=path.join(app.getPath('documents'),'Twitch Overlay');await fs.mkdir(folder,{recursive:true});
-  const chosen=await dialog.showSaveDialog(win,{title:'Save overlay',defaultPath:path.join(folder,safe),filters:[{name:format.toUpperCase(),extensions:format==='html'?['html','htm']:[format]}]});
+  const chosen=await dialog.showSaveDialog(win,{title:'Save design',defaultPath:path.join(folder,safe),filters:[{name:format.toUpperCase(),extensions:format==='html'?['html','htm']:[format]}]});
   if(chosen.canceled||!chosen.filePath)return null;
   const ext=path.extname(chosen.filePath).toLowerCase();
   const output=(format==='html'?['.html','.htm'].includes(ext):ext==='.'+format)?chosen.filePath:chosen.filePath+'.'+format;
-  assertName(path.basename(output));
+  assertDesignName(path.basename(output),format);
   let saved;
   if(raster){
    const image=await renderRaster(html,size,format,{BrowserWindow,session});
    // Do not overwrite an unrelated file when exporting a still image.
    try{await fs.writeFile(output,image,{flag:'wx',mode:0o600});saved=true}catch(e){if(e.code==='EEXIST')throw Error('Image already exists. Choose a new filename.');throw e}
   }else saved=await writeOverlay(output,html,async()=>{
-   const r=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Replace visual overlay'],defaultId:0,cancelId:0,message:'Replace '+path.basename(output)+'?',detail:'This updates the existing OBS browser source file with the current design and output settings. Only Twitch Overlay visual exports can be replaced.'});
+   const r=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Replace visual overlay'],defaultId:0,cancelId:0,message:'Replace '+path.basename(output)+'?',detail:'This updates the existing editable HTML file with the current design and output settings. Only Twitch Overlay visual exports can be replaced.'});
    return r.response===1;
   });
   if(!saved)return null;
@@ -246,7 +246,7 @@ function register(){
   if(!win||event.sender!==win.webContents)return;
   const file=savedSuiteFiles.get(id);if(!file)return;
   try{
-   const icon=nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2v8AAAAASUVORK5CYII=').resize({width:32,height:32});
+   const pixels=Buffer.alloc(32*32*4);for(let y=0;y<32;y++)for(let x=0;x<32;x++){const i=(y*32+x)*4,edge=x<3||x>28||y<3||y>28;pixels[i]=edge?214:56;pixels[i+1]=edge?241:52;pixels[i+2]=edge?133:48;pixels[i+3]=255}const icon=nativeImage.createFromBitmap(pixels,{width:32,height:32});
    event.sender.startDrag({file,icon});
   }catch{}
  });

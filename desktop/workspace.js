@@ -156,7 +156,7 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
  well.addEventListener("pointermove",e=>{if(drag){panX=drag.px+e.clientX-drag.x;panY=drag.py+e.clientY-drag.y;layoutCanvas()}});
  for(const event of ["pointerup","pointercancel","lostpointercapture"])well.addEventListener(event,()=>{drag=null});
  for(const [id,cmd] of [["canvasFit","canvas-fit"],["canvasZoomIn","canvas-in"],["canvasZoomOut","canvas-out"]])el(id).onclick=()=>setZoom(cmd);
- function prefTab(name){for(const k of ["Interface","Performance","Updates","About"]){el("prefs"+k).hidden=k!==name;el("pref"+k).setAttribute("aria-pressed",String(k===name))}if(name==="Performance")refreshGraphics()}
+ function prefTab(name){el("preferencesDialog").dataset.page=name;for(const k of ["Interface","Performance","Connections","Updates","About"]){el("prefs"+k).hidden=k!==name;el("pref"+k).setAttribute("aria-pressed",String(k===name))}if(name==="Performance")refreshGraphics()}
  let graphicsBusy=false,restartBusy=false;
  const backendLabels={auto:"Automatic",d3d11:"Direct3D 11",d3d11on12:"Direct3D 11-on-12",vulkan:"Vulkan",software:"Software rendering",opengl:"OpenGL",metal:"Metal",unknown:"Not reported"};
  const backendHints={auto:"Prefer ANGLE Vulkan on a detected single NVIDIA GeForce RTX 40/50-series GPU; otherwise use Chromium automatic selection. Startup recovery can fall back to Direct3D 11 or software. Studio only; OBS is unaffected.",d3d11:"Established Windows ANGLE backend for compatibility. Restart required.",d3d11on12:"Experimental: ANGLE translates Direct3D 11 to Direct3D 12. Restart required.",vulkan:"Experimental: request ANGLE Vulkan. This does not force Chromium's entire compositor to Vulkan. Restart required.",software:"Disable GPU hardware acceleration. Useful for flickering and driver troubleshooting. Restart required."};
@@ -206,8 +206,9 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
   catch{paintPrefs();el("preferencesStatus").textContent="Could not save preferences."}
   finally{prefBusy=false;el("showFullscreenClock").disabled=el("graphicsBackend").disabled=el("interfaceScale").disabled=el("rememberWindow").disabled=el("resetPreferences").disabled=false;el("restartStudio").disabled=!prefs.restartRequired||restartBusy}
  }
+ const connections=el("studioConnectionPanel");connections.removeAttribute("data-panel");connections.hidden=false;el("prefsConnections").append(connections);
  function openPrefs(name="Interface"){prefTab(name);if(!el("preferencesDialog").open)el("preferencesDialog").showModal();native.preferences().then(value=>{prefs=value;paintPrefs()}).catch(()=>{})}
- for(const k of ["Interface","Performance","Updates","About"])el("pref"+k).onclick=()=>prefTab(k);
+ for(const k of ["Interface","Performance","Connections","Updates","About"])el("pref"+k).onclick=()=>prefTab(k);
  el("openPreferences").onclick=()=>openPrefs(["available","downloading","ready","error"].includes(el("openPreferences").dataset.state)?"Updates":"Interface");el("closePreferences").onclick=()=>el("preferencesDialog").close();
  el("interfaceScale").onchange=()=>savePrefs({...prefs,scale:Number(el("interfaceScale").value)});
  el("rememberWindow").onchange=()=>savePrefs({...prefs,rememberWindow:el("rememberWindow").checked});
@@ -217,15 +218,16 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
  el("resetWorkspace").onclick=()=>{dockWidth=350;dock="properties";collapsed=false;selectPropertyPage("overview");paintDock();setZoom("canvas-fit");persist()};
  for(const k of ["Twitch","Files","OBS","Approval","Source"])el("setup"+k).onclick=()=>selectSetupPage(k);
  native.onCommand(cmd=>{
-  if(cmd.startsWith("canvas-")){setZoom(cmd);return}
+  if(cmd.startsWith("canvas-")){if(activeWorkspace==="overlays")window.overlaySuite?.zoom(cmd);else setZoom(cmd);return}
   switch(cmd){
    case "import":if(activeWorkspace==="overlays")window.overlaySuite?.open();else el("linkSource").click();break;
-   case "save":if(activeWorkspace==="overlays")void window.overlaySuite?.export();else if(!el("saveProject").disabled)el("saveProject").click();break;
+   case "save":if(activeWorkspace==="overlays")el("suiteExport").click();else if(!el("saveProject").disabled)el("saveProject").click();break;
    case "discard":if(activeWorkspace==="overlays")el("suiteDiscard").click();else if(!el("discardProject").disabled)el("discardProject").click();break;
-   case "overlays":case "design":case "source":switchWorkspace(cmd);break;
-   case "connect":switchWorkspace("connect");selectSetupPage("OBS");break;
-   case "properties":case "materials":switchWorkspace("design");showDock(cmd);break;
-   case "toggle-dock":collapsed=!collapsed;paintDock();persist();break;
+   case "overlays":case "design":switchWorkspace(cmd);break;
+   case "source":if(activeWorkspace==="overlays")window.overlaySuite?.showSaved();else openSettings("Source");break;
+   case "connect":openSettings("OBS");break;
+   case "properties":case "materials":case "effects":if(activeWorkspace==="overlays")window.overlaySuite?.showTab(cmd);else showDock(cmd==="effects"?"properties":cmd);break;
+   case "toggle-dock":if(activeWorkspace==="overlays")window.overlaySuite?.toggleDock();else{collapsed=!collapsed;paintDock();persist()}break;
    case "preferences":el("openPreferences").click();break;
    case "updates":openPrefs("Updates");el("desktopUpdateCheck").click();break;
    case "notes":el("studioVersionLink").click();break;
@@ -234,7 +236,9 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
    case "stop":el("obsTest-stop").click();break;
   }
  });
- window.studioWorkspace={layoutCanvas,scheduleReflow};
+ function openSettings(page="Twitch"){openPrefs("Connections");selectSetupPage(page)}
+ el("adInstallShortcut").onclick=()=>openSettings("Source");
+ window.studioWorkspace={layoutCanvas,scheduleReflow,openSettings};
  selectPropertyPage(saved.page==="content"||!saved.page?"overview":saved.page);paintDock();selectSetupPage("Twitch");
  if(typeof ResizeObserver==="function"){const observer=new ResizeObserver(scheduleReflow);observer.observe(well);observer.observe(el("work"))}
  el("syncTransitions").addEventListener("change",scheduleReflow);

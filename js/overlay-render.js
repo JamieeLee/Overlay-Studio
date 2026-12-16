@@ -60,7 +60,7 @@ function renderStreamComponent(node,l,editing=false){
  const part=key=>({...l,...(l.parts?.[key]||{})}),finish=key=>componentStyle(part(key));
  const decorate=(n,key)=>{const p=l.parts?.[key]||{};n.dataset.suitePart=key;if(p.visible===false)n.style.display="none";if(p.opacity!==undefined)n.style.opacity=String(p.opacity/100);return n};
  const isFrame=l.type==="camera"||l.type==="chatframe",surface=part(isFrame?"border":"panel"),s=componentStyle(surface);
- Object.assign(node.style,{background:"transparent",border:"0",color:l.ink,overflow:"visible",fontFamily:cssFontFamily(l.font),fontWeight:l.weight,containerType:"size",flexDirection:"column",alignItems:"stretch",justifyContent:"center",gap:0});
+ Object.assign(node.style,{background:"transparent",border:"0",color:l.ink,overflow:"visible",fontFamily:cssFontFamily(l.font),fontWeight:l.weight,fontStyle:l.slant||"normal",containerType:"size",flexDirection:"column",alignItems:"stretch",justifyContent:"center",gap:0});
  const make=(tag,text,css={})=>{const n=document.createElement(tag);n.textContent=text;Object.assign(n.style,css);return n};
  const surfaceNode=decorate(make("div","",{position:"absolute",inset:"0",boxSizing:"border-box",background:isFrame?"transparent":s.bg,border:(surface.border||0)+"px solid "+s.edge,borderRadius:(l.layout==="round"?Math.min(l.w,l.h)/2:surface.radius)+"px",boxShadow:s.shadow}),isFrame?"border":"panel");
  if(isFrame&&surface.style!=="classic"&&surface.border>0&&surface.style!=="minimal"&&surface.style!=="neon"){
@@ -69,10 +69,10 @@ function renderStreamComponent(node,l,editing=false){
  }
  node.append(surfaceNode);
  const label=(text,factor=1,css={},key="title")=>{
-  const p=part(key),n=decorate(make("div","",{position:"relative",fontFamily:cssFontFamily(p.font),fontWeight:p.weight,color:p.ink,fontSize:"clamp(8px,"+(p.size/l.h*100*factor)+"cqh,"+(p.size*factor)+"px)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",lineHeight:"1.12",...css}),key);
+  const p=part(key),n=decorate(make("div","",{position:"relative",fontFamily:cssFontFamily(p.font),fontWeight:p.weight,fontStyle:p.slant||"normal",color:p.ink,fontSize:"clamp(8px,"+(p.size/l.h*100*factor)+"cqh,"+(p.size*factor)+"px)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",lineHeight:"1.12",...css}),key);
   if(p.material&&p.material!=="classic"){
    const look=looks[p.material]||looks.classic,span=document.createElement("span");
-   setType(span,{message:text,textColor:p.ink,textSize:(p.size*factor)+"px",textWeight:p.weight,fx:{...look[2],font:p.font}},90,"channel");
+   setType(span,{message:text,textColor:p.ink,textSize:(p.size*factor)+"px",textWeight:p.weight,fx:{...look[2],font:p.font,slant:p.slant||"normal"}},90,"channel");
    Object.assign(span.style,{position:"relative",fontSize:"inherit",maxWidth:"100%"});n.append(span);
   }else n.textContent=text;
   return n;
@@ -94,7 +94,7 @@ function renderStreamComponent(node,l,editing=false){
   if(editing){const hint=make("div",l.type==="camera"?"CAMERA · TRANSPARENT":"CHAT · TRANSPARENT",{position:"absolute",inset:"0",display:"grid",placeItems:"center",color:"#c1b8d6",fontSize:"clamp(8px,6cqh,20px)",pointerEvents:"none"});node.append(hint)}
   return;
  }
- node.style.padding=l.type==="screen"?"6%":l.layout==="compact"?"1% 2%":l.layout==="wide"?"1% 6%":"2% 4%";
+ node.style.padding=l.type==="screen"?Math.round(Math.min(l.w,l.h)*.06)+"px":l.layout==="compact"?"1cqh 2cqw":l.layout==="wide"?"1cqh 6cqw":"2cqh 4cqw";
  if(l.type==="scoreboard"){
   const row=make("div","",{position:"relative",display:"grid",gridTemplateColumns:"1fr auto auto 1fr",alignItems:"center",gap:"3%",textAlign:"center",width:"100%"});
   const score=(text,key)=>label(text,1.25,{background:finish(key).bg,padding:"4px 14px",borderRadius:"5px"},key);
@@ -118,7 +118,7 @@ function renderOverlayLayer(layer,editing=false){
  Object.assign(node.style,{position:"absolute",left:layer.x+"px",top:layer.y+"px",width:layer.w+"px",height:layer.h+"px",boxSizing:"border-box",transform:"rotate("+layer.rotation+"deg)",opacity:String(layer.opacity/100),display:layer.visible?"flex":"none",alignItems:"center",justifyContent:{left:"flex-start",center:"center",right:"flex-end"}[layer.align]||"center"});
  if(layer.type==="text"){
   const line=document.createElement("span"),look=looks[layer.material]||looks.classic;
-  setType(line,{message:layer.text,textColor:layer.fill,textSize:layer.size+"px",textWeight:layer.weight,fx:{...look[2],font:layer.font}},90,"channel");
+  setType(line,{message:layer.text,textColor:layer.fill,textSize:layer.size+"px",textWeight:layer.weight,fx:{...look[2],font:layer.font,slant:layer.slant||"normal"}},90,"channel");
   Object.assign(line.style,{position:"relative",whiteSpace:"pre",display:"inline-block",maxWidth:"none"});
   node.append(line);
  }else if(["camera","lowerthird","social","scoreboard","goal","banner","chatframe","screen"].includes(layer.type)){
@@ -137,8 +137,31 @@ function renderOverlayLayer(layer,editing=false){
  applyOverlayEffects(node,layer,layer.effects);
  return node;
 }
+function applyOverlayMotion(node,l,doc,preview=false){
+ const m=l.motion||{},animations=[];if(typeof node.animate!=="function"||!l.visible)return animations;
+ const animate=(frames,options)=>{const a=node.animate(frames,options);animations.push(a);return a},duration=Math.max(500,(m.seconds||12)*1000),transition=(m.transition||.6)*1000;
+ if(m.kind==="scroll"){
+  let from,to;switch(m.direction){case "right":from=(-l.w-l.x)+"px 0px";to=(doc.width-l.x)+"px 0px";break;case "up":from="0px "+(doc.height-l.y)+"px";to="0px "+(-l.h-l.y)+"px";break;case "down":from="0px "+(-l.h-l.y)+"px";to="0px "+(doc.height-l.y)+"px";break;default:from=(doc.width-l.x)+"px 0px";to=(-l.w-l.x)+"px 0px"}
+  animate([{translate:from},{translate:to}],{duration,iterations:preview?1:Infinity,easing:"linear"});
+ }else if(m.kind==="float"||m.kind==="sway"){
+  const delta=m.kind==="float"?"0px -24px":"24px 0px";
+  animate([{translate:"0px 0px"},{translate:delta},{translate:"0px 0px"}],{duration,iterations:preview?1:Infinity,easing:"ease-in-out"});
+ }
+ const opacity=l.opacity/100;
+ if(m.entrance&&m.entrance!=="none"){
+  const frames=m.entrance==="zoom"?[{scale:".65",opacity:0},{scale:"1",opacity}]:[{opacity:0},{opacity}];
+  animate(frames,{duration:transition,easing:"ease-out",fill:"backwards"});
+ }
+ if(m.exit&&m.exit!=="none"&&(m.hold>0||preview)){
+  const delay=(m.hold>0?m.hold:2)*1000+(m.entrance!=="none"?transition:0);
+  const frames=m.exit==="zoom"?[{scale:"1",opacity},{scale:".65",opacity:0}]:[{opacity},{opacity:0}];
+  animate(frames,{delay,duration:transition,easing:"ease-in",fill:preview?"none":"forwards"});
+ }
+ return animations;
+}
 function renderOverlayDocument(stage,doc,editing=false){
- stage.replaceChildren(...doc.layers.map(l=>renderOverlayLayer(l,editing)));
+ const nodes=doc.layers.map(l=>renderOverlayLayer(l,editing));stage.replaceChildren(...nodes);
+ if(!editing&&!document.documentElement?.dataset.suiteStill)nodes.forEach((node,i)=>applyOverlayMotion(node,doc.layers[i],doc));
 }
 function exportVisualOverlay(doc){
  const data=OverlayModel.encode(doc);
@@ -150,7 +173,7 @@ function exportVisualOverlay(doc){
  if(!css||begin<0||end<=begin)throw Error("Shared material bundle unavailable. Rebuild the application.");
  const engine=template.slice(begin,end);
  const presetSource="const looks="+JSON.stringify(looks)+";";
- const renderSource=applyOverlayEffects.toString()+"\n"+componentStyle.toString()+"\n"+renderStreamComponent.toString()+"\n"+renderOverlayLayer.toString()+"\n"+renderOverlayDocument.toString();
+ const renderSource=applyOverlayEffects.toString()+"\n"+componentStyle.toString()+"\n"+renderStreamComponent.toString()+"\n"+renderOverlayLayer.toString()+"\n"+applyOverlayMotion.toString()+"\n"+renderOverlayDocument.toString();
  const runtime=engine+"\n"+presetSource+"\n"+renderSource+"\n"+`const doc=JSON.parse(document.getElementById("twitch-overlay-project").textContent);
  const stage=document.getElementById("suite-output");
  stage.style.width=doc.width+"px";stage.style.height=doc.height+"px";

@@ -65,7 +65,7 @@ g.zoom(.1);g.stage.onpointerdown(g.event(20,20));g.stage.onpointermove(g.event(2
 console.log("Pointer gestures: drag from part, click select, locked/unlocked, cancel, resize, pointer identity and zoom threshold passed.");
 
 // Catalog and effects preserve the existing editable document format.
-assert.equal(M.catalog.length,22);assert.equal(M.preset("brb").text,"BE RIGHT BACK");assert.equal(M.preset("ending").text,"THANKS FOR WATCHING");assert(M.shapes.includes("hexagon"));
+assert.equal(M.catalog.length,30);assert.equal(M.preset("brb").text,"BE RIGHT BACK");assert.equal(M.preset("ending").text,"THANKS FOR WATCHING");assert(M.shapes.includes("hexagon"));
 for(const p of M.catalog){assert.equal(M.preset(p.key).type,p.type);assert.equal(M.preset(p.key).name,p.name)}
 const fxDoc=M.create("blank");fxDoc.layers.push(M.layer("rectangle",{style:"carbon",effects:[{kind:"glow",color:"#ff22bb",intensity:75},{kind:"fire",speed:130}]}),M.preset("roundcam",{parts:{border:{effects:[{kind:"electric"}]},title:{effects:[{kind:"shadow"}]}}}));
 ctx.project=fxDoc;const fxHtml=vm.runInContext("exportVisualOverlay(project)",ctx);assert.deepEqual(M.decode(fxHtml),fxDoc);assert(fxHtml.includes("function applyOverlayEffects"));new vm.Script(fxHtml.split("<script>")[1].split("</script>")[0]);
@@ -73,3 +73,30 @@ assert.equal(M.normalizeEffects([{kind:"fire",intensity:999},{kind:"fire"},{kind
 assert.equal(M.normalizeEffects([{kind:"fire",intensity:999}])[0].intensity,100);
 assert(setup.includes('id="suiteEffectsTab"'));assert(setup.includes('id="suiteCategory"'));
 console.log("Catalog, stacked effects, shape types and output round-trip passed.");
+
+// Purpose-specific projects use their own artboard and export dimensions.
+for(const p of M.catalog){const scene=M.create(p.key);ctx.project=scene;assert.deepEqual(M.decode(vm.runInContext("exportVisualOverlay(project)",ctx)),scene)}
+assert.equal(M.create("channelpanel").purpose,"channel");assert.equal(M.create("channelpanel").width,320);assert.equal(M.create("channelpanel").height,100);
+assert.equal(M.create("socialsquare").purpose,"social");assert.deepEqual(M.create("socialsquare").output,{width:1080,height:1080,fit:"fit"});
+assert.equal(M.preset("live").w,320);
+const pos=M.layer("rectangle",{w:200,h:100});M.place(pos,1920,1080,"right-bottom",24);assert.equal(pos.x,1696);assert.equal(pos.y,956);
+assert.equal(M.normalizeMotion({kind:"scroll",direction:"up",seconds:-5}).seconds,.5);
+const motionLayer=M.layer("rectangle",{x:100,y:100,w:360,h:100,rotation:25,motion:{kind:"scroll",direction:"left",seconds:10,entrance:"fade",exit:"zoom",hold:5}});
+const motions=[];draw.motionLayer=motionLayer;draw.mockMotionNode={animate(frames,options){motions.push({frames,options});return {cancel(){}}}};
+vm.runInContext("applyOverlayMotion(mockMotionNode,motionLayer,{width:1920,height:1080})",draw);
+assert.equal(motions.length,3);assert.equal(motions[0].frames[0].translate,"1820px 0px");assert.equal(motions[2].options.delay,5600);
+for(const id of ["suiteTypeToolbar","suitePropertyPage","suiteQuickGallery","suiteZoomValue","suiteMotionPreview","suitePurpose","prefConnections","updateChoiceYes","updateChoiceNo","updateChoiceCancel"])assert(setup.includes('id="'+id+'"'));
+assert(setup.includes('data-workspace="connect" hidden'));assert(setup.includes('id="suiteAddToOBS" class="alt" hidden'));
+const updateSource=read("desktop/update-ui.js"),updateBlock=updateSource.slice(updateSource.indexOf(" async function install(){"),updateSource.indexOf(" action.onclick="));
+const runUpdate=new Function("choice","state",`
+ let writing=false,loading=false;const message={textContent:""},el=()=>({textContent:""}),dirtyProject=()=>state.ad;
+ const window={overlaySuite:{busy:()=>false,dirty:()=>state.design,export:async()=>{state.saves++;if(state.fail)return false;state.design=false;return true},discard:()=>{state.discards++;state.design=false}}};
+ const askUpdateChoice=async()=>{state.prompts++;return choice},saveLinked=async()=>{state.saves++;state.ad=false;return true},discardEdits=()=>{state.discards++;state.ad=false},native={updateInstall:async()=>{state.installs++}};
+ ${updateBlock}
+ return install().then(()=>state);
+`);
+(async()=>{const fresh=(design=true,ad=true,fail=false)=>({design,ad,fail,saves:0,discards:0,installs:0,prompts:0});let s=await runUpdate("cancel",fresh());assert.equal(s.installs,0);assert.equal(s.design,true);assert.equal(s.ad,true);
+s=await runUpdate("discard",fresh());assert.equal(s.installs,1);assert.equal(s.discards,2);assert.equal(s.saves,0);
+s=await runUpdate("save",fresh());assert.equal(s.installs,1);assert.equal(s.saves,2);
+s=await runUpdate("save",fresh(true,true,true));assert.equal(s.installs,0);assert.equal(s.ad,true);
+s=await runUpdate("cancel",fresh(false,false));assert.equal(s.installs,1);assert.equal(s.prompts,0);console.log("Purpose-specific projects, motion, positioning and three-way update confirmation passed.")})().catch(e=>{console.error(e);process.exitCode=1});

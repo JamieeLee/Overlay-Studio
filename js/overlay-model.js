@@ -25,7 +25,7 @@ const OverlayModel=(()=>{
    if(materials.includes(p.material))v.material=p.material;
    for(const k of ["fill","accent","ink"])if(/^#[0-9a-f]{6}$/i.test(p[k]))v[k]=p[k];
    if(typeof p.font==="string"&&p.font.trim())v.font=str(p.font,100);
-   if(["400","700","900"].includes(p.weight))v.weight=p.weight;
+   if(["400","700","900"].includes(p.weight))v.weight=p.weight;if(["normal","italic"].includes(p.slant))v.slant=p.slant;
    if(Number.isFinite(p.size))v.size=clamp(p.size,8,500);
    if(Number.isFinite(p.border))v.border=clamp(p.border,0,100);
    if(Number.isFinite(p.radius))v.radius=clamp(p.radius,0,1000);
@@ -37,12 +37,12 @@ const OverlayModel=(()=>{
  }
  function normalizeLayer(a){
   if(!a||!types.includes(a.type))throw Error("Unknown layer type");
-  return {id:str(a.id,100)||id(),type:a.type,name:str(a.name)||"Layer",x:clamp(a.x,-7680,7680,0),y:clamp(a.y,-7680,7680,0),w:clamp(a.w,8,7680,360),h:clamp(a.h,8,7680,160),rotation:clamp(a.rotation,-360,360,0),opacity:clamp(a.opacity,0,100,100),visible:a.visible!==false,locked:a.locked===true,fill:color(a.fill,"#24243b"),stroke:color(a.stroke,"#a970ff"),border:clamp(a.border,0,100,0),radius:clamp(a.radius,0,1000,8),text:str(a.text,500),font:str(a.font,100)||"Arial",size:clamp(a.size,8,500,64),weight:["400","700","900"].includes(a.weight)?a.weight:"700",align:["left","center","right"].includes(a.align)?a.align:"center",material:materials.includes(a.material)?a.material:"classic",source:image(a.source),subtitle:str(a.subtitle,160),value:str(a.value,40),target:str(a.target,40),right:str(a.right,80),rightValue:str(a.rightValue,40),accent:color(a.accent,color(a.stroke,"#a970ff")),ink:color(a.ink,"#ffffff"),style:["classic","glass","neon","gold","carbon","ice","ocean","molten","chrome","minimal"].includes(a.style)?a.style:"classic",progress:clamp(a.progress,0,100,50),layout:["standard","compact","round","wide"].includes(a.layout)?a.layout:"standard",parts:normalizeParts(a.type,a.parts),imageFit:["contain","cover","fill"].includes(a.imageFit)?a.imageFit:"contain",imageX:clamp(a.imageX,0,100,50),imageY:clamp(a.imageY,0,100,50),effects:normalizeEffects(a.effects)};
+  return {id:str(a.id,100)||id(),type:a.type,name:str(a.name)||"Layer",x:clamp(a.x,-7680,7680,0),y:clamp(a.y,-7680,7680,0),w:clamp(a.w,8,7680,360),h:clamp(a.h,8,7680,160),rotation:clamp(a.rotation,-360,360,0),opacity:clamp(a.opacity,0,100,100),visible:a.visible!==false,locked:a.locked===true,fill:color(a.fill,"#24243b"),stroke:color(a.stroke,"#a970ff"),border:clamp(a.border,0,100,0),radius:clamp(a.radius,0,1000,8),text:str(a.text,500),font:str(a.font,100)||"Arial",size:clamp(a.size,8,500,64),weight:["400","700","900"].includes(a.weight)?a.weight:"700",align:["left","center","right"].includes(a.align)?a.align:"center",material:materials.includes(a.material)?a.material:"classic",source:image(a.source),subtitle:str(a.subtitle,160),value:str(a.value,40),target:str(a.target,40),right:str(a.right,80),rightValue:str(a.rightValue,40),accent:color(a.accent,color(a.stroke,"#a970ff")),ink:color(a.ink,"#ffffff"),style:["classic","glass","neon","gold","carbon","ice","ocean","molten","chrome","minimal"].includes(a.style)?a.style:"classic",progress:clamp(a.progress,0,100,50),layout:["standard","compact","round","wide"].includes(a.layout)?a.layout:"standard",parts:normalizeParts(a.type,a.parts),imageFit:["contain","cover","fill"].includes(a.imageFit)?a.imageFit:"contain",imageX:clamp(a.imageX,0,100,50),imageY:clamp(a.imageY,0,100,50),effects:normalizeEffects(a.effects),slant:a.slant==="italic"?"italic":"normal",motion:normalizeMotion(a.motion)};
  }
  function normalize(doc){
   if(!doc||doc.version!==1||!Array.isArray(doc.layers)||doc.layers.length>100)throw Error("Unsupported overlay project");
   const seen=new Set(),layers=doc.layers.map(a=>{const l=normalizeLayer(a);if(seen.has(l.id))l.id=id();seen.add(l.id);return l});
-  return {version:1,name:str(doc.name)||"Untitled overlay",width:clamp(doc.width,320,3840,1920),height:clamp(doc.height,180,2160,1080),output:output(doc.output),layers};
+  return {version:1,name:str(doc.name)||"Untitled overlay",width:clamp(doc.width,160,3840,1920),height:clamp(doc.height,90,2160,1080),purpose:["stream","channel","social"].includes(doc.purpose)?doc.purpose:"stream",output:output(doc.output),layers};
  }
  function output(o={}){
   return {width:Math.round(clamp(o?.width,160,7680,1920)),height:Math.round(clamp(o?.height,90,4320,1080)),fit:o?.fit==="stretch"?"stretch":"fit"};
@@ -75,14 +75,29 @@ const OverlayModel=(()=>{
   ["section","Labels","banner","Section header",{w:420,h:78,text:"LIVE NOW",size:38,style:"minimal"}],
   ["guest","Labels","lowerthird","Guest nameplate",{w:540,h:110,text:"GUEST NAME",subtitle:"SPECIAL GUEST",size:42}],
   ["nowplaying","Labels","lowerthird","Now playing",{w:600,h:110,text:"NOW PLAYING",subtitle:"ARTIST / TRACK",size:42,style:"carbon"}],
-  ["live","Labels","banner","Live badge",{w:170,h:65,text:"● LIVE",size:36,fill:"#7d2435",accent:"#ff6262",style:"classic"}],
+  ["live","Labels","banner","Live badge",{w:320,h:100,text:"● LIVE",size:58,fill:"#7d2435",accent:"#ff6262",style:"classic"}],
   ["scoreboard","Widgets","scoreboard","Scoreboard",{}],
   ["goal","Widgets","goal","Goal bar",{}],
   ["event","Widgets","lowerthird","Event / alert card",{w:620,h:180,text:"THANK YOU!",subtitle:"NEW FOLLOWER / SUBSCRIBER",style:"neon"}],
   ["schedule","Widgets","lowerthird","Schedule card",{w:640,h:190,text:"NEXT STREAM",subtitle:"FRIDAY · 7 PM",style:"glass"}],
-  ["info","Widgets","lowerthird","Information panel",{w:720,h:170,text:"STREAM RULES",subtitle:"BE KIND · HAVE FUN",style:"minimal"}]
- ].map(([key,category,type,name,props])=>({key,category,type,name,props}));
+  ["info","Widgets","lowerthird","Information panel",{w:720,h:170,text:"STREAM RULES",subtitle:"BE KIND · HAVE FUN",style:"minimal"}],
+  ["channelpanel","Channel graphics","screen","Channel panel",{w:320,h:100,text:"ABOUT ME",subtitle:"WELCOME TO THE CHANNEL",size:30,style:"glass"}],
+  ["channelbanner","Channel graphics","screen","Channel banner",{w:1200,h:480,text:"YOUR CHANNEL",subtitle:"STREAMS · COMMUNITY · GAMES",size:90,style:"carbon"}],
+  ["schedulegraphic","Channel graphics","screen","Schedule graphic",{w:1200,h:675,text:"STREAM SCHEDULE",subtitle:"MON · WED · FRI  |  7 PM",size:82,style:"ocean"}],
+  ["socialsquare","Social media","screen","Square announcement",{w:1080,h:1080,text:"GOING LIVE",subtitle:"JOIN ME ON TWITCH",size:100,style:"neon"}],
+  ["socialwide","Social media","screen","Wide announcement",{w:1200,h:675,text:"LIVE TONIGHT",subtitle:"JOIN ME ON TWITCH",size:90,style:"chrome"}],
+  ["socialstory","Social media","screen","Vertical announcement",{w:1080,h:1920,text:"LIVE NOW",subtitle:"JOIN THE STREAM",size:110,style:"ocean"}],
+  ["socialheader","Social media","screen","Wide profile header",{w:1500,h:500,text:"YOUR CHANNEL",subtitle:"FOLLOW FOR STREAM UPDATES",size:95,style:"glass"}],
+  ["thumbnail","Social media","screen","Video thumbnail",{w:1280,h:720,text:"STREAM HIGHLIGHTS",subtitle:"YOUR CHANNEL",size:96,style:"carbon"}]
+ ].map(([key,category,type,name,props])=>({key,category:category==="Screens"?"Stream screens":["Frames","Labels","Widgets"].includes(category)?"Live stream":category,type,name,props,purpose:category==="Channel graphics"?"channel":category==="Social media"?"social":"stream"}));
  function preset(key,props={}){const p=catalog.find(x=>x.key===key);if(!p)throw Error("Unknown preset");return component(p.type,{...p.props,name:p.name,...props})}
+ function normalizeMotion(m={}){
+  return {kind:["static","scroll","float","sway"].includes(m?.kind)?m.kind:"static",direction:["left","right","up","down"].includes(m?.direction)?m.direction:"left",seconds:clamp(m?.seconds,.5,300,12),entrance:["none","fade","zoom"].includes(m?.entrance)?m.entrance:"none",exit:["none","fade","zoom"].includes(m?.exit)?m.exit:"none",transition:clamp(m?.transition,.1,10,.6),hold:clamp(m?.hold,0,3600,0)};
+ }
+ function place(l,width,height,anchor,padding=0){
+  const [x,y]=anchor.split("-");if(!["left","center","right"].includes(x)||!["top","middle","bottom"].includes(y))return l;
+  l.x=x==="left"?padding:x==="right"?width-l.w-padding:(width-l.w)/2;l.y=y==="top"?padding:y==="bottom"?height-l.h-padding:(height-l.h)/2;return l;
+ }
  const effectKinds=["glow","pulse","fire","electric","shimmer","shadow"];
  function normalizeEffects(raw){
   if(!Array.isArray(raw))return [];
@@ -102,7 +117,7 @@ const OverlayModel=(()=>{
    const title={starting:"STARTING SOON",brb:"BE RIGHT BACK",ending:"THANKS FOR WATCHING"}[kind];
    d.layers.push(component("screen",{x:0,y:0,text:title,subtitle:kind==="ending"?"SEE YOU NEXT STREAM":"THE STREAM WILL RESUME SHORTLY"}));d.name=title;
   }else if(catalog.some(p=>p.key===kind)){
-   const l=preset(kind);l.x=(1920-l.w)/2;l.y=(1080-l.h)/2;d.layers.push(l);d.name=l.name;
+   const p=catalog.find(p=>p.key===kind),l=preset(kind);d.purpose=p.purpose;if(p.purpose!=="stream"){d.width=l.w;d.height=l.h;d.output=output({width:l.w,height:l.h});}place(l,d.width,d.height,"center-middle");d.layers.push(l);d.name=l.name;
   }else if(library[kind]){
    const l=component(kind);l.x=(1920-l.w)/2;l.y=(1080-l.h)/2;d.layers.push(l);d.name=l.name;
   }
@@ -111,6 +126,6 @@ const OverlayModel=(()=>{
  function move(doc,id,delta){const i=doc.layers.findIndex(l=>l.id===id),j=i+delta;if(i<0||j<0||j>=doc.layers.length)return false;const [l]=doc.layers.splice(i,1);doc.layers.splice(j,0,l);return true}
  function encode(doc){return JSON.stringify(normalize(doc)).replace(/</g,"\\u003c")}
  function decode(html){const m=html.match(/<script type="application\/json" id="twitch-overlay-project">([\s\S]*?)<\/script>/);if(!m)return null;try{return normalize(JSON.parse(m[1]))}catch{return null}}
- return {create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects};
+ return {create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=OverlayModel;

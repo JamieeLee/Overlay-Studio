@@ -37,7 +37,15 @@ Select any unlocked object and open **Effects** to add neon glow, pulsing glow, 
 
 Event cards, scores and goals are manually editable graphics, not automatically triggered Twitch alerts.
 
-## Edit an existing overlay
+### Workspace and destinations
+
+Use **Design Studio** for general graphics and **Ad Designer** for the Twitch ad marquee. **Settings** contains the existing Twitch pairing, OBS connection and ad setup pages. Click a connection indicator to open its settings directly.
+
+Choose a library category for Live stream, Stream screens, Channel graphics or Social media. Select **New design** in the library to start with the preset's intended dimensions, or **Insert object** to add it to the current design. Save HTML to retain editable layers and animations, or PNG/WebP for still graphics. Saved OBS designs show a contextual drag action.
+
+The contextual typography toolbar, nine-point positioning, motion, transitions and quick materials shelf follow the Ad Designer's visual style. Preview motion before exporting; HTML plays it on load, while still images use the resting layout. An exit animation needs a nonzero auto-exit time.
+
+## Edit an existing design
 
 Select **Open HTML** and choose a previously exported Twitch Overlay visual document. Its artboard and editable layers are restored. Export changes to a new filename to preserve the original, or explicitly replace an existing visual export.
 

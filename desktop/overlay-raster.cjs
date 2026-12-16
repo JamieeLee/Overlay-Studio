@@ -23,7 +23,7 @@ async function renderRaster(html,output,format,electron){
   wc.on('will-frame-navigate',(e,details)=>{if(details?.isMainFrame===false)e.preventDefault()});
   isolated.on('will-download',e=>e.preventDefault());
   const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; font-src data:; connect-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">';
-  const src=html.replace(/<head>/i,'<head>'+policy);
+  const src=html.replace(/<html\b/i,'<html data-suite-still="true"').replace(/<head>/i,'<head>'+policy);
   const task=(async()=>{
    // Load via a data URL to avoid granting filesystem access to this renderer.
    await wc.loadURL('data:text/html;base64,'+Buffer.from(src).toString('base64'));

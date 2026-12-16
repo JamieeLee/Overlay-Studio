@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Consolidate navigation around Design Studio and Ad Designer, with Twitch pairing, OBS and ad setup in the Settings dialog.
+- Make saving and canvas/inspector commands follow the active workspace; reveal or drag saved designs contextually.
+- Group the design library by Live stream, Stream screens, Channel graphics and Social media, with 30 editable presets and destination-specific new artboards.
+- Add the contextual type toolbar, position and motion controls, transitions, bottom zoom tools, preview backgrounds and compact material shelf.
+- Offer Save, Discard or Cancel when updating with unsaved work; skip the prompt for clean projects.
+- Fix PNG/WebP filename validation and suppress entrance and scroll animation when capturing still images.
+
 - Expand the visual library to 22 categorized, searchable stream-ready presets, including distinct BRB, Ending, Offline and Technical Difficulties screens.
 - Add divider, triangle, diamond, hexagon, arrow and ring objects.
 - Add independently stackable glow, pulse, fire, electric, light-sweep and shadow effects, with per-component and per-part controls.

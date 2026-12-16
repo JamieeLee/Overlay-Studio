@@ -9,3 +9,6 @@ const html=(w)=>'<script type="application/json" id="twitch-overlay-project">'+J
  await fs.writeFile(f,'unrelated');await assert.rejects(writeOverlay(f,html(1920),async()=>true));assert.equal(await fs.readFile(f,'utf8'),'unrelated');
  console.log('Visual export creation, explicit replacement and unrelated-file protection passed.');
  }finally{await fs.rm(dir,{recursive:true,force:true})}})().catch(e=>{console.error(e);process.exitCode=1});
+
+const {assertDesignName}=require('../desktop/overlay-export.cjs');
+assert.equal(assertDesignName('Artwork.webp','webp'),'Artwork.webp');assert.equal(assertDesignName('Artwork.png','png'),'Artwork.png');assert.throws(()=>assertDesignName('CON.webp','webp'));assert.throws(()=>assertDesignName('Artwork.html','png'));assert.throws(()=>assertDesignName('../Artwork.png','png'));

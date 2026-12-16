@@ -1,6 +1,13 @@
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path'),{randomUUID}=require('node:crypto');
 const MAX=2*1024*1024;
+const {assertName}=require('./file-store.cjs');
+function assertDesignName(name,format){
+ if(!['html','png','webp'].includes(format)||typeof name!=='string')throw Error('Choose a valid design filename.');
+ const extension=path.extname(name).toLowerCase();
+ if(format==='html'?!['.html','.htm'].includes(extension):extension!=='.'+format)throw Error('Choose a filename matching the output format.');
+ assertName(name.slice(0,-extension.length)+'.html');return name;
+}
 function visual(html){
  if(typeof html!=='string'||html.includes('<!-- twitch-overlay-custom -->')||/^const ticket=/m.test(html))return false;
  const m=html.match(/<script type="application\/json" id="twitch-overlay-project">([\s\S]*?)<\/script>/);
@@ -24,4 +31,4 @@ async function writeOverlay(output,html,confirmReplace){
   await fs.rename(tmp,output);return true;
  }finally{await fs.rm(tmp,{force:true}).catch(()=>{})}
 }
-module.exports={visual,writeOverlay};
+module.exports={visual,writeOverlay,assertDesignName};

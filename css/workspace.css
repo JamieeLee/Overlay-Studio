@@ -41,16 +41,16 @@
 .studio-desktop #edit .propertyDock>.panelHeading{position:sticky;top:0;z-index:2;background:#202130;border-bottom:1px solid #404155;margin:0 -9px 5px;padding:7px 9px}
 .studio-desktop #edit .canvasHeader{flex:none;margin:0;gap:6px}
 .studio-desktop #edit .canvasHeader select{font-size:12px;height:25px;min-height:25px;margin:0;padding:3px 6px}
-.studio-desktop #edit .typeToolbar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;padding:4px 6px;margin:0;border:1px solid #3b3c4e;background:#222330;border-radius:3px;box-shadow:none}
-.studio-desktop #edit .typeToolbar label{display:flex;align-items:center;gap:4px;font-size:11px;min-width:0}
-.studio-desktop #edit .typeToolbar label:first-child{flex:1 1 155px;max-width:290px}
-.studio-desktop #edit .typeToolbar input,.studio-desktop #edit .typeToolbar select{width:auto;min-width:0;min-height:26px;height:26px;padding:3px 5px;margin:0;font-size:12px;border-radius:3px}
-.studio-desktop #edit .typeToolbar #font{flex:1;width:100%}
-.studio-desktop #edit .typeToolbar #size{width:64px}
-.studio-desktop #edit .typeToolbar #color{width:35px;padding:2px}
+.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;padding:4px 6px;margin:0;border:1px solid #3b3c4e;background:#222330;border-radius:3px;box-shadow:none}
+.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar label{display:flex;align-items:center;gap:4px;font-size:11px;min-width:0}
+.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar label:first-child{flex:1 1 155px;max-width:290px}
+.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar input,.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar select{width:auto;min-width:0;min-height:26px;height:26px;padding:3px 5px;margin:0;font-size:12px;border-radius:3px}
+.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar #font{flex:1;width:100%}
+.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar #size{width:64px}
+.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar #color{width:35px;padding:2px}
 .studio-desktop #edit .canvasWell{flex:1 0 110px;min-height:110px;min-width:0;display:grid;place-items:center;container-type:size;padding:0;border:0;border-radius:2px;background:#0d0e16;box-shadow:none;overflow:hidden}
 .studio-desktop #edit #stage{width:min(100%,calc(100cqh * 16 / 9));height:auto;aspect-ratio:16/9;max-width:100%;max-height:100%;min-height:0;min-width:0;border:1px solid #424257;border-radius:2px;box-shadow:none}
-.studio-desktop #edit .canvasActions{flex:none;margin:0;gap:4px;justify-content:flex-end}
+.studio-desktop :is(#edit,#generalOverlayPanel) .canvasActions{flex:none;margin:0;gap:4px;justify-content:flex-end}
 .studio-desktop #edit :is(.canvasActions,.designTest,#vars) button:not(.inlineLink){font-size:11px;min-height:25px;padding:3px 7px;margin:0;border-radius:4px}
 .studio-desktop #edit .designTest{flex:none;margin:0;padding:5px 0 0;border-top:1px solid #414254}
 .studio-desktop #edit .designTest .bar strong,.studio-desktop #edit .designTest .bar button{font-size:12px}
@@ -157,11 +157,11 @@
 .studio-desktop #edit .canvasWell[data-pannable=true]{cursor:grab}
 .studio-desktop #edit .canvasWell[data-pannable=true]:active{cursor:grabbing}
 .studio-desktop #edit #stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:100%;height:auto;max-width:none;max-height:none;aspect-ratio:16/9;border:0;border-radius:0}
-.studio-desktop #edit .canvasActions{justify-content:flex-start;align-items:center;gap:4px}
+.studio-desktop :is(#edit,#generalOverlayPanel) .canvasActions{justify-content:flex-start;align-items:center;gap:4px}
 .studio-desktop #edit .canvasZoom{display:flex;align-items:center;gap:3px;margin-right:auto}
 .studio-desktop #edit #canvasZoomReadout{font-size:12px;min-width:55px}
-.studio-desktop #edit .typeToolbar label{font-size:12px}
-.studio-desktop #edit .typeToolbar input,.studio-desktop #edit .typeToolbar select{font-size:13px;min-height:28px;height:28px}
+.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar label{font-size:12px}
+.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar input,.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar select{font-size:13px;min-height:28px;height:28px}
 .studio-desktop #edit :is(.canvasActions,.designTest,#vars) button:not(.inlineLink){font-size:12px;min-height:27px}
 .studio-desktop #edit .designTest{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;padding:3px 0}
 .studio-desktop #edit .designTest .bar{gap:6px}
@@ -238,10 +238,10 @@
 .studio-desktop #edit #gallery{flex:none;margin:0}
 .studio-desktop #edit .materialPager{display:flex;align-items:center;justify-content:space-between;gap:4px;flex:none;font-size:12px}
 .studio-desktop #edit .materialPager button{margin:0;padding:2px 8px;font-size:14px;min-height:23px}
-.studio-desktop #edit .typeToolbar .canvasHeader{margin-left:auto;flex:0 0 auto;gap:6px}
-.studio-desktop #edit .typeToolbar .canvasHeader #back{width:auto;max-width:none}
-.studio-desktop #edit .typeToolbar .canvasHeader .panelHeading{white-space:nowrap}
-.studio-desktop #edit .typeToolbar .canvasHeader .panelKicker{display:none}
+.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar .canvasHeader{margin-left:auto;flex:0 0 auto;gap:6px}
+.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar .canvasHeader #back{width:auto;max-width:none}
+.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar .canvasHeader .panelHeading{white-space:nowrap}
+.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar .canvasHeader .panelKicker{display:none}
 
 /* Authoritative application control states. Background shorthand intentionally
    removes legacy per-widget gradients that could conceal the selected fill. */
@@ -287,8 +287,8 @@
 .studio-desktop #edit #gallery .tile>.materialName{width:auto;height:auto;max-width:none;text-align:center;overflow-wrap:anywhere;background:none}
 .studio-desktop #edit .materialPager button{min-height:20px;padding:1px 6px}
 .studio-desktop #edit .materialPager{font-size:11px}
-.studio-desktop #edit .canvasActions>.alt{min-width:28px;text-align:center}
-.studio-desktop #edit .canvasActions>:is(.toolIcon,#replayInline,#localPreview-popout){font-size:15px;line-height:1;padding:3px 8px}
+.studio-desktop :is(#edit,#generalOverlayPanel) .canvasActions>.alt{min-width:28px;text-align:center}
+.studio-desktop :is(#edit,#generalOverlayPanel) .canvasActions>:is(.toolIcon,#replayInline,#localPreview-popout){font-size:15px;line-height:1;padding:3px 8px}
 .studio-desktop #edit .designTest{position:relative;display:flex;flex-wrap:wrap;gap:4px 9px;align-items:center;justify-content:flex-start;min-height:33px;padding:3px 0}
 .studio-desktop #edit .designTest .testGrid{flex:0 1 auto;gap:3px}
 .studio-desktop #edit .designTest .checkline{white-space:nowrap;margin-left:auto}

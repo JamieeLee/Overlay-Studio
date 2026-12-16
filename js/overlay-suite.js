@@ -7,7 +7,7 @@
  const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; media-src data:; form-action \'none\'; base-uri \'none\'; frame-src \'none\'; object-src \'none\'">';
  let doc=M.create(),mode="visual",selected=null,name="Twitch Overlay.html",busy=false,newDraft=false,scale=1,drag=null,undo=[],redo=[],selectionBox=null,resizeBox=null;
  const snap=()=>JSON.stringify({mode,doc,raw:mode==="custom"?field.value:""});
- let baseline=snap(),savedFile=null,selectedPart="",inspectorTab="properties";
+ let baseline=snap(),savedFile=null,selectedPart="",inspectorTab="properties",zoomChoice=0,motionPreview=[];
  const partNames={border:"Frame border",corners:"Corner accents",nameplate:"Nameplate",title:"Title text",panel:"Panel",subtitle:"Subtitle",leftScore:"Left score",rightScore:"Right score",rightTitle:"Right team",value:"Value",accent:"Accent",track:"Progress track",progress:"Progress fill"};
  const partTextKeys={title:"text",subtitle:"subtitle",leftScore:"value",rightScore:"rightValue",rightTitle:"right",value:"value"};
  const partProps=[...document.querySelectorAll("[data-suite-part-prop]")];
@@ -20,7 +20,7 @@
  const current=()=>doc.layers.find(l=>l.id===selected);
  const note=t=>{status.textContent=t};
  function actions(){
-  for(const id of ["suiteDragQuick","suiteDragSaved","suiteRevealSaved"]){el(id).disabled=!savedFile||busy} el("suiteInstallNote").textContent=savedFile?(savedFile.name+" · "+(savedFile.kind==="html"?"Browser source":"Image source")+(savedFile.width?" · "+savedFile.width+" × "+savedFile.height:"")+(dirty()?" · Unsaved changes are not in this file.":"")+". Drag into the OBS Sources panel."):"Design and save an overlay first, then drag the saved file into OBS.";
+  const obsFile=!!savedFile&&savedFile.purpose==="stream";el("suiteDragQuick").hidden=!obsFile;el("suiteRevealQuick").hidden=!savedFile;el("suiteRevealQuick").disabled=busy||!savedFile;el("suiteDragQuick").disabled=!obsFile||busy;el("suiteDragSaved").disabled=!obsFile||busy;el("suiteRevealSaved").disabled=!obsFile||busy; el("suiteInstallNote").textContent=obsFile?(savedFile.name+" · "+(savedFile.kind==="html"?"Browser source":"Image source")+(savedFile.width?" · "+savedFile.width+" × "+savedFile.height:"")+(dirty()?" · Unsaved changes are not in this file.":"")+". Drag into the OBS Sources panel."):"Design and save an overlay first, then drag the saved file into OBS.";
   el("suiteExport").dataset.ready=String(dirty()&&!busy);el("suiteDiscard").disabled=!dirty()||busy;el("suiteExport").disabled=busy||(mode==="custom"&&!field.value.trim());
   for(const id of ["suiteNew","suiteOpen","suiteMode","suiteTemplate","suiteAddImage"])el(id).disabled=busy;for(const card of el("suiteComponents").children)card.disabled=busy;
   field.readOnly=busy;el("suiteUndo").disabled=busy||mode!=="visual"||!undo.length;el("suiteRedo").disabled=busy||mode!=="visual"||!redo.length;
@@ -29,8 +29,7 @@
  function select(id,part=""){selected=id;selectedPart=partsOf(current()).includes(part)?part:"";paintSelection();paintLayers();paintInspector()}
  function fit(){
   if(mode!=="visual"||!well.clientWidth||!well.clientHeight)return;
-  const choice=el("suiteZoom").value;
-  scale=choice==="fit"?Math.max(.02,Math.min((well.clientWidth-48)/doc.width,(well.clientHeight-48)/doc.height)):Number(choice)||.5;
+  scale=zoomChoice||Math.max(.02,Math.min((well.clientWidth-24)/doc.width,(well.clientHeight-24)/doc.height));el("suiteZoomReadout").textContent=zoomChoice?"":"Fit";if(document.activeElement!==el("suiteZoomValue"))el("suiteZoomValue").value=String(Math.round(scale*100));
   stage.style.width=doc.width+"px";stage.style.height=doc.height+"px";stage.style.transform="scale("+scale+")";
   space.style.width=(doc.width*scale)+"px";space.style.height=(doc.height*scale)+"px";
   if(selectionBox)selectionGeometry();
@@ -48,7 +47,7 @@
   stage.append(selectionBox);selectionGeometry();
  }
  function paintCanvas(){
-  renderOverlayDocument(stage,doc,true);
+  stopMotion();renderOverlayDocument(stage,doc,true);
   for(const node of stage.children){const l=doc.layers.find(a=>a.id===node.dataset.layerId);if(l)node.dataset.locked=String(l.locked)}
   selectionBox=null;resizeBox=null;paintSelection();fit();
  }
@@ -91,11 +90,11 @@
   const chosenStyle=selectedPart?pv.style:partsOf(l).some(k=>!M.textParts.includes(k)&&l.parts?.[k]?.style&&l.parts[k].style!==l.style)?"":l?.style,chosenText=selectedPart?pv.material:partsOf(l).some(k=>M.textParts.includes(k)&&l.parts?.[k]?.material&&l.parts[k].material!==l.material)?"":l?.material;
   for(const b of el("suiteComponentMaterials").children){b.disabled=!surfaceUse;b.dataset.selected=String(surfaceUse&&chosenStyle===b.dataset.style)}
   for(const b of el("suiteMaterials").children){b.disabled=!use;b.dataset.selected=String(use&&chosenText===b.dataset.material)}
-  paintEffects();
+  paintEffects();paintContext();paintPropertyGroup();paintQuickMaterials();
  }
  function paint(msg){
   setTab(inspectorTab);
-  el("suiteVisual").hidden=mode!=="visual";el("suiteCustom").hidden=mode!=="custom";el("suiteMode").textContent=mode==="visual"?"Custom HTML":"Visual editor";
+  el("suiteTypeToolbar").hidden=mode!=="visual";el("suiteVisual").hidden=mode!=="visual";el("suiteCustom").hidden=mode!=="custom";el("suiteMode").textContent=mode==="visual"?"Custom HTML":"Visual editor";
   if(mode==="visual"){paintCanvas();paintLayers();paintInspector()}
   else preview.srcdoc="<!doctype html>"+policy+field.value;
   actions();if(msg)note(msg);
@@ -105,9 +104,9 @@
  function open(){if(replaceAllowed())el("suiteFile").click()}
  function restoreSnapshot(s){const v=JSON.parse(s);mode=v.mode;doc=M.normalize(v.doc);field.value=v.raw||"";selected=null;selectedPart="";undo=[];redo=[]}
  function discard(){if(busy)return;restoreSnapshot(baseline);newDraft=false;paint("Edits discarded. Original files were not modified.")}
- function newOverlay(){
-  if(!replaceAllowed())return;
-  savedFile=null;selectedPart="";mode="visual";doc=M.create(el("suiteTemplate").value);selected=[...doc.layers].reverse().find(l=>!l.locked)?.id||null;undo=[];redo=[];name="Twitch Overlay.html";baseline=snap();newDraft=true;paint("New overlay · Export HTML when ready.");
+ function newOverlay(kind=el("suiteTemplate").value){
+  if(typeof kind!=="string")kind=el("suiteTemplate").value;if(!replaceAllowed())return;
+  savedFile=null;selectedPart="";zoomChoice=0;mode="visual";doc=M.create(kind);selected=[...doc.layers].reverse().find(l=>!l.locked)?.id||null;undo=[];redo=[];name=(doc.name==="Untitled overlay"?"Twitch Overlay":doc.name)+".html";baseline=snap();newDraft=true;paint("New design · Save when ready.");
  }
  function add(type,extra={}){
   if(busy||doc.layers.length>=100)return;
@@ -134,8 +133,8 @@
   busy=true;paint("Exporting…");
   try{
    if(window.studioDesktop?.exportOverlay){const saved=await window.studioDesktop.exportOverlay(name,html,format,mode==="visual"?doc.output:null);if(!saved){note("Save cancelled.");return false}
-    savedFile=saved;if(format==="html"){baseline=snap();newDraft=false;name=mode==="visual"?saved.name:saved.name.replace(/\.html?$/i,"-edited.html")}
-    note("Saved "+saved.name+" · Drag to OBS"+(format!=="html"?" · Save HTML separately to retain editable layers.":""));return format==="html"}
+    savedFile={...saved,purpose:doc.purpose};if(format==="html"){baseline=snap();newDraft=false;name=mode==="visual"?saved.name:saved.name.replace(/\.html?$/i,"-edited.html")}
+    note("Saved "+saved.name+(doc.purpose==="stream"?" · Drag to OBS":"")+(format!=="html"?" · Save HTML separately to retain editable layers.":""));return format==="html"}
    const a=document.createElement("a"),url=URL.createObjectURL(new Blob([html],{type:"text/html"}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);note("Download requested. Verify the file before closing.");return false;
   }catch(e){note("Export failed: "+e.message);return false}
   finally{busy=false;paint()}
@@ -171,7 +170,7 @@
   }else p.onchange=()=>{const l=current();if(!l||l.locked||busy)return;const k=p.dataset.suiteProp;change(()=>Object.assign(l,M.normalizeLayer({...l,[k]:p.value})))};
  }
  const category=el("suiteCategory"),librarySearch=el("suiteLibrarySearch");
- function addPreset(key){if(busy||doc.layers.length>=100)return;change(()=>{const l=M.preset(key);l.x=(doc.width-l.w)/2;l.y=(doc.height-l.h)/2;doc.layers.push(l);selected=l.id;selectedPart=""},"Component added.")}
+ function addPreset(key){if(busy)return;if(el("suiteLibraryAction").value==="new"){newOverlay(key);return}if(doc.layers.length>=100)return;change(()=>{const l=M.preset(key);const s=Math.min(1,doc.width/l.w,doc.height/l.h);l.w=Math.round(l.w*s);l.h=Math.round(l.h*s);M.place(l,doc.width,doc.height,"center-middle");doc.layers.push(l);selected=l.id;selectedPart=""},"Component added.")}
  function filterLibrary(){const q=librarySearch.value.trim().toLowerCase();for(const card of el("suiteComponents").children)card.hidden=(category.value!=="All"&&card.dataset.category!==category.value)||!card.dataset.search.includes(q)}
  for(const config of M.catalog){
   const card=document.createElement("button");card.type="button";card.className="suiteComponentCard alt";card.title="Add "+config.name;card.dataset.category=config.category;card.dataset.search=(config.name+" "+config.category).toLowerCase();
@@ -226,9 +225,10 @@
  el("suiteDelete").onclick=()=>{const l=current();if(l&&!l.locked){if(selectedPart)change(()=>setPart(l,"visible",false),"Element hidden.");else change(()=>{doc.layers=doc.layers.filter(a=>a.id!==selected);selected=null;selectedPart=""},"Layer deleted.")}};
  el("suiteDuplicate").onclick=()=>{const l=current();if(l&&doc.layers.length<100)change(()=>{const copy=M.layer(l.type,{...l,id:undefined,name:l.name+" copy",x:l.x+24,y:l.y+24,locked:false});doc.layers.push(copy);selected=copy.id;selectedPart=""},"Layer duplicated.")};
  function travel(from,to){if(busy||mode!=="visual"||!from.length)return;to.push(JSON.stringify(doc));doc=M.normalize(JSON.parse(from.pop()));if(!current())selected=null;paint("History restored.")}
- el("suiteUndo").onclick=()=>travel(undo,redo);el("suiteRedo").onclick=()=>travel(redo,undo);el("suiteZoom").onchange=fit;
+ el("suiteUndo").onclick=()=>travel(undo,redo);el("suiteRedo").onclick=()=>travel(redo,undo);
  stage.onpointerdown=e=>{
   if(busy||mode!=="visual"||e.button!==0||drag)return;
+  if(typeof stopMotion==="function")stopMotion();
   const resize=e.target.closest("[data-resize]"),hit=e.target.closest("[data-layer-id]"),id=resize?.dataset.resize||hit?.dataset.layerId;
   if(!id){select(null);return}
   const l=doc.layers.find(item=>item.id===id);if(!l||!l.visible)return;
@@ -277,11 +277,11 @@
  function paintFonts(){const q=fontSearch.value.trim().toLowerCase(),all=window.studioFontFamilies?.()||[],matches=all.filter(n=>n.toLowerCase().includes(q));fontList.replaceChildren();el("suiteFontCount").textContent=matches.length+" of "+all.length+" available font families";for(const name of matches){const b=button(name,"alt suiteFontOption",()=>{if(!fontTarget||fontTarget.disabled)return;fontTarget.value=name;fontTarget.onchange?.();fontDialog.close()},name);b.style.fontFamily=cssFontFamily(name);b.dataset.selected=String(name===fontTarget?.value);fontList.append(b)}}
  for(const b of document.querySelectorAll(".suiteFontBrowse"))b.onclick=async()=>{fontTarget=b.parentElement.querySelector("input");if(fontTarget.disabled||busy)return;fontSearch.value="";paintFonts();fontDialog.showModal();fontSearch.focus();await refreshFontFamilies();paintFonts()};
  fontSearch.oninput=paintFonts;el("suiteFontRefresh").onclick=async()=>{el("suiteFontCount").textContent="Reading installed fonts…";await refreshFontFamilies();paintFonts()};el("suiteFontClose").onclick=()=>fontDialog.close();
- const outputDialog=el("suiteExportDialog"),res=el("suiteResolution"),ow=el("suiteOutputWidth"),oh=el("suiteOutputHeight"),of=el("suiteOutputFit");
+ const outputDialog=el("suiteExportDialog"),purpose=el("suitePurpose"),res=el("suiteResolution"),ow=el("suiteOutputWidth"),oh=el("suiteOutputHeight"),of=el("suiteOutputFit");
  function paintOutputNote(){const x=Number(ow.value),y=Number(oh.value);el("suiteOutputNote").textContent=Math.abs(x/y-doc.width/doc.height)>.01?"Different aspect ratio: Fit preserves proportions with transparent margins; Stretch fills the output and may distort artwork.":"Same aspect ratio: artwork scales proportionally without rebuilding."}
- function showOutput(){if(busy)return;fmt.value="html";fmt.disabled=!window.studioDesktop;const o=doc.output;ow.value=o.width;oh.value=o.height;of.value=o.fit;const v=o.width+"x"+o.height;res.value=[...res.options].some(a=>a.value===v)?v:"custom";paintOutputNote();outputDialog.showModal()}
- function applyOutput(){const x=Number(ow.value),y=Number(oh.value);if(!Number.isInteger(x)||!Number.isInteger(y)||x<160||x>7680||y<90||y>4320){el("suiteOutputNote").textContent="Enter a supported integer resolution (160–7680 × 90–4320).";return false}const next=M.output({width:x,height:y,fit:of.value});if(JSON.stringify(next)!==JSON.stringify(doc.output)){remember();doc.output=next;paint("Output settings updated.")}return true}
- res.onchange=()=>{if(res.value!=="custom"){const [x,y]=res.value.split("x");ow.value=x;oh.value=y}paintOutputNote()};ow.oninput=oh.oninput=()=>{res.value="custom";paintOutputNote()};of.onchange=paintOutputNote;
+ function showOutput(){if(busy)return;purpose.value=doc.purpose;fmt.value=doc.purpose==="stream"||!window.studioDesktop?"html":"png";fmt.disabled=!window.studioDesktop;const o=doc.output;ow.value=o.width;oh.value=o.height;of.value=o.fit;const v=o.width+"x"+o.height;res.value=[...res.options].some(a=>a.value===v)?v:"custom";paintOutputNote();outputDialog.showModal()}
+ function applyOutput(){const x=Number(ow.value),y=Number(oh.value);if(!Number.isInteger(x)||!Number.isInteger(y)||x<160||x>7680||y<90||y>4320){el("suiteOutputNote").textContent="Enter a supported integer resolution (160–7680 × 90–4320).";return false}const next=M.output({width:x,height:y,fit:of.value});if(JSON.stringify(next)!==JSON.stringify(doc.output)||purpose.value!==doc.purpose){remember();doc.output=next;doc.purpose=purpose.value;paint("Output settings updated.")}return true}
+ purpose.onchange=()=>{if(window.studioDesktop)fmt.value=purpose.value==="stream"?"html":"png"};res.onchange=()=>{if(res.value!=="custom"){const [x,y]=res.value.split("x");ow.value=x;oh.value=y}paintOutputNote()};ow.oninput=oh.oninput=()=>{res.value="custom";paintOutputNote()};of.onchange=paintOutputNote;
  el("suiteOutputSettings").onclick=showOutput;el("suiteOutputCancel").onclick=()=>outputDialog.close();el("suiteOutputApply").onclick=()=>{if(applyOutput())outputDialog.close()};el("suiteExportConfirm").onclick=()=>{if(applyOutput()){const format=fmt.value;outputDialog.close();void exportHTML(format)}};
  el("suiteExport").onclick=()=>{if(mode==="visual")showOutput();else void exportHTML()};el("suiteDiscard").onclick=()=>{if(confirm("Discard unsaved overlay edits?"))discard()};el("suiteMode").onclick=toggleMode;
  const workspace=el("suiteVisual"),handle=el("suiteDockResize");let dockWidth=300,dockHidden=false,dockDrag=null;
@@ -296,9 +296,30 @@
  if(typeof ResizeObserver==="function")new ResizeObserver(fit).observe(well);paintDock();
  function beginDrag(e){if(!savedFile||busy){e.preventDefault();return}e.preventDefault();window.studioDesktop?.dragOverlay(savedFile.id)}
  for(const id of ["suiteDragQuick","suiteDragSaved"])el(id).ondragstart=beginDrag;
- el("suiteRevealSaved").onclick=()=>{if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id)};
- el("suiteAddToOBS").onclick=()=>switchWorkspace("source");el("suiteInstallDesign").onclick=()=>switchWorkspace("overlays");
+ el("suiteRevealSaved").onclick=el("suiteRevealQuick").onclick=()=>{if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id)};
+ el("suiteAddToOBS").onclick=()=>window.studioWorkspace?.openSettings("Source");el("suiteInstallDesign").onclick=()=>switchWorkspace("overlays");
  el("statusTwitch").onclick=()=>{switchWorkspace("connect");selectSetupPage("Twitch")};
  const twitchState=el("navTwitchState"),syncTwitch=()=>{el("statusTwitch").textContent="Twitch · "+twitchState.textContent};syncTwitch();if(typeof MutationObserver==="function")new MutationObserver(syncTwitch).observe(twitchState,{childList:true,characterData:true,subtree:true});
- window.overlaySuite={dirty,busy:()=>busy,open,discard,export:()=>exportHTML(),fit};paint("Ready · Create or open an overlay.");
+ function zoom(cmd){if(cmd==="canvas-fit"||cmd==="canvas-fit-exact")zoomChoice=0;else if(cmd==="canvas-actual")zoomChoice=1;else zoomChoice=Math.max(.05,Math.min(4,(zoomChoice||scale)+(cmd==="canvas-in"?.05:-.05)));fit()}
+ el("suiteZoomOut").onclick=()=>zoom("canvas-out");el("suiteZoomIn").onclick=()=>zoom("canvas-in");el("suiteZoomFit").onclick=()=>zoom("canvas-fit");el("suiteZoomValue").onchange=()=>{zoomChoice=Math.max(.05,Math.min(4,Number(el("suiteZoomValue").value)/100||1));fit()};
+ el("suiteBackdrop").onchange=()=>{stage.dataset.backdrop=el("suiteBackdrop").value};stage.dataset.backdrop="midnight";
+ function stopMotion(){for(const a of motionPreview)a?.cancel?.();motionPreview=[];el("suiteMotionStop").disabled=true}
+ el("suiteMotionPreview").onclick=()=>{if(busy)return;stopMotion();for(const node of stage.children){const l=doc.layers.find(a=>a.id===node.dataset.layerId);if(l)motionPreview.push(...applyOverlayMotion(node,l,doc,true))}el("suiteMotionStop").disabled=!motionPreview.length};el("suiteMotionStop").onclick=stopMotion;
+ const topFields=[...document.querySelectorAll("[data-suite-type]")],motionFields=[...document.querySelectorAll("[data-suite-motion]")],anchorButtons=[...document.querySelectorAll("[data-suite-anchor]")];
+ function paintContext(){
+  const l=current(),isText=!!l&&(l.type==="text"||M.components.includes(l.type)&&(!selectedPart||M.textParts.includes(selectedPart))),v=selectedPart?partValue(l):l;
+  for(const p of topFields){p.disabled=busy||!isText||l.locked;if(v)p.value=String(p.dataset.suiteType==="ink"&&l.type==="text"?l.fill:v[p.dataset.suiteType]??"")}
+  el("suiteTypeMaterial").textContent=isText?(looks[v.material]?.[0]||"Original"):"Select text to edit typography";
+  for(const p of motionFields){p.disabled=busy||!l||l.locked||!!selectedPart;if(l)p.value=String(l.motion[p.dataset.suiteMotion])}
+  for(const b of anchorButtons){b.disabled=busy||!l||l.locked||!!selectedPart;const copy=l?M.place({...l},doc.width,doc.height,b.dataset.suiteAnchor,Number(el("suiteEdgePadding").value)||0):null;b.setAttribute("aria-pressed",String(!!copy&&Math.abs(copy.x-l.x)<.5&&Math.abs(copy.y-l.y)<.5))}
+  el("suiteEdgePadding").disabled=busy||!l||l.locked||!!selectedPart;
+ }
+ for(const p of topFields)p.onchange=()=>{const l=current();if(!l||l.locked||p.disabled||busy)return;const k=p.dataset.suiteType,value=k==="size"?Number(p.value):p.value;change(()=>{if(selectedPart)setPart(l,k,value);else Object.assign(l,M.normalizeLayer({...l,[k==="ink"&&l.type==="text"?"fill":k]:value}))},"Typography updated.")};
+ for(const p of motionFields)p.onchange=()=>{const l=current();if(l&&!l.locked&&!selectedPart)change(()=>{l.motion=M.normalizeMotion({...l.motion,[p.dataset.suiteMotion]:p.value})},"Motion updated.")};
+ for(const b of anchorButtons)b.onclick=()=>{const l=current();if(l&&!l.locked&&!selectedPart)change(()=>M.place(l,doc.width,doc.height,b.dataset.suiteAnchor,Math.max(0,Number(el("suiteEdgePadding").value)||0)),"Position updated.")};
+ el("suiteEdgePadding").onchange=paintContext;
+ function paintPropertyGroup(){const p=el("suitePropertyPage").value;el("suiteTransformGroup").hidden=p!=="overview"&&p!=="transform";el("suiteMotionGroup").hidden=p!=="overview"&&p!=="motion";el("suiteContentGroup").hidden=p!=="overview"&&p!=="content"}el("suitePropertyPage").onchange=paintPropertyGroup;
+ function paintQuickMaterials(){const l=current(),g=el("suiteQuickGallery"),q=el("suiteQuickMaterials");g.replaceChildren();const source=[...el("suiteComponentMaterials").children,...el("suiteMaterials").children].filter(b=>!b.parentElement.hidden&&!b.disabled);q.hidden=!l||!source.length;for(const card of source.slice(0,16)){const b=button(card.lastElementChild?.textContent||card.title,"alt",()=>card.click());b.dataset.selected=card.dataset.selected;const chip=document.createElement("i");const sample=card.querySelector(".suiteMaterialSample");chip.style.background=sample?.style.background||card.firstElementChild?.style.color||"#bbb";b.prepend(chip);g.append(b)}}
+ el("suiteAllMaterials").onclick=()=>setTab("materials");
+ window.overlaySuite={dirty,busy:()=>busy,open,discard,export:()=>exportHTML(),fit,zoom,showTab:tab=>{dockHidden=false;paintDock();setTab(tab)},toggleDock:()=>{dockHidden=!dockHidden;paintDock();saveDock()},showSaved:()=>{if(savedFile?.purpose==="stream")window.studioWorkspace?.openSettings("Source");else if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id);else note("Save a design first.")}};paint("Ready · Create or open an overlay.");
 })();
