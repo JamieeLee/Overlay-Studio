@@ -40,7 +40,7 @@ const setup=read("Setup.html");assert(setup.includes('id="suitePropertiesTab"'))
 assert(setup.includes('id="suitePreview" sandbox=""'));assert(setup.includes('id="suiteCanvas"'));assert(setup.includes('id="suiteMaterials"'));assert(setup.includes('id="suiteComponents"'));assert(setup.includes('id="suiteExportDialog"'));
 assert(setup.indexOf('data-workspace="overlays"')<setup.indexOf('data-workspace="design"'));assert(setup.indexOf('id="openPreferences"')<setup.indexOf('data-workspace="connect"'));assert(setup.includes('id="suiteDragSaved"'));assert(setup.includes('value="webp"'));assert(setup.includes('id="statusTwitch"'));
 const {dimensions}=require("../desktop/overlay-raster.cjs");assert.deepEqual(dimensions({width:1925,height:1080}),{width:1925,height:1080});assert.throws(()=>dimensions({width:9000,height:1080}));
-const pkg=require("../package.json");assert.equal(pkg.build.publish[0].repo,"Twitch-Overlay");assert.equal(pkg.build.appId,"io.github.jamieelee.twitchoverlay");
+const pkg=require("../package.json");assert.equal(pkg.build.publish[0].repo,"Overlay-Studio");assert.equal(pkg.build.appId,"io.github.jamieelee.twitchoverlay");
 console.log("Visual templates, layer ordering, validation, embedded project round-trip and shared material export passed.");
 
 // Exercise the actual canvas gesture handlers without a native window.
