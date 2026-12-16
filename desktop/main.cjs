@@ -1,0 +1,310 @@
+'use strict';
+const {app,BrowserWindow,ipcMain,dialog,shell,session,Menu,screen}=require('electron');
+const path=require('node:path');
+const fs=require('node:fs/promises');
+const {pathToFileURL}=require('node:url');
+const {FileStore,assertName}=require('./file-store.cjs');
+const {autoUpdater}=require('electron-updater');
+const nightly=require('./nightly-update.cjs');
+let nightlyCandidate=null,nightlyDownload=null;
+const {feedFor,installedChannel,validChannel,channelAllowsDowngrade,expectedFeedVersion,canInstallStaged}=require('./update-channel.cjs');
+let stagedVersion=null,releaseCandidate=null,expectedReleaseVersion=null,lastCheckVerified=false,releaseFile=null,releaseIntegrity=null;
+const {verifyInstalled,fetchReleaseManifest,fetchNightlyManifest,releaseChecksum,verifyRelease}=require('./install-integrity.cjs');
+const {createUpdatePoll}=require('./update-poll.cjs');
+const {installZoom}=require('./zoom.cjs');
+const {buildStudioMenu}=require('./menu.cjs');
+const {normalizePreferences,restoreBounds,loadPreferences,savePreferences}=require('./preferences.cjs');
+// GPU settings must be applied before Electron's ready event. Acquire the
+// single-instance lock first so a second launch cannot modify startup recovery.
+const {modes,supportedBackend,applyBackend,startupGuard,activeBackend,detectWindowsAdapters,automaticBackend,startupSelection,gpuIdentity,featureLabel,renderingSummary}=require('./graphics.cjs');
+const ownsInstance=app.requestSingleInstanceLock();
+let studioPrefs=loadPreferences(app.getPath('userData'));
+const guard=startupGuard(app.getPath('userData'));
+const safeGraphics=process.argv.includes('--studio-safe-graphics');
+const requestedAtStartup=studioPrefs.graphicsBackend;
+const adapters=ownsInstance&&requestedAtStartup==='auto'&&!safeGraphics?detectWindowsAdapters():[];
+const autoPreferred=automaticBackend(adapters,process.platform);
+const unfinishedBackend=guard.read();
+let startupBackend=startupSelection(requestedAtStartup,unfinishedBackend,process.platform,safeGraphics,adapters,studioPrefs.autoGraphicsFallback);
+let startupPreference=requestedAtStartup;
+let recoveryMessage='',startupTimer=null,startupStable=false,startupGPUFailure=false;
+if(ownsInstance){
+ if(requestedAtStartup==='auto'&&!safeGraphics){
+  if(autoPreferred==='vulkan'&&startupBackend!=='vulkan'){
+   recoveryMessage='Automatic graphics recovery: using '+startupBackend+' instead of Vulkan.';
+   studioPrefs=normalizePreferences({...studioPrefs,autoGraphicsFallback:startupBackend});
+   try{savePreferences(app.getPath('userData'),studioPrefs)}catch{}
+  }
+ }else if(startupBackend!==requestedAtStartup){
+  recoveryMessage=safeGraphics?'Safe graphics launch: software rendering.':'Previous graphics startup did not complete or the backend is unsupported. Using '+startupBackend+' instead.';
+  studioPrefs=normalizePreferences({...studioPrefs,graphicsBackend:startupBackend});startupPreference=studioPrefs.graphicsBackend;
+  try{savePreferences(app.getPath('userData'),studioPrefs)}catch{}
+ }
+ if(startupBackend!=='auto'&&startupBackend!=='software'&&!guard.begin(startupBackend)){
+  startupBackend='software';
+  recoveryMessage='Could not write graphics startup protection. Using software rendering for this launch.';
+ }else if(startupBackend==='auto'||startupBackend==='software')guard.clear();
+ applyBackend(app,startupBackend);
+}
+const publicPrefs=()=>({scale:studioPrefs.scale,rememberWindow:studioPrefs.rememberWindow,showFullscreenClock:studioPrefs.showFullscreenClock,hardwareAcceleration:studioPrefs.hardwareAcceleration,graphicsBackend:studioPrefs.graphicsBackend,activeRequest:startupBackend,recoveryMessage,platform:process.platform,restartRequired:studioPrefs.graphicsBackend!==startupPreference});
+let restarting=false;
+const persistPrefs=()=>savePreferences(app.getPath('userData'),studioPrefs);
+const {installedFonts}=require('./font-catalog.cjs');
+const ROOT=path.join(__dirname,'..'),PAGE=pathToFileURL(path.join(ROOT,'Setup.html')).href;
+let win,store,checking=false,downloading=false,ready=false,installing=false,changingChannel=false;
+const {closeForUpdate}=require('./update-install.cjs');
+let updateChannel=installedChannel(app.getVersion()),installingCLI=false;
+const channelFile=()=>path.join(app.getPath('userData'),'update-channel.json');
+async function loadChannel(){try{const v=JSON.parse(await fs.readFile(channelFile(),'utf8'));if(validChannel(v))updateChannel=v}catch{}}
+let status={kind:'idle',message:'Check GitHub for updates.'};
+const publish=s=>{status={...s,channel:updateChannel};if(win&&!win.isDestroyed())win.webContents.send('studio:update',status)};
+const safeError=()=>{if(installing){installing=false;ready=false;if(!win||win.isDestroyed())createWindow();}publish({kind:'error',message:'Could not complete the desktop update. Try again later or open GitHub Releases.'})};
+function allowedLink(raw){try{const u=new URL(raw);return u.protocol==='https:'&&['github.com','www.twitch.tv','twitch.tv','dev.twitch.tv','streamlabs.com'].includes(u.hostname)&&!u.username&&!u.password}catch{return false}}
+function handler(name,fn){ipcMain.handle('studio:'+name,async(e,...args)=>{
+ if(!win||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||e.senderFrame.url!==PAGE)throw Error('Untrusted renderer.');
+ return fn(...args)
+})}
+function stagedIntegrity(){return updateChannel==='nightly'&&nightlyDownload?{algorithm:'SHA-256',value:nightlyDownload.sha256}:releaseIntegrity}
+function publishReady(message='Update downloaded. Click Close & update when ready.'){
+ ready=true;publish({kind:'ready',version:stagedVersion,message,integrity:stagedIntegrity()});
+}
+async function downloadSelected(){
+ const version=updateChannel==='nightly'?'nightly.'+nightlyCandidate?.number:releaseCandidate?.version;
+ downloading=true;publish({kind:'downloading',version,percent:0,message:'Downloading update…'});
+ try{
+  if(updateChannel==='nightly'){
+   publish({kind:'downloading',version,message:'Downloading nightly artifact…'});
+   nightlyDownload=await nightly.replaceNightly(nightlyCandidate,nightlyDownload);
+   stagedVersion='nightly.'+nightlyDownload.run.number;publishReady();
+  }else{
+   // electron-updater validates and manages its pending cache. Never invoke
+   // installation using an old downloaded event after changing the feed.
+   if(!releaseCandidate||releaseCandidate.version!==expectedReleaseVersion)throw Error('Release manifest does not match the selected version.');
+   ready=false;stagedVersion=null;releaseFile=null;releaseIntegrity=null;
+   const expected=releaseChecksum(releaseCandidate);
+   const files=await autoUpdater.downloadUpdate();
+   const name='Ad_Overlay_Studio_Setup_'+version+'.exe';
+   const file=Array.isArray(files)?files.find(p=>path.basename(p)===name):null;
+   releaseIntegrity=await verifyRelease(file,expected);releaseFile=file;stagedVersion=version;publishReady();
+  }
+ }catch{
+  if(updateChannel==='nightly'&&nightlyDownload)publishReady('Could not replace the staged update. Check again to retry.');
+  else safeError();
+ }finally{downloading=false}
+ return status;
+}
+async function checkForUpdates(){
+ if(!app.isPackaged||process.platform!=='win32'){publish({kind:'unavailable',message:'Automatic installation is available in the packaged Windows edition.'});return status}
+ if(checking||downloading||installing||restarting||changingChannel||installingCLI)return status;
+ checking=true;lastCheckVerified=false;const wasReady=ready;
+ if(!wasReady)publish({kind:'checking',message:'Checking GitHub…'});
+ try{
+  if(updateChannel==='nightly'){
+   const dependency=await nightly.prerequisites();
+   if(dependency!=='ready'){
+    if(wasReady)publishReady('Nightly staged; GitHub CLI is not ready for another check.');
+    else publish({kind:'nightly-setup',dependency,message:dependency==='missing'?'Nightly requires GitHub CLI (gh). Install it, then sign in to GitHub.':'Sign in with gh auth login in a terminal, then check again.'});
+    return status;
+   }
+   await nightly.cleanNightlyCache(nightlyDownload?.dir);
+   const found=await nightly.findNightly(app.getVersion());
+   nightlyCandidate=found;
+   if(wasReady){
+    if(found&&found.number>nightlyDownload.run.number){await downloadSelected()}
+    else if(found&&found.id===nightlyDownload.run.id)publishReady();
+    else{ready=false;stagedVersion=null;nightlyDownload=null;await nightly.cleanNightlyCache();publish(found?{kind:'available',message:'Nightly artifact changed. Download the selected build again.',version:'nightly.'+found.number}:{kind:'current',message:'The staged nightly is no longer available. Check again for a new build.'})}
+   }else{nightlyCandidate=found;publish(found?{kind:'available',message:'Update available.',version:'nightly.'+found.number}:{kind:'current',message:'Nightly is up to date.'})}
+  }else{
+   const feed=await feedFor(updateChannel);
+   if(!feed){ready=false;stagedVersion=null;expectedReleaseVersion=null;releaseCandidate=null;publish({kind:'current',message:'No desktop releases on this channel yet.'});return status}
+   releaseCandidate=null;expectedReleaseVersion=expectedFeedVersion(feed);if(!expectedReleaseVersion)throw Error('Invalid release feed.');autoUpdater.setFeedURL(feed);autoUpdater.channel='latest';autoUpdater.allowDowngrade=channelAllowsDowngrade(app.getVersion(),updateChannel);autoUpdater.allowPrerelease=updateChannel==='ptr';
+   const result=await autoUpdater.checkForUpdates();
+   if(result?.updateInfo?.version&&result.updateInfo.version!==expectedReleaseVersion)throw Error('Release manifest version mismatch.');
+   if(result?.updateInfo?.version===expectedReleaseVersion)releaseCandidate=result.updateInfo;
+   if(wasReady){
+    if(releaseCandidate&&releaseCandidate.version!==stagedVersion)await downloadSelected();
+    else if(stagedVersion===expectedReleaseVersion)publishReady();
+    else{ready=false;stagedVersion=null;publish({kind:'current',message:'The staged release is no longer available.'})}
+   }
+  }
+  lastCheckVerified=true;
+ }catch{
+  if(wasReady&&ready)publishReady('Could not verify the staged update. Check again to retry.');
+  else if(updateChannel==='nightly')publish({kind:'error',message:'Could not check Nightly. Verify GitHub CLI authentication and try again.'});
+  else safeError();
+ }finally{checking=false}
+ return status;
+}
+// The renderer keeps its existing startup check; this timer only runs while
+// the main Studio window exists, even if it is minimized.
+const updatePoll=createUpdatePoll(checkForUpdates,{canCheck:()=>app.isPackaged&&process.platform==='win32'&&!!win&&!win.isDestroyed()&&!checking&&!downloading&&!installing&&!restarting&&!changingChannel&&!installingCLI});
+function register(){
+ handler('version',()=>app.getVersion());
+ handler('font-families',installedFonts);
+ handler('preferences-get',publicPrefs);
+ handler('fullscreen',()=>!!win?.isFullScreen());
+ handler('preferences-set',value=>{
+  const changingGraphics=modes.includes(value?.graphicsBackend)&&value.graphicsBackend!==studioPrefs.graphicsBackend;
+  const next=normalizePreferences({...studioPrefs,autoGraphicsFallback:changingGraphics?null:studioPrefs.autoGraphicsFallback,scale:value?.scale,rememberWindow:value?.rememberWindow,showFullscreenClock:typeof value?.showFullscreenClock==='boolean'?value.showFullscreenClock:studioPrefs.showFullscreenClock,graphicsBackend:modes.includes(value?.graphicsBackend)?supportedBackend(value.graphicsBackend,process.platform):studioPrefs.graphicsBackend});
+  if(!next.rememberWindow){next.bounds=null;next.maximized=false}
+  const previous=studioPrefs;studioPrefs=next;
+  try{persistPrefs()}catch(e){studioPrefs=previous;throw e}
+  win.webContents.setZoomFactor(studioPrefs.scale);
+  return publicPrefs();
+ });
+ handler('graphics-info',async()=>{
+  const features=app.getGPUFeatureStatus();
+  let info={};try{info=await app.getGPUInfo('complete')}catch{}
+  const attributes=info.auxAttributes||{};
+  const gpu=(info.gpuDevice||[]).find(g=>g.active)||(info.gpuDevice||[])[0]||{};
+  const glRenderer=String(attributes.glRenderer||'');
+  const active=activeBackend(glRenderer),enabled=app.isHardwareAccelerationEnabled();
+  const identity=gpuIdentity(gpu,glRenderer,adapters.length===1?adapters[0]:{});
+  return {requested:startupBackend,preference:startupPreference,gpuName:identity.name,gpuVendor:identity.vendor,active,recoveryMessage,enabled,summary:renderingSummary(enabled,active,features),renderer:String(glRenderer||gpu.deviceString||'Not reported').slice(0,500),driver:String(gpu.driverVersion||attributes.driverVersion||'Not reported').slice(0,120),compositing:featureLabel(features.gpu_compositing),webgl:featureLabel(features.webgl),rasterization:featureLabel(features.rasterization),electron:process.versions.electron};
+ });
+ handler('restart',()=>{
+  if(restarting||installing||checking||downloading||changingChannel||installingCLI)throw Error('Finish the current update or operation before restarting.');
+  restarting=true;
+  setImmediate(async()=>{
+   try{await closeForUpdate(BrowserWindow.getAllWindows());app.relaunch({args:process.argv.slice(1).filter(arg=>arg!=='--studio-safe-graphics')});app.quit()}
+   catch{restarting=false;if(!win||win.isDestroyed())createWindow();else win.webContents.send('studio:restart-cancelled')}
+  });
+  return true;
+ });
+ handler('confirm-exit',()=>{const target=win;setImmediate(()=>{if(target&&!target.isDestroyed())target.confirmStudioExit()});return true});
+ handler('pick',async(kind,start,name)=>{
+  if(!['open','save','directory'].includes(kind))throw Error('Invalid picker.');
+  let base=app.getPath('documents');
+  if(start){try{const e=store.get(start);base=e.kind==='directory'?e.path:path.dirname(e.path)}catch{}}
+  if(kind==='save'){
+   const chosen=await dialog.showSaveDialog(win,{title:'Save Twitch ad marquee',defaultPath:path.join(base,assertName(name||'Twitch Ad Marquee.html')),filters:[{name:'HTML',extensions:['html','htm']}]});
+   if(chosen.canceled||!chosen.filePath)return null;
+   let p=chosen.filePath;if(!/\.html?$/i.test(p))p+='.html';
+   const d=await store.remember(p,'file');try{await store.read(d.id)}catch(e){if(e.code!=='ENOENT')throw e;await fs.writeFile(p,'',{flag:'wx',mode:0o600})}return d
+  }
+  const chosen=await dialog.showOpenDialog(win,{title:kind==='directory'?'Choose marquee folder':'Link existing marquee',defaultPath:base,properties:[kind==='directory'?'openDirectory':'openFile'],...(kind==='open'?{filters:[{name:'HTML',extensions:['html','htm']}]}:{})});
+  if(chosen.canceled||!chosen.filePaths.length)return null;
+  const p=chosen.filePaths[0];await store.stat(p);return store.remember(p,kind==='directory'?'directory':'file')
+ });
+ handler('default-folder',async()=>{const folder=path.join(app.getPath('documents'),'Ad Overlay Studio');await fs.mkdir(folder,{recursive:true});return store.remember(folder,'directory')});
+ handler('read',id=>store.read(id));handler('write',(id,t)=>store.write(id,t));
+ handler('child',(id,n,c)=>store.child(id,n,c===true));handler('list',id=>store.list(id));
+ handler('same',(a,b)=>store.same(a,b));handler('relative',(a,b)=>store.relative(a,b));
+ handler('verify-installation',async()=>{
+  const version=app.getVersion();
+  if(!app.isPackaged||process.platform!=='win32')return {kind:'unavailable',version};
+  try{
+   const manifest=installedChannel(version)==='nightly'?await fetchNightlyManifest(version,nightly.gh):await fetchReleaseManifest(version);
+   return manifest?await verifyInstalled(path.dirname(process.execPath),version,manifest):{kind:'unavailable',version};
+  }catch{return {kind:'error',version}}
+ });
+ handler('update-status',()=>({...status,channel:updateChannel}));
+ handler('update-channel',async channel=>{
+  if(!validChannel(channel))throw Error('Invalid update channel.');
+  if(channel===updateChannel)return updateChannel;
+  if(checking||downloading||installing||changingChannel||installingCLI||restarting)throw Error('Finish the current update operation first.');
+  changingChannel=true;
+  try{
+   await fs.writeFile(channelFile(),JSON.stringify(channel),{mode:0o600});updateChannel=channel;ready=false;lastCheckVerified=false;nightlyCandidate=null;nightlyDownload=null;releaseCandidate=null;expectedReleaseVersion=null;stagedVersion=null;releaseFile=null;releaseIntegrity=null;
+   await nightly.cleanNightlyCache();
+   publish({kind:'idle',message:'Update channel changed.'});return updateChannel;
+  }finally{changingChannel=false}
+ });
+ handler('install-github-cli',async()=>{
+  if(process.platform!=='win32'||updateChannel!=='nightly'||installingCLI||checking||downloading||installing||ready||changingChannel||status.dependency!=='missing')throw Error('GitHub CLI setup unavailable.');
+  installingCLI=true;
+  try{
+   const choice=await dialog.showMessageBox(win,{type:'question',buttons:['Install GitHub CLI','Cancel'],defaultId:1,cancelId:1,message:'Install GitHub CLI (gh) using Windows Package Manager?',detail:'This installs the official GitHub CLI package and accepts its package/source agreements. You still sign in yourself. Studio does not receive your GitHub credentials.'});
+   if(choice.response!==0)return false;
+   publish({kind:'nightly-setup',dependency:'installing',message:'Installing GitHub CLI with WinGet…'});await nightly.installCLI();return true
+  }catch{publish({kind:'nightly-setup',dependency:'missing',message:'WinGet could not install GitHub CLI. Use the official installation guide or try again.'});return false}
+  finally{installingCLI=false}
+ });
+ handler('update-check',checkForUpdates);
+ handler('update-download',async()=>{if(status.kind!=='available'||checking||downloading||ready||installing||changingChannel)return status;return downloadSelected()});
+ handler('update-install',async()=>{
+  if(!ready||checking||downloading||installing||restarting||changingChannel||installingCLI)throw Error('No downloaded update available or update check in progress.');
+  // Refresh immediately before installation as well as on the regular poll.
+  // Never close Studio while a newer installer is still downloading.
+  await checkForUpdates();
+  if(!ready||checking||downloading||installing||restarting)throw Error('Update not ready. Check for updates and retry.');
+  if(!canInstallStaged({channel:updateChannel,verified:lastCheckVerified,stagedVersion,expectedReleaseVersion,nightlyDownload,nightlyCandidate}))throw Error('Staged update could not be verified. Check again to retry.');
+  // Lock the selected channel and installer before asynchronous file verification.
+  installing=true;
+  if(updateChannel!=='nightly'){
+   try{releaseIntegrity=await verifyRelease(releaseFile,releaseChecksum(releaseCandidate))}catch{ready=false;releaseFile=null;releaseIntegrity=null;safeError();throw Error('Installer verification failed. Download the update again.')}
+  }
+  const version=status.version;
+  publish({kind:'installing',version,integrity:stagedIntegrity(),message:'Closing Studio. The Windows installer will show installation progress.'});
+  // Let IPC acknowledge the click before destroying its renderer.
+  setImmediate(async()=>{
+   try{
+    await closeForUpdate(BrowserWindow.getAllWindows());
+    if(updateChannel==='nightly'){await nightly.installNightly(nightlyDownload,path.dirname(process.execPath));app.quit()}
+    else autoUpdater.quitAndInstall(false,true);
+   }catch{
+    installing=false;
+    if(!win||win.isDestroyed())createWindow();
+    publish({kind:'ready',version,integrity:stagedIntegrity(),message:'Studio could not close. Save any changes and click Close & update again.'});
+   }
+  });
+  return true;
+ });
+}
+function configureUpdater(){
+ autoUpdater.autoDownload=false;autoUpdater.autoInstallOnAppQuit=false;autoUpdater.allowPrerelease=false;autoUpdater.allowDowngrade=false;
+ autoUpdater.on('update-available',info=>{if(updateChannel==='nightly'||info.version!==expectedReleaseVersion)return;releaseCandidate=info;if(!ready)publish({kind:'available',version:info.version,message:'Update available.'})});
+ autoUpdater.on('update-not-available',()=>{if(!ready)publish({kind:'current',message:'Studio is up to date.'})});
+ autoUpdater.on('download-progress',p=>publish({kind:'downloading',version:releaseCandidate?.version,percent:Math.round(p.percent),message:'Downloading update… '+Math.round(p.percent)+'%'}));
+ // The awaited download result is independently hashed before publishing Ready.
+ autoUpdater.on('error',()=>{if(!checking&&!downloading)safeError()});
+}
+const {installCloseGate}=require('./close-gate.cjs');
+function createWindow(){
+ win=new BrowserWindow({width:1260,height:920,...restoreBounds(studioPrefs,screen.getAllDisplays()),minWidth:770,minHeight:620,title:'Ad Overlay Studio',backgroundColor:'#161321',autoHideMenuBar:false,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
+ const send=command=>{if(win&&!win.isDestroyed())win.webContents.send('studio:command',command)};
+ Menu.setApplicationMenu(Menu.buildFromTemplate(buildStudioMenu(send,()=>win?.close())));
+ installZoom(win.webContents,send);
+ for(const event of ['enter-full-screen','leave-full-screen'])win.on(event,()=>{if(!win.isDestroyed())win.webContents.send('studio:fullscreen',win.isFullScreen())});
+ win.webContents.setZoomFactor(studioPrefs.scale);
+ win.webContents.on('did-finish-load',()=>{
+  if(win&&!win.isDestroyed())win.webContents.setZoomFactor(studioPrefs.scale);
+  if(!startupStable&&!startupTimer)startupTimer=setTimeout(()=>{
+   startupTimer=null;
+   if(startupGPUFailure)return;
+   startupStable=true;guard.clear();
+  },15000);
+ });
+ if(studioPrefs.rememberWindow&&studioPrefs.maximized)win.maximize();
+ win.on('close',()=>{
+  if(!studioPrefs.rememberWindow)return;
+  studioPrefs=normalizePreferences({...studioPrefs,bounds:win.getNormalBounds(),maximized:win.isMaximized()});
+  try{persistPrefs()}catch{}
+ });
+ installCloseGate(win,()=>installing||restarting);
+ win.webContents.on('will-navigate',(e,u)=>{if(u!==PAGE){e.preventDefault();if(allowedLink(u))void shell.openExternal(u)}});
+ win.webContents.setWindowOpenHandler(({url})=>{if(url==='about:blank'||url===''){return {action:'allow',overrideBrowserWindowOptions:{autoHideMenuBar:true,webPreferences:{contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}}}}if(allowedLink(url))void shell.openExternal(url);return {action:'deny'}});
+ win.webContents.on('did-create-window',child=>{child.webContents.on('will-navigate',e=>e.preventDefault());child.webContents.setWindowOpenHandler(()=>({action:'deny'}))});
+ win.webContents.on('will-prevent-unload',e=>{const choice=dialog.showMessageBoxSync(win,{type:'warning',buttons:['Keep editing','Discard unsaved changes'],defaultId:0,cancelId:0,message:'There are unsaved marquee changes.'});if(choice===1)e.preventDefault()});
+ win.on('closed',()=>{updatePoll.stop();win=null});
+ win.loadFile(path.join(ROOT,'Setup.html'));
+ if(app.isPackaged&&process.platform==='win32')updatePoll.start();
+}
+if(!ownsInstance)app.quit();else{
+ app.on('child-process-gone',(_event,details)=>{
+  if(details.type==='GPU'&&!['clean-exit','normal-exit'].includes(details.reason)&&!startupStable&&startupBackend!=='auto'&&startupBackend!=='software'){
+   startupGPUFailure=true;
+   recoveryMessage='Graphics process failed during startup. The next launch will try a safer backend.';
+  }
+ });
+ // A normal quit is not a crash, unless GPU startup itself failed.
+ app.on('will-quit',()=>{if(!startupGPUFailure)guard.clear();if(startupTimer)clearTimeout(startupTimer)});
+
+ app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.focus()}});
+ app.whenReady().then(async()=>{
+  app.setAppUserModelId('io.github.jamieelee.adoverlaystudio');
+  session.defaultSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
+  store=new FileStore(app.getPath('userData'));await store.init();await loadChannel();await nightly.cleanNightlyCache();register();configureUpdater();createWindow();
+ }).catch(()=>{dialog.showErrorBox('Ad Overlay Studio','Unable to start Studio.');app.quit()});
+ app.on('window-all-closed',()=>{if(!installing&&!restarting)app.quit()});
+}

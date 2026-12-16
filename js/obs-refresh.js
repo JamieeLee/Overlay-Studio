@@ -1,0 +1,110 @@
+// Refresh only the browser input using this marquee; never create duplicate sources.
+function normalizedSourcePath(value){
+ try{let p=String(value||'');if(/^file:\/\//i.test(p)){const u=new URL(p);if(u.host&&u.host!=='localhost')return '';p=decodeURIComponent(u.pathname).replace(/^\/(?=[a-z]:)/i,'')}p=p.replaceAll('\\','/');return /^[a-z]:\//i.test(p)?p.toLowerCase():p}catch{return ''}
+}
+function sourcePathName(p){return normalizedSourcePath(p).split('/').pop()||''}
+function obsConnectionError(message){const error=Error(message);error.code='OBS_CONNECTION';return error}
+async function withOBSRequests(run){
+ const host=val('host'),port=Number(val('port')),password=el('password').value;
+ const parts=host.split('.').map(Number),[a,b]=parts;
+ if(parts.length!==4||parts.some((x,i)=>!Number.isInteger(x)||x<0||x>255||String(x)!==host.split('.')[i])||!(host==='127.0.0.1'||a===10||a===192&&b===168||a===172&&b>=16&&b<=31)||!Number.isInteger(port)||port<1||port>65535||!password)throw obsConnectionError('Configure OBS WebSocket in Connect first.');
+ return new Promise((resolve,reject)=>{
+  let ws,finished=false,stage=0;const pending=new Map();let timer;
+  const finish=(err,result)=>{if(finished)return;finished=true;clearTimeout(timer);for(const p of pending.values())p.reject(err||Error('Connection closed'));pending.clear();try{ws?.close()}catch{};err?reject(err):resolve(result)};
+  const send=(op,d)=>ws.send(JSON.stringify({op,d}));
+  const request=(requestType,requestData={})=>new Promise((resolve,reject)=>{if(finished)return reject(Error('Connection closed'));const requestId=crypto.randomUUID();pending.set(requestId,{resolve,reject});send(6,{requestType,requestId,requestData})});
+  try{ws=new WebSocket('ws://'+host+':'+port);timer=setTimeout(()=>finish(obsConnectionError('OBS refresh timed out.')),15000);
+   ws.onerror=()=>finish(obsConnectionError('Could not connect to OBS.'));ws.onclose=()=>finish(obsConnectionError('OBS connection closed. Check WebSocket settings.'));
+   ws.onmessage=async e=>{if(finished)return;try{const {op,d}=JSON.parse(e.data);
+    if(op===0&&stage===0){stage=1;const auth=d.authentication;if(!auth?.salt||!auth.challenge)throw obsConnectionError('Enable OBS WebSocket authentication.');const authentication=await digest64(await digest64(password+auth.salt)+auth.challenge);if(!finished)send(1,{rpcVersion:1,eventSubscriptions:0,authentication})}
+    else if(op===2&&stage===1){stage=2;try{finish(null,await run(request))}catch(e){finish(e)}}
+    else if(op===7&&stage===2){const p=pending.get(d.requestId);if(!p)return;pending.delete(d.requestId);if(d.requestStatus?.result)p.resolve(d.responseData||{});else p.reject(Error(d.requestStatus?.comment||'OBS rejected the request.'))}
+   }catch(e){finish(e)}};
+  }catch(e){finish(e)}
+ });
+}
+async function findMarqueeInput(request,path,name,confirmMatch){
+ const {inputs=[]}=await request('GetInputList',{inputKind:'browser_source'});const exact=[],named=[];
+ for(const input of inputs){const {inputSettings:s={}}=await request('GetInputSettings',{inputName:input.inputName});const p=s.is_local_file?s.local_file:(/^file:\/\//i.test(s.url||'')?s.url:'');if(!p)continue;
+  const item={name:input.inputName,path:p};if(path&&normalizedSourcePath(p)===normalizedSourcePath(path))exact.push(item);else if(sourcePathName(p).toLowerCase()===name.toLowerCase())named.push(item);
+ }
+ if(exact.length===1)return exact[0];if(exact.length>1)throw Error('More than one OBS source uses this path. Refresh the intended source manually.');
+ if(named.length===1&&confirmMatch(named[0]))return named[0];
+ throw Error(named.length>1?'Multiple matching OBS sources. Refresh the intended source manually.':'No confirmed existing marquee source. Add it once or refresh it manually.');
+}
+let refreshingMarquee=false;
+function refreshStatus(message){for(const id of ["refreshReport","refreshSourceReport"])el(id).textContent=message;}
+async function refreshMarquee(){
+ if(refreshingMarquee)return false;if(!imported||!savedHTML){refreshStatus('Save or link your marquee first.');return false}
+ refreshingMarquee=true;refreshStatus('Looking for your existing OBS browser source…');
+ try{const name=await withOBSRequests(async request=>{const item=await findMarqueeInput(request,dragURL(),linkedName,item=>confirm('Refresh OBS source “'+item.name+'” at '+item.path+'? Confirm it uses the saved marquee and any OneDrive sync has finished.'));await request('PressInputPropertiesButton',{inputName:item.name,propertyName:'refreshnocache'});return item.name});refreshStatus('OBS accepted the refresh for '+name+'. Check OBS for the Twitch connection message.');return true}
+ catch(e){refreshStatus(e.message+' In OBS, right-click the existing browser source → Refresh. If not installed, use Add to OBS.');return false}
+ finally{refreshingMarquee=false}
+}
+
+// OBS names local-file drops after the filename, ignoring URL layer-name metadata.
+// Only rename an exact-path browser input with OBS's default filename-based name.
+const MARQUEE_OBS_NAME='Twitch Ad Marquee';
+async function cleanMarqueeInputName(request,path){
+ const target=normalizedSourcePath(path);if(!target)throw Error('Resolve the saved marquee location first.');
+ const {inputs=[]}=await request('GetInputList');const matches=[];
+ for(const input of inputs){
+  if(input.inputKind!=='browser_source'&&input.unversionedInputKind!=='browser_source')continue;
+  const {inputSettings:s={}}=await request('GetInputSettings',{inputName:input.inputName});
+  if(s.is_local_file&&normalizedSourcePath(s.local_file)===target)matches.push(input);
+ }
+ if(matches.length!==1)throw Error(matches.length?'Multiple OBS sources use this file. Rename the intended source manually.':'No matching local marquee source found.');
+ const input=matches[0],name=input.inputName,filename=target.split('/').pop();
+ if(name===MARQUEE_OBS_NAME)return {name,changed:false};
+ // OBS may append " (2)" to duplicate names; preserve all intentionally custom names.
+ const stem=name.replace(/ \(\d+\)$/,'');
+ if(stem.toLowerCase()!==filename.toLowerCase())return {name,changed:false};
+ if(inputs.some(i=>i.inputName===MARQUEE_OBS_NAME))throw Error('An OBS source already uses the name '+MARQUEE_OBS_NAME+'.');
+ await request('SetInputName',{inputName:name,newInputName:MARQUEE_OBS_NAME});
+ return {name:MARQUEE_OBS_NAME,changed:true};
+}
+let namingMarquee=false;
+async function cleanDroppedMarquee(path=dragURL(),automatic=false){
+ if(namingMarquee||!imported||!savedHTML||!path)return false;
+ // A drop from this PC only implies an intended rename in local OBS.
+ if(automatic&&(val('host')!=='127.0.0.1'||!el('password').value))return false;
+ namingMarquee=true;
+ const report=el('refreshSourceReport');
+ try{
+  const result=await withOBSRequests(request=>cleanMarqueeInputName(request,path));
+  report.textContent=result.changed?'OBS source renamed to '+result.name+'.':result.name===MARQUEE_OBS_NAME?'OBS source name is already correct.':'Existing custom source name preserved: '+result.name+'.';
+  return true;
+ }catch(e){if(!automatic)report.textContent=e.message+' You can also rename the source in OBS.';return false}
+ finally{namingMarquee=false}
+}
+
+// An automatic refresh is restricted to exact paths in OBS on this PC.
+// Multiple inputs pointing at that same file all need the same runtime.
+// Never guess using the filename, create inputs, or refresh an active stream.
+async function refreshExactRuntimeInputs(request,path){
+ const target=normalizedSourcePath(path);
+ if(!target)throw Error("Source path is not resolved.");
+ const stream=await request("GetStreamStatus"),record=await request("GetRecordStatus");
+ if(stream.outputActive!==false||record.outputActive!==false)throw Error("Automatic refresh deferred while streaming or recording.");
+ const {inputs=[]}=await request("GetInputList",{inputKind:"browser_source"});
+ const matches=[];
+ for(const input of inputs){
+  const {inputSettings:s={}}=await request("GetInputSettings",{inputName:input.inputName});
+  const p=s.is_local_file?s.local_file:(/^file:\/\//i.test(s.url||"")?s.url:"");
+  if(p&&normalizedSourcePath(p)===target)matches.push(input.inputName);
+ }
+ if(!matches.length)throw Error("No exact matching OBS source.");
+ for(const inputName of matches)await request("PressInputPropertiesButton",{inputName,propertyName:"refreshnocache"});
+ return matches.length;
+}
+async function refreshUpgradedRuntime(){
+ const fallback="Renderer upgraded. Refresh the existing OBS source once before testing.";
+ // A remote PC can still be waiting for file synchronization. Do not reload
+ // that copy automatically, or try to guess its corresponding local path.
+ if(val("host")!=="127.0.0.1"||!el("password").value||!dragURL())return fallback;
+ try{
+  const count=await enqueueOBS(()=>withOBSRequests(request=>refreshExactRuntimeInputs(request,dragURL())));
+  const message="Renderer upgraded. OBS accepted a refresh for "+count+" matching "+(count===1?"source.":"sources.");
+  refreshStatus(message);return message;
+ }catch(e){const message=fallback+" "+e.message;refreshStatus(message);return message}
+}

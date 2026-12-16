@@ -1,0 +1,68 @@
+/* Desktop-only visual polish. Preserve familiar windowed layout; reflow wide screens. */
+.studio-desktop body{background:radial-gradient(ellipse at 12% 0%,#30204b85,transparent 42%),radial-gradient(ellipse at 100% 100%,#1c414530,transparent 46%),#0c0d14;background-attachment:fixed;font-family:"Segoe UI",system-ui,sans-serif}
+/* Tactile controls: highlight on top, solid lower edge, short travel on press. */
+.studio-desktop :is(button:not(.inlineLink),a.action:not(#dragSource)){
+ box-shadow:inset 0 1px 0 #ffffff23,0 3px 0 #080911b0,0 5px 9px #0003;
+ background-image:linear-gradient(180deg,#ffffff0d,#00000017);
+ transition:transform 80ms ease,box-shadow 80ms ease,filter 130ms ease;
+}
+.studio-desktop :is(button:not(.inlineLink):not(:disabled),a.action:not(#dragSource):not([aria-disabled=true])):hover{filter:brightness(1.10)}
+.studio-desktop :is(button:not(.inlineLink):not(:disabled),a.action:not(#dragSource):not([aria-disabled=true])):active{transform:translateY(2px);box-shadow:inset 0 2px 4px #0004,0 1px 0 #080911b0;filter:brightness(.97)}
+.studio-desktop :is(button:not(.inlineLink),a.action):focus-visible{outline:2px solid #c4afff;outline-offset:3px}
+.studio-desktop button:disabled{box-shadow:inset 0 1px 0 #ffffff0a;cursor:default}
+.studio-desktop :is(#workspaceNav button,.tile,#vars button)[aria-pressed=true]{box-shadow:inset 0 2px 4px #0003,0 1px 0 #ffffff12;transform:none}
+.studio-desktop #dragSource{box-shadow:inset 0 1px 0 #ffffff15,0 4px 10px #0004;transition:background-color 120ms ease,border-color 120ms ease}
+.studio-desktop #dragSource[aria-disabled=false]:hover{border-color:#d2c2ff}
+@media(prefers-reduced-motion:reduce){
+ .studio-desktop :is(button,a.action){transition:none}
+ .studio-desktop :is(button,a.action):active{transform:none}
+}
+/* Windowed layout stays as before. Wide mode allocates space by task, not stretched fields. */
+@media(min-width:1450px){
+ .studio-desktop main{width:auto;max-width:2400px;margin:0 auto;padding:20px clamp(22px,2vw,44px) 40px}
+ .studio-desktop header{display:flex;align-items:baseline;justify-content:space-between;gap:20px;margin-bottom:14px}
+ .studio-desktop header h1{font-size:44px;margin:0}
+ .studio-desktop #desktopUpdate{margin-bottom:10px}
+ .studio-desktop #project{display:grid;grid-template-columns:minmax(300px,1fr) auto;align-items:center;gap:4px 24px;padding:14px 18px;margin-top:8px!important}
+ .studio-desktop #project .bar{grid-column:1;justify-content:flex-start;gap:14px}
+ .studio-desktop #project h2,.studio-desktop #projectNote{margin:0}
+ .studio-desktop #projectNote{grid-column:1}
+ .studio-desktop #project .projectActions{grid-column:2;grid-row:1 / span 2;justify-content:flex-end;margin:0}
+ .studio-desktop #workspaceNav{margin:10px 0 16px}
+ .studio-desktop #workspaceNav button{padding:10px 8px}
+ .studio-desktop #studioToolbar{position:static;background:transparent}
+ .studio-desktop [data-panel=connect]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+ .studio-desktop [data-panel=connect]>article{margin:0}
+ .studio-desktop [data-panel=connect]>article:last-child{grid-column:2;grid-row:1 / span 2}
+ .studio-desktop [data-panel=connect] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .studio-desktop #edit{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:16px;align-items:start}
+ .studio-desktop #live{grid-column:1;grid-row:1;margin:0;min-width:0}
+ .studio-desktop #stage{height:clamp(200px,28vh,360px)}
+ /* Flatten only the existing visual work wrapper; preserve DOM and event listeners. */
+ .studio-desktop #work{display:contents}
+ .studio-desktop #work>section:first-child{grid-column:1;grid-row:2;align-self:start}
+ .studio-desktop #work>section:last-child{grid-column:2;grid-row:1 / span 2}
+ .studio-desktop #gallery{grid-template-columns:repeat(auto-fit,minmax(175px,1fr))}
+ .studio-desktop #work>section:last-child .grid{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+ .studio-desktop [data-panel=test]{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+ .studio-desktop [data-panel=test]>article{margin:0}
+ .studio-desktop [data-panel=source]>article{margin:0;max-width:none}
+ .studio-desktop [data-panel=source] #dragCard{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px 20px;align-items:center}
+ .studio-desktop [data-panel=source] #dragSource{grid-column:1;grid-row:1 / span 4;margin:0;min-height:170px}
+ .studio-desktop [data-panel=source] #dragNote,.studio-desktop [data-panel=source] #refreshSourceReport{margin:0;overflow-wrap:anywhere}
+ .studio-desktop [data-panel=source] #dragCard>button{justify-self:start;margin:0}
+ .studio-desktop [data-panel=source] #dragCard>:not(#dragSource){grid-column:2}
+}
+
+@media(min-width:1450px){.studio-desktop #live{padding:12px 14px}.studio-desktop .designTest .testGrid{grid-template-columns:repeat(6,minmax(0,1fr))}.studio-desktop #stage{height:clamp(180px,25vh,320px)}}
+
+@media(min-width:1450px){.studio-desktop #edit{gap:10px}.studio-desktop #edit #stage{width:100%;height:clamp(180px,25vh,300px);max-height:none;aspect-ratio:auto}.studio-desktop #edit #work>section:last-child .transitionRows>.grid{grid-template-columns:minmax(0,1fr) 73px}}
+
+/* Give the canvas and inspector a clear working-area hierarchy on wide displays. */
+@media(min-width:1450px){
+ .studio-desktop #edit{grid-template-columns:minmax(0,1.17fr) minmax(0,1fr);gap:14px}
+ .studio-desktop #edit #live{padding:14px}
+ .studio-desktop #edit #stage{height:clamp(180px,25vh,300px)}
+ .studio-desktop #edit #gallery{grid-template-columns:repeat(auto-fit,minmax(142px,1fr))}
+ .studio-desktop #edit .typeToolbar{grid-template-columns:minmax(135px,2fr) minmax(83px,1fr) minmax(83px,1fr) minmax(72px,.9fr) minmax(54px,.55fr)}
+}

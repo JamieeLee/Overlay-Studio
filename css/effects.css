@@ -1,0 +1,160 @@
+/* Shared text effects: used in Studio and embedded in generated OBS sources. */
+.fx{white-space:pre;display:inline-block;line-height:1.15;isolation:isolate;font-variant-numeric:tabular-nums}
+.fx::before,.fx::after{position:absolute;inset:0;pointer-events:none;content:attr(data-ink);text-shadow:none;-webkit-text-stroke:0;color:transparent;-webkit-background-clip:text;background-clip:text;background-image:var(--paint);background-repeat:repeat; background-size:var(--spread,100% 100%)}
+.fx.flow::before{animation:river var(--pace) linear infinite}
+.fx::after{content:none}
+.fx.shine::after{content:attr(data-ink);background-image:linear-gradient(110deg,transparent 41%,#ffffff22 46%,#ffffff99 50%,#ffffff22 54%,transparent 59%);background-size:300% 100%;background-repeat:no-repeat;animation:glint var(--pace) ease-in-out infinite}
+.fx.scan::after{content:attr(data-ink);background-image:repeating-linear-gradient(0deg,#0003 0 1px,transparent 1px 5px)}
+.fx.dots::after{content:attr(data-ink);background-image:radial-gradient(#40144780 20%,transparent 25%);background-size:.062em .062em}
+.fx.pulse::before{animation:breathe var(--pace) ease-in-out infinite}
+.fx.flow.pulse::before{animation:river var(--pace) linear infinite,breathe 3s ease-in-out infinite}
+.fx .mote{display:block;position:absolute;line-height:1;font:normal 0.16em Arial,sans-serif;-webkit-text-stroke:0;pointer-events:none;letter-spacing:0;text-shadow:0 0 .4em currentColor;animation:drift 2.6s ease-out infinite both}
+.fx .spark{animation-name:twinkle}
+.fx .snow{animation-name:fall}
+@keyframes river{from{background-position:0 0}to{background-position:200% 0}}
+@keyframes glint{0%,28%{background-position:100% 0}85%,100%{background-position:0 0}}
+@keyframes breathe{0%,100%{filter:brightness(.96)}50%{filter:brightness(1.12) drop-shadow(0 0 .012em var(--halo))}}
+@keyframes twinkle{0%,100%{opacity:0;transform:scale(.1) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(90deg)}}
+@keyframes drift{0%{opacity:0;transform:translate(0,0)}20%{opacity:1}100%{opacity:0;transform:translate(3em,-6em) scale(.3)}}
+@keyframes fall{0%{opacity:0;transform:translate(0,-3em)}25%{opacity:1}100%{opacity:0;transform:translate(2em,5em) rotate(150deg)}}
+.fx::before,.fx::after{z-index:1;padding:.18em .25em;inset:-.18em -.25em;line-height:inherit;background-origin:content-box;}
+.fx::after{z-index:2}
+.fx .mote{z-index:3}
+
+/* Volcanic material: a stable fractured crust over hot fissures; moving heat
+   is a separate clipped layer so the rock itself does not slide. */
+.fx.molten::before{
+ background-size:2.3em 1em;
+ background-repeat:repeat-x;
+ background-position:left center;
+ filter:drop-shadow(0 .012em .016em var(--lava-mid));
+}
+.fx.molten.none::after{
+ content:attr(data-ink);
+ background-image:radial-gradient(ellipse at 17% 65%,#fff9d055 0%,#ffae2820 14%,transparent 35%),radial-gradient(ellipse at 72% 38%,#ffdf7a55 0%,transparent 28%),linear-gradient(0deg,#fff4b955 0%,#ff751c15 24%,transparent 52%);
+ background-size:2.7em 100%,3.1em 100%,100% 100%;
+ background-position:0 0,0 0,0 0;
+ animation:lavaHeat var(--pace) linear infinite;
+ mix-blend-mode:screen;
+}
+.fx.molten .lava-drop{
+ position:absolute;display:block;z-index:2;width:.046em;
+ border-radius:18% 18% 55% 55%;
+ background:linear-gradient(180deg,var(--lava-mid),var(--lava-hot) 68%,#fff9d0 95%);
+ box-shadow:0 0 .035em var(--lava-mid),0 0 .075em var(--halo);
+ transform:translateX(-50%) scaleY(.7);transform-origin:center top;
+ pointer-events:none;animation:lavaDrip 3.6s ease-in-out infinite;
+}
+@keyframes lavaHeat{
+ from{background-position:0 0,0 0,0 0;opacity:.66}
+ 50%{opacity:1}
+ to{background-position:2.7em 0,-3.1em 0,0 0;opacity:.66}
+}
+@keyframes lavaDrip{0%,100%{transform:translateX(-50%) scaleY(.48);opacity:.8}48%{transform:translateX(-50%) scaleY(1.14);opacity:1}75%{transform:translateX(-50%) scaleY(.84);opacity:.94}}
+
+/* Shared motion and transitions for every rendering surface. */
+.studioTicker{position:absolute;left:0;top:50%;white-space:nowrap;width:max-content;line-height:1;pointer-events:none;will-change:transform}
+@keyframes crossScreen{
+ from{transform:translate3d(calc(var(--ticker-viewport-width,100vw) + 24px),-50%,0)}
+ to{transform:translate3d(calc(-100% - 24px),-50%,0)}
+}
+@keyframes crossScreenReverse{
+ from{transform:translate3d(calc(-100% - 24px),-50%,0)}
+ to{transform:translate3d(calc(var(--ticker-viewport-width,100vw) + 24px),-50%,0)}
+}
+@keyframes crossVertical{
+ from{transform:translate3d(-50%,calc(var(--ticker-viewport-height,100vh) + var(--ticker-half) - 50%),0) rotate(var(--ticker-angle))}
+ to{transform:translate3d(-50%,calc(0px - var(--ticker-half) - 50%),0) rotate(var(--ticker-angle))}
+}
+@keyframes crossVerticalReverse{
+ from{transform:translate3d(-50%,calc(0px - var(--ticker-half) - 50%),0) rotate(var(--ticker-angle))}
+ to{transform:translate3d(-50%,calc(var(--ticker-viewport-height,100vh) + var(--ticker-half) - 50%),0) rotate(var(--ticker-angle))}
+}
+
+/* Text transitions use individual transform properties, leaving the scroll transform intact.
+   Entry only fills backwards and exit only fills forwards, preventing inactive animations
+   from masking each other. A recovered ad uses elapsed-time animation delays. */
+@keyframes studioFade{from{opacity:0}to{opacity:1}}
+@keyframes studioSlide{from{opacity:0;translate:0 -.75em}to{opacity:1;translate:0 0}}
+@keyframes studioZoom{from{opacity:0;scale:.45}to{opacity:1;scale:1}}
+@keyframes studioReveal{from{clip-path:inset(-.3em 100% -.3em -.3em);opacity:0}to{clip-path:inset(-.3em);opacity:1}}
+@property --studio-dissolve{syntax:"<percentage>";inherits:false;initial-value:100%}
+@keyframes studioDissolve{
+ 0%{--studio-dissolve:0%;opacity:0;mask-image:radial-gradient(circle,#000 var(--studio-dissolve),transparent calc(var(--studio-dissolve) + 3%));mask-size:11px 13px}
+ 70%{opacity:1}
+ 100%{--studio-dissolve:100%;opacity:1;mask-image:radial-gradient(circle,#000 var(--studio-dissolve),transparent calc(var(--studio-dissolve) + 3%));mask-size:11px 13px}
+}
+
+/* Distinct materials: the material stays clipped to the glyph, while liquid
+   surface detail moves independently of marquee motion. */
+.fx.sludge::before{background-size:2em 1em;background-repeat:repeat-x;background-position:left center}
+.fx.sludge.none::after{content:attr(data-ink);background-image:radial-gradient(circle at 21% 80%,transparent 0 5%,#eaffbc9c 6%,#76d42b80 8%,transparent 10%),radial-gradient(circle at 67% 43%,transparent 0 7%,#d9ffb5bb 8%,#6acb1877 10%,transparent 12%),radial-gradient(ellipse at 37% 25%,#edffd8b0 0%,transparent 15%);background-size:.73em .82em,1.13em 1.15em,1.7em .85em;background-position:0 0;animation:sludgeGas var(--pace) linear infinite}
+@keyframes sludgeGas{0%{background-position:0 0,0 0,0 0;opacity:.55}50%{opacity:1}100%{background-position:0 -.82em,0 -1.15em,1.7em 0;opacity:.55}}
+.fx.sludge .sludge-drop{position:absolute;display:block;z-index:2;width:.085em;border-radius:25% 25% 60% 60%;background:linear-gradient(90deg,var(--lava-deep),var(--lava-mid) 26%,var(--lava-hot) 55%,var(--lava-mid) 82%,var(--lava-deep));box-shadow:0 .012em .035em var(--lava-deep);transform-origin:center top;pointer-events:none;animation:sludgeStretch 4.4s ease-in-out infinite}
+@keyframes sludgeStretch{0%,100%{transform:translateX(-50%) scaleY(.45)}55%{transform:translateX(-50%) scaleY(1.2)}75%{transform:translateX(-50%) scaleY(.85)}}
+.fx.chrome::before{background-size:2.65em 1em;background-repeat:repeat-x;background-position:left center;animation:chromeFlow var(--pace) linear infinite}
+@keyframes chromeFlow{from{background-position:0 center}to{background-position:2.65em center}}
+.fx.carbon::before{background-size:.20em .20em;background-repeat:repeat;background-position:0 0}
+.fx.candy::before{background-size:100% 100%;background-position:left top;background-repeat:no-repeat}
+.fx.candy.none::after{content:attr(data-ink);background-image:radial-gradient(ellipse at 31% 24%,#fff 0%,#fff 3%,transparent 8%),radial-gradient(ellipse at 43% 20%,#fff9 0%,transparent 13%);background-size:.67em 100%;background-repeat:repeat-x;animation:none;opacity:.92}
+
+/* Water: broad moving swells, refracted light and rising bubbles. */
+.fx.ocean::before{background-size:2.33em 1em;background-repeat:repeat-x;background-position:left center;animation:oceanSwell var(--pace) linear infinite}
+.fx.ocean.none::after{content:attr(data-ink);background-image:var(--ocean-caustics),radial-gradient(circle at 24% 74%,transparent 0 3%,#e6ffffb8 4%,#9defff50 6%,transparent 8%),radial-gradient(circle at 65% 43%,transparent 0 2%,#e6ffffb8 3%,transparent 6%);background-size:1.5em 1em,.75em 1em,1.1em 1.2em;animation:oceanLight calc(var(--pace)*1.4) linear infinite}
+@keyframes oceanSwell{from{background-position:0 center}to{background-position:2.33em center}}
+@keyframes oceanLight{0%{background-position:0 0,0 0,0 0;opacity:.64}50%{opacity:.96}100%{background-position:-1.5em 1em,0 -1em,0 -1.2em;opacity:.64}}
+/* Frost remains solid; only the fine glints change. Existing snowflakes stay. */
+.fx.frost::before{background-size:2em 1em;background-repeat:repeat-x;background-position:left center}
+.fx.frost.none::after{content:attr(data-ink);background-image:radial-gradient(ellipse at 20% 14%,#ffffffc0 0%,transparent 17%),radial-gradient(ellipse at 72% 58%,#e9ffff90 0%,transparent 12%);background-size:1.3em 1em,1.7em 1em;animation:frostGlint var(--pace) ease-in-out infinite}
+@keyframes frostGlint{0%,100%{opacity:.32}50%{opacity:.9}}
+/* Each candy glyph has a stable, imperfect pose and an independent gentle bob.
+   The selected O itself stretches, briefly closes its counter, bursts and reforms. */
+.fx.candy[data-gum-ready="yes"]::before,.fx.candy[data-gum-ready="yes"]::after{content:none}
+.fx.candy .gum-letters{display:inline;white-space:pre;pointer-events:none}
+.fx.candy .gum-glyph{display:inline-block;position:relative;white-space:pre;transform-origin:50% 72%;animation:gumBob var(--gum-bob-time) ease-in-out var(--gum-bob-delay) infinite}
+.fx.candy .gum-space{animation:none;transform:none}
+.fx.candy .gum-ink{display:inline-block;position:relative;white-space:pre;transform-origin:50% 85%;paint-order:stroke fill;-webkit-text-stroke-width:var(--gum-stroke);-webkit-text-stroke-color:var(--gum-rim)}
+.fx.candy .gum-ink::before,.fx.candy .gum-ink::after{content:attr(data-glyph);position:absolute;inset:-.12em -.14em;padding:.12em .14em;pointer-events:none;line-height:inherit;font:inherit;color:transparent;text-shadow:none;-webkit-text-stroke:0;background-clip:text;-webkit-background-clip:text;background-origin:content-box;background-repeat:no-repeat}
+.fx.candy .gum-ink::before{background-image:var(--paint)}
+.fx.candy .gum-ink::after{background-image:radial-gradient(ellipse at 24% 26%,#fff 0%,#fff 4%,#fff8 7%,transparent 14%),radial-gradient(ellipse at 70% 73%,#fff4 0%,transparent 18%);opacity:.95}
+.fx.candy.shine .gum-ink::after{background-image:linear-gradient(110deg,transparent 41%,#ffffff22 46%,#ffffff99 50%,#ffffff22 54%,transparent 59%);background-size:300% 100%;animation:glint var(--pace) ease-in-out infinite}
+.fx.candy.scan .gum-ink::after{background-image:repeating-linear-gradient(0deg,#0003 0 1px,transparent 1px 5px);background-repeat:repeat}
+.fx.candy.dots .gum-ink::after{background-image:radial-gradient(#40144780 20%,transparent 25%);background-size:.062em .062em;background-repeat:repeat}
+.fx.candy.pulse .gum-ink::before{animation:breathe var(--pace) ease-in-out infinite}
+@keyframes gumBob{
+ 0%,100%{transform:translateY(var(--gum-lift)) rotate(var(--gum-tilt)) scale(var(--gum-scale))}
+ 50%{transform:translateY(calc(var(--gum-lift) - .045em)) rotate(calc(var(--gum-tilt) + 2deg)) scale(calc(var(--gum-scale) + .025),calc(var(--gum-scale) - .02))}
+}
+@keyframes gumPop{
+ 0%,100%{transform:none;opacity:1;-webkit-text-stroke-width:var(--gum-stroke);-webkit-text-stroke-color:var(--gum-rim)}
+ 13%{transform:scale(.91,1.08);opacity:1}
+ 48%{transform:translateY(-.045em) scale(1.20,1.27);opacity:1;-webkit-text-stroke-width:.08em;-webkit-text-stroke-color:var(--gum-face)}
+ 73%{transform:translateY(-.10em) scale(1.51,1.38);opacity:1;-webkit-text-stroke-width:.15em;-webkit-text-stroke-color:var(--gum-face)}
+ 79%{transform:translateY(-.13em) scale(1.75,1.52);opacity:1;-webkit-text-stroke-width:.18em;-webkit-text-stroke-color:var(--gum-face)}
+ 81%{transform:translateY(-.13em) scale(1.86,1.63);opacity:0}
+ 85%{transform:scale(.35,.25);opacity:0}
+ 91%{transform:scale(.77,1.14);opacity:1}
+ 96%{transform:scale(1.08,.94);opacity:1}
+}
+
+/* Neon sign: continuous script remains shaped as a single text run. */
+.fx.sign,.fx.tube[data-neon-ready="yes"]{color:transparent!important;text-shadow:none!important;-webkit-text-stroke:0!important}
+.fx.sign::before{background:none;color:var(--neon-core);-webkit-text-stroke:.009em var(--neon-core);text-shadow:0 0 .018em var(--neon-core),0 0 .045em var(--halo),0 0 .11em var(--halo),0 0 .20em var(--halo);animation:signBreathe 23s ease-in-out infinite}
+@keyframes signBreathe{0%,88%,91%,100%{opacity:1}89%{opacity:.80}90%{opacity:.96}90.5%{opacity:.87}}
+/* Hollow, illuminated outlines. Separate glyphs let exactly one tube go out. */
+.fx.tube{font-kerning:none;font-variant-ligatures:none}
+.fx.tube[data-neon-ready="yes"]::before,.fx.tube[data-neon-ready="yes"]::after{content:none}
+.fx.tube .neon-letters{position:absolute;inset:0;white-space:inherit;font:inherit;line-height:inherit;letter-spacing:inherit;pointer-events:none;filter:drop-shadow(0 0 .022em var(--halo)) drop-shadow(0 0 .05em var(--halo))}
+.fx.tube.pulse .neon-letters{animation:tubeBreath var(--pace) ease-in-out infinite}
+.fx.tube .neon-glyph{color:transparent;text-shadow:none;-webkit-text-stroke:.018em var(--neon-core)}
+@keyframes tubeBreath{
+ 0%,100%{filter:brightness(1) drop-shadow(0 0 .018em var(--halo)) drop-shadow(0 0 .045em var(--halo))}
+ 50%{filter:brightness(1.35) drop-shadow(0 0 .028em var(--halo)) drop-shadow(0 0 .10em var(--halo)) drop-shadow(0 0 .16em var(--halo))}
+}
+@keyframes neonShort{
+ 0%,92%,100%{opacity:1;-webkit-text-stroke-color:var(--neon-core)}
+ 93%,95.8%{opacity:.13;-webkit-text-stroke-color:#392f40}
+ 96.2%{opacity:.92;-webkit-text-stroke-color:var(--neon-core)}
+ 96.6%,97.4%{opacity:.13;-webkit-text-stroke-color:#392f40}
+ 98.4%{opacity:1;-webkit-text-stroke-color:var(--neon-core)}
+}

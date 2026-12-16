@@ -1,0 +1,71 @@
+{
+  "name": "ad-overlay-studio",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Ad Overlay Studio for Twitch and OBS",
+  "author": "Jamie Linux",
+  "license": "MIT",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node tests/editor.cjs && node tests/runtime.cjs && node tests/desktop.cjs && node tests/update-channel.cjs && node tests/update-install.cjs && node tests/install-integrity.cjs && node tests/nightly-update.cjs && node tests/molten.cjs && node tests/display-motion.cjs && node tests/update-poll.cjs && node tests/obs-live.cjs",
+    "dist": "python tools/icon.py && electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.jamieelee.adoverlaystudio",
+    "productName": "Ad Overlay Studio",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "Setup.html",
+      "css/**",
+      "js/**",
+      "desktop/*.cjs",
+      "desktop/*.js",
+      "VERSION",
+      "LICENSE",
+      "package.json"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "JamieeLee",
+        "repo": "Twitch-Ad-Overlay",
+        "releaseType": "release"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "desktop/icon.ico",
+      "artifactName": "Ad_Overlay_Studio_Setup_${version}.${ext}",
+      "verifyUpdateCodeSignature": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Ad Overlay Studio",
+      "deleteAppDataOnUninstall": false,
+      "include": "desktop/installer.nsh",
+      "installerIcon": "desktop/icon.ico"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+# Generated private OBS sources and local builds; never commit private files.
+Twitch_Ad_Source*.html
+Twitch Ad Marquee*.html
+Ad Overlay Studio*.html
+*.zip
+.env
+.env.*
+__pycache__/
+.DS_Store
+Thumbs.db
+
+# Desktop build products
+node_modules/
+dist/
+desktop/icon.ico
+desktop/icon.png
+desktop/update-banner.bmp
