@@ -9,7 +9,7 @@
 <main>
 <header><h1>Twitch <em>Overlay</em></h1>
 <small>Designed by <a href="https://www.twitch.tv/jamielinux" target="_blank" rel="noopener noreferrer">Jamie Linux</a> &nbsp; / &nbsp; <a href="https://streamlabs.com/JamieLinux/tip" target="_blank" rel="noopener noreferrer">Buy me a Coffee.</a> &nbsp; / &nbsp; <button type="button" class="inlineLink" id="studioVersionLink" aria-haspopup="dialog" title="What's new">v1.1.0</button></small></header>
-<article id="legacyEditorNotice" aria-label="Desktop migration" style="border:1px solid #b98b43;padding:16px;margin:12px 0"><h2>Twitch Overlay desktop development</h2><p>This is a development version of the suite. In the desktop editor, open Ad setup to import an existing marquee without replacing its OBS source.</p><p><a class="action" href="https://github.com/JamieeLee/Twitch-Overlay/releases/latest" target="_blank" rel="noopener noreferrer">Project releases</a></p></article>
+<article id="legacyEditorNotice" aria-label="Desktop migration" style="border:1px solid #b98b43;padding:16px;margin:12px 0"><h2>Twitch Overlay desktop development</h2><p>Install the Windows desktop application to create and edit overlays, configure OBS, and import existing marquees.</p><p><a class="action" href="https://github.com/JamieeLee/Twitch-Overlay/releases/latest" target="_blank" rel="noopener noreferrer">Project releases</a></p></article>
 <script>if(window.studioDesktop)document.getElementById('legacyEditorNotice').hidden=true;</script>
 <div id="studioToolbar"><article id="project" style="margin-top:10px">
 <div class="actions projectActions"><button id="saveProject">Create &amp; save marquee</button><button id="discardProject" class="alt" disabled>Discard edits</button><button id="finishProject" class="alt">Finish editing</button></div>
@@ -96,8 +96,8 @@
 <p>For an existing source, refresh it before approving. For a new source, add it once before approving. Wait for the connection message in OBS. No need to pair again when changing the design.</p>
 </div>
 </article><article id="setupFilesPage"><p class="eyebrow">EXISTING OVERLAY</p><h2>Import existing marquee</h2>
-<p>Already have a marquee? Import it once to keep your design, filename and Twitch pairing. New users can skip this section.</p>
-<button id="linkSource" type="button">Import existing marquee</button>
+<p>Import a copy to preserve the original file and its design. Link the original only if you want to save changes directly to that file. Both options retain the existing pairing data.</p>
+<button id="copySource" type="button" hidden>Import a copy</button><button id="linkSource" type="button" class="alt">Link existing marquee</button>
 <input type="file" id="upgrade" accept=".html,.htm,text/html" hidden>
 <label class="checkline"><input type="checkbox" id="autoSave">Auto-save changes</label>
 <p id="upgradeReport" class="hint" role="status"></p>

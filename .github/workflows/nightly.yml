@@ -1,0 +1,67 @@
+name: Nightly artifact build
+on:
+  push:
+    branches: [nightly]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: studio-nightly
+  cancel-in-progress: true
+jobs:
+  nightly:
+    if: github.ref == 'refs/heads/nightly'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify source and tests
+        shell: bash
+        run: |
+          python tools/build.py
+          git diff --exit-code -- js/source-bundle.js js/release-notes-data.js
+          npm test
+          python tests/nightly-notes.py
+          for file in desktop/*.cjs desktop/*.js; do node --check "$file"; done
+      - name: Set build identifier; retain shared app identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          node -e 'const fs=require("fs"),p=require("./package.json");p.version=p.version.split("-")[0]+"-nightly."+process.env.GITHUB_RUN_NUMBER;p.build.win.artifactName="Twitch_Overlay_Nightly_Setup.exe";fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
+          version=$(node -p 'require("./package.json").version')
+          python tools/nightly-notes.py nightly-notes.json
+          python tools/build.py "$version" nightly-notes.json
+      - run: npm install --no-audit --no-fund
+      - run: npm run dist
+      - name: Stage artifact and integrity manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p nightly-artifact
+          cp dist/Twitch_Overlay_Nightly_Setup.exe nightly-artifact/
+          python -c 'import hashlib,json,os,pathlib; p=pathlib.Path("nightly-artifact/Twitch_Overlay_Nightly_Setup.exe"); (p.parent/"nightly.json").write_text(json.dumps(dict(installIdentity="twitch-overlay-v1",runId=int(os.environ["GITHUB_RUN_ID"]),runNumber=int(os.environ["GITHUB_RUN_NUMBER"]),commit=os.environ["GITHUB_SHA"],installer=p.name,sha256=hashlib.file_digest(p.open("rb"),"sha256").hexdigest())))'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Twitch-Overlay-Unified-Nightly
+          path: nightly-artifact/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Generate packaged installation checksums
+        shell: bash
+        run: python tools/install-manifest.py dist/win-unpacked dist/installation-manifest.json "$(node -p 'require("./package.json").version')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Twitch-Overlay-Installation-Manifest
+          path: dist/installation-manifest.json
+          retention-days: 7
+          if-no-files-found: error

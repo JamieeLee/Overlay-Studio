@@ -16,7 +16,7 @@ const {numberOf,selectRuns,validateManifest,findNightly,installerArgs,cleanNight
  assert.equal(latest.number,55);
  await assert.rejects(findNightly('1.1.0-nightly.54',async()=>JSON.stringify({})),/Invalid Nightly workflow response/);
  await assert.rejects(findNightly('1.1.0-nightly.54',async args=>JSON.stringify(args[1].includes('/workflows/')?{workflow_runs:[run(55)]}:{})),/Invalid Nightly artifact response/);
- const m={installIdentity:'unified-v1',runId:109,runNumber:9,commit:'a'.repeat(40),installer:'Twitch_Overlay_Nightly_Setup.exe',sha256:'b'.repeat(64)};
+ const m={installIdentity:'twitch-overlay-v1',runId:109,runNumber:9,commit:'a'.repeat(40),installer:'Twitch_Overlay_Nightly_Setup.exe',sha256:'b'.repeat(64)};
  validateManifest(m,selected);assert.throws(()=>validateManifest({...m,installIdentity:undefined},selected));
  assert.equal(await prerequisites(async()=>{throw Error('missing')}),'missing');assert.equal(await prerequisites(async args=>{if(args[0]==='auth')throw Error('auth')}),'auth');assert.equal(await prerequisites(async()=>''),'ready');let cliArgs;await installCLI(async (exe,args)=>{assert.equal(exe,'winget.exe');cliArgs=args});assert(cliArgs.includes('GitHub.cli'));
 assert.throws(()=>validateManifest({...m,runId:110},selected));assert.throws(()=>validateManifest({...m,installer:'../other.exe'},selected));assert.throws(()=>validateManifest({...m,sha256:'bad'},selected));

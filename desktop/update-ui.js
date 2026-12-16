@@ -42,11 +42,15 @@
  }
  async function install(){
   if(writing||loading){message.textContent='Save or load in progress. Click Close & update when it finishes.';return}
+  if(window.overlaySuite?.busy()){message.textContent='Finish exporting or importing before updating.';return}
+  if(window.overlaySuite?.dirty()){
+   if(!confirm('Export your unsaved overlay before updating?')||!await window.overlaySuite.export()){message.textContent='Update postponed. Save or discard overlay changes first.';return}
+  }
   if(dirtyProject()){
    if(!confirm('Save your marquee changes before closing Studio to update?')){message.textContent='Update downloaded. Save or discard changes, then click Close & update.';return}
    if(!await saveLinked()){message.textContent='Your marquee could not be saved. Update postponed.';return}
   }
-  if(writing||loading||dirtyProject()){message.textContent='Finish your edits before updating.';return}
+  if(writing||loading||dirtyProject()||window.overlaySuite?.dirty()||window.overlaySuite?.busy()){message.textContent='Finish your edits before updating.';return}
   try{await native.updateInstall()}catch{message.textContent='Update not ready or Studio could not close. Retry Close & update when ready.'}
  }
  action.onclick=async()=>{

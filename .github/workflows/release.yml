@@ -1,0 +1,87 @@
+name: Build and release
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: studio-release
+  cancel-in-progress: false
+jobs:
+  desktop:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check version and test
+        shell: bash
+        run: |
+          node -e "if(require('./package.json').version!==require('fs').readFileSync('VERSION','utf8').trim())process.exit(1)"
+          npm test
+          python tests/nightly-notes.py
+      - run: npm install --no-audit --no-fund
+      - run: npm run dist
+      - name: Generate packaged installation checksums
+        shell: bash
+        run: python tools/install-manifest.py dist/win-unpacked dist/installation-manifest.json "$(node -p 'require("./package.json").version')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-release
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/latest.yml
+            dist/installation-manifest.json
+          if-no-files-found: error
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: desktop
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-release
+          path: desktop-release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build source bundle and run regression tests
+        run: |
+          python3 tools/build.py
+          git diff --exit-code -- js/source-bundle.js js/release-notes-data.js
+          npm test
+          python tests/nightly-notes.py
+      - name: Publish Windows installer and updater assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(tr -d '\r\n' < VERSION)
+          tag="v$version"
+          awk -v v="$version" '/^## / {if (active) exit; if ($2==v) active=1; next} active' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          test -s "$RUNNER_TEMP/release-notes.md"
+          test -s desktop-release/latest.yml
+          test -s desktop-release/installation-manifest.json
+          test -s "desktop-release/Twitch_Overlay_Setup_$version.exe"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; refusing to replace a published build."
+            exit 1
+          fi
+          title="Twitch Overlay $tag"
+          gh release create "$tag" desktop-release/* --target "$GITHUB_SHA" --title "$title" --notes-file "$RUNNER_TEMP/release-notes.md" --latest

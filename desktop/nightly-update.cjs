@@ -40,7 +40,7 @@ async function findNightly(version,command=gh){
  return null;
 }
 function validateManifest(m,run){
- if(!m||m.installIdentity!=='unified-v1'||m.runId!==run.id||m.runNumber!==run.number||m.commit!==run.sha||m.installer!==EXE||!(/^[a-f0-9]{64}$/.test(m.sha256)))throw Error('Nightly manifest mismatch.');
+ if(!m||m.installIdentity!=='twitch-overlay-v1'||m.runId!==run.id||m.runNumber!==run.number||m.commit!==run.sha||m.installer!==EXE||!(/^[a-f0-9]{64}$/.test(m.sha256)))throw Error('Nightly manifest mismatch.');
 }
 async function sha256(file){
  const hash=createHash('sha256');for await(const chunk of createReadStream(file))hash.update(chunk);return hash.digest('hex');

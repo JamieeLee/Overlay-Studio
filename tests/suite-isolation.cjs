@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const root=path.join(__dirname,'..'),main=fs.readFileSync(path.join(root,'desktop/main.cjs'),'utf8'),pkg=require('../package.json');
+assert.equal(pkg.name,'twitch-overlay');
+assert.equal(pkg.build.appId,'io.github.jamieelee.twitchoverlay');
+assert.equal(pkg.build.productName,'Twitch Overlay');
+assert.equal(pkg.build.publish[0].repo,'Twitch-Overlay');
+assert.match(main,/path.join\(app.getPath\('appData'\),'Twitch Overlay'\)/);
+for(const key of ['userData','sessionData'])assert(main.indexOf("app.setPath('"+key+"',suiteProfile)")>=0&&main.indexOf("app.setPath('"+key+"',suiteProfile)")<main.indexOf('app.requestSingleInstanceLock()'));
+assert.match(main,/handler\('copy-marquee'/);
+assert.match(main,/fs.writeFile\(dest,text,\{flag:'wx'/);
+assert.match(main,/path.join\(app.getPath\('documents'\),'Twitch Overlay'\)/);
+const workflow=fs.readFileSync(path.join(root,'.github/workflows/nightly.yml'),'utf8');
+assert(workflow.includes('twitch-overlay-v1')&&workflow.includes('Twitch_Overlay_Nightly_Setup.exe'));
+console.log('Suite profile, installer identity, copy-import and nightly configuration checks passed.');

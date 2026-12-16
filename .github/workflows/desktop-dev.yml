@@ -1,0 +1,71 @@
+name: Desktop development build
+on:
+  workflow_dispatch:
+    inputs:
+      approved:
+        description: 'Approved consolidated PTR changes'
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: desktop-dev
+  cancel-in-progress: false
+jobs:
+  windows:
+    if: github.ref == 'refs/heads/dev' && inputs.approved == true
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify shared runtime and tests
+        shell: bash
+        run: |
+          python tools/build.py
+          git diff --exit-code -- js/source-bundle.js js/release-notes-data.js
+          npm test
+          python tests/nightly-notes.py
+          for file in desktop/*.cjs desktop/*.js; do node --check "$file"; done
+      - name: Set unique PTR version
+        shell: bash
+        run: |
+          node -e 'const fs=require("fs"),p=require("./package.json");p.version=p.version.split("-")[0]+"-ptr."+process.env.GITHUB_RUN_NUMBER;fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
+          version=$(node -p 'require("./package.json").version')
+          python tools/build.py "$version"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build Windows x64 installer
+        run: npm run dist
+      - name: Stage installer and updater manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ptr-release
+          cp dist/*.exe ptr-release/
+          cp dist/*.blockmap ptr-release/
+          if [ -f dist/latest.yml ]; then cp dist/latest.yml ptr-release/latest.yml; else cp dist/ptr.yml ptr-release/latest.yml; fi
+          test -s ptr-release/latest.yml
+          python tools/install-manifest.py dist/win-unpacked ptr-release/installation-manifest.json "$(node -p 'require("./package.json").version')"
+      - name: Upload development installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Twitch-Overlay-Desktop-Dev
+          path: ptr-release/*.exe
+          if-no-files-found: error
+      - name: Publish opt-in PTR prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./package.json").version')
+          awk '/^## Unreleased$/{active=1;next} /^## /{if(active)exit} active' CHANGELOG.md > "$RUNNER_TEMP/ptr-notes.md"
+          grep -Eq '^[-] ' "$RUNNER_TEMP/ptr-notes.md"
+          gh release create "v$version" ptr-release/* --target "$GITHUB_SHA" --prerelease --latest=false --title "Twitch Overlay PTR $version" --notes-file "$RUNNER_TEMP/ptr-notes.md"

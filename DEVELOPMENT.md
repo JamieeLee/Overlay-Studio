@@ -1,7 +1,38 @@
 # Development
 
-This suite imports the ad-overlay development baseline at JamieeLee/Twitch-Ad-Overlay@0560f9c6a7efd6faa47a24152699d5f9ecfa034c.
+Twitch Overlay is a Windows x64 Electron application. It uses its own application ID, application-data directory and update feeds.
 
-Work on nightly; do not publish or merge without approval. Run python tools/build.py and npm test, then launch npm start for manual validation. Keep the ad marquee runtime and generated file compatibility intact. General HTML is previewed in a sandboxed iframe without scripts or external resources and exported to a new file only. Do not relax the existing marquee-specific file-store protections.
+## Branches
 
-Before enabling release workflows, audit installer identity, update feed, artifact names, integrity manifests, Windows packaging, and compatibility with existing OBS sources. See README.md for current scope.
+- `nightly`: active development and automatic Windows installer artifact builds.
+- `dev`: approved consolidated changes; manually approved PTR packaging and publication.
+- `main`: stable releases; release workflow runs on VERSION changes or manual dispatch.
+
+Do not merge, publish releases or change release tags without maintainer approval. Nightly builds do not publish releases.
+
+## Build and test
+
+Requirements: Node.js 24, Python 3.12, Windows for NSIS packaging.
+
+```sh
+npm install
+python tools/build.py
+npm test
+python tests/nightly-notes.py
+npm start
+npm run dist
+```
+
+The EXE installer is generated under `dist/`. The GitHub Actions workflows build installers and integrity manifests for their respective channels.
+
+## Configuration isolation
+
+Application ID: `io.github.jamieelee.twitchoverlay`.
+
+On Windows, Electron userData and sessionData explicitly use `%APPDATA%\\Twitch Overlay` before initialization. Default marquee storage uses Documents / Twitch Overlay. The standalone Ad Overlay Studio profile is not read or migrated automatically. Imported marquee copies use exclusive file creation; linking original HTML requires explicit confirmation.
+
+Preserve the existing marquee runtime format and OBS file-path compatibility. Keep arbitrary HTML isolated in the static preview. Test close, update, graphics restart, import, save and discard behavior before promotion.
+
+## Verification
+
+Run source regeneration, all regression tests, syntax checks and Windows packaging for the exact candidate commit. Test native install, update, uninstall and side-by-side operation with the standalone editor before stable promotion.

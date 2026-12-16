@@ -78,7 +78,7 @@ async function completeImport(file,handle=null){
  if(dragURL())switchWorkspace("design");
  else {switchWorkspace("connect");projectStatus("Marquee imported. Enter its location only if you need drag-and-drop.");}
 }
-async function pickSource(){
+async function pickSource(copy=false){
  if(writing||loading)return;
  if(dirtyProject()&&!confirm("Switch files and discard unsaved edits?"))return;
  if(!window.showOpenFilePicker||fallbackImport){importApproved=true;el("upgrade").click();return}
@@ -94,7 +94,14 @@ async function pickSource(){
   }
   projectStatus("Could not open the file picker: "+e.message);return;
  }
- try{await completeImport(await handle.getFile(),handle)}
+ try{
+  if(copy){
+   if(!window.desktopHandles?.copyMarquee)throw Error("Copy import requires the desktop application.");
+   handle=await window.desktopHandles.copyMarquee(handle);
+  }else if(window.studioDesktop&&!confirm("Link this existing HTML file? Saving changes will modify that file in place. Choose Import a copy instead to keep the original unchanged."))return;
+  await completeImport(await handle.getFile(),handle);
+  if(copy)projectStatus("Suite copy imported. Original HTML unchanged. Point OBS at the copy when ready; do not run both paired sources simultaneously.");
+ }
  catch(e){projectStatus("Could not import this marquee: "+e.message)}
 }
 async function restoreProject(ask=false){
@@ -199,7 +206,9 @@ el("dragSource").onclick=e=>e.preventDefault();
 el("dragSource").ondragstart=e=>{const u=dragURL();if(!u||!imported||!savedHTML){e.preventDefault();return}const named=obsDragURL(u);e.dataTransfer.setData("text/uri-list",named);e.dataTransfer.setData("text/plain",named);e.dataTransfer.effectAllowed="copy"};
 el("dragSource").ondragend=e=>{const path=dragURL();if(e.dataTransfer?.dropEffect==='copy'||e.dataTransfer?.dropEffect==='move')void cleanDroppedMarquee(path,true)};
 el("dragPath").oninput=()=>{storeProjectPrefs();updateDrag()};
-el("linkSource").onclick=pickSource;
+el("linkSource").onclick=()=>pickSource(false);
+el("copySource").onclick=()=>pickSource(true);
+el("copySource").hidden=!window.studioDesktop;
 el("saveProject").onclick=()=>saveLinked();el("createOffline").onclick=async()=>{if(await saveLinked())switchWorkspace("source")};el("createLinked").onclick=()=>savePairingAndRefresh();
 el("discardProject").onclick=()=>{if(confirm("Discard unsaved changes?"))discardEdits()};
 el("autoSave").onchange=()=>{storeProjectPrefs();projectChanged()};

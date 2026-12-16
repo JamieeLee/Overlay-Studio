@@ -3,7 +3,8 @@ const {app,BrowserWindow,ipcMain,dialog,shell,session,Menu,screen}=require('elec
 const path=require('node:path');
 const fs=require('node:fs/promises');
 const {pathToFileURL}=require('node:url');
-const {FileStore,assertName}=require('./file-store.cjs');
+const {FileStore,assertName,isMarquee}=require('./file-store.cjs');
+const {mkdirSync}=require('node:fs');
 const {autoUpdater}=require('electron-updater');
 const nightly=require('./nightly-update.cjs');
 let nightlyCandidate=null,nightlyDownload=null;
@@ -17,6 +18,13 @@ const {normalizePreferences,restoreBounds,loadPreferences,savePreferences}=requi
 // GPU settings must be applied before Electron's ready event. Acquire the
 // single-instance lock first so a second launch cannot modify startup recovery.
 const {modes,supportedBackend,applyBackend,startupGuard,activeBackend,detectWindowsAdapters,automaticBackend,startupSelection,gpuIdentity,featureLabel,renderingSummary}=require('./graphics.cjs');
+// Explicitly isolate application settings, browser storage and single-instance lock
+// from the standalone Ad Overlay Studio, even when running from source.
+app.setName('Twitch Overlay');
+const suiteProfile=path.join(app.getPath('appData'),'Twitch Overlay');
+mkdirSync(suiteProfile,{recursive:true});
+app.setPath('userData',suiteProfile);
+app.setPath('sessionData',suiteProfile);
 const ownsInstance=app.requestSingleInstanceLock();
 let studioPrefs=loadPreferences(app.getPath('userData'));
 const guard=startupGuard(app.getPath('userData'));
@@ -187,6 +195,20 @@ function register(){
   const p=chosen.filePaths[0];await store.stat(p);return store.remember(p,kind==='directory'?'directory':'file')
  });
  handler('default-folder',async()=>{const folder=path.join(app.getPath('documents'),'Twitch Overlay');await fs.mkdir(folder,{recursive:true});return store.remember(folder,'directory')});
+ handler('copy-marquee',async id=>{
+  const original=store.get(id,'file'),{text}=await store.read(id);
+  if(!isMarquee(text))throw Error('Select a generated ad marquee HTML file.');
+  const folder=path.join(app.getPath('documents'),'Twitch Overlay');
+  await fs.mkdir(folder,{recursive:true});
+  const stem=path.basename(original.path,path.extname(original.path)).slice(0,100);
+  for(let i=1;i<=100;i++){
+   const name=assertName(stem+' - Suite copy'+(i===1?'':' '+i)+'.html'),dest=path.join(folder,name);
+   try{await fs.writeFile(dest,text,{flag:'wx',mode:0o600})}
+   catch(e){if(e.code==='EEXIST')continue;throw e}
+   return store.remember(dest,'file');
+  }
+  throw Error('Too many copies. Rename or move an existing copy and retry.');
+ });
  handler('suite-export',async(name,html)=>{
   if(typeof html!=='string'||Buffer.byteLength(html)>2*1024*1024||!html.trim())throw Error('Choose nonempty HTML up to 2 MB.');
   const safe=assertName(name||'Twitch Overlay.html');

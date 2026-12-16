@@ -24,6 +24,7 @@
  window.desktopHandles={
   pack(v){if(v?.desktopRef)return {desktopRef:v.desktopRef};if(v?.handle?.desktopRef)return {...v,handle:{desktopRef:v.handle.desktopRef}};return v},
   unpack(v){if(v?.desktopRef)return wrap(v.desktopRef);if(v?.handle?.desktopRef)return {...v,handle:wrap(v.handle.desktopRef)};return v},
+  copyMarquee:async h=>wrap(await native.copyMarquee(h.desktopRef.id)),
   defaultFolder:async()=>wrap(await native.defaultFolder())
  };
 })();

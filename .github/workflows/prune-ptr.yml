@@ -1,0 +1,43 @@
+name: Retain latest PTR release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/prune-ptr.yml']
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Desktop development build']
+    branches: [dev]
+    types: [completed]
+permissions:
+  contents: write
+concurrency:
+  group: prune-ptr-releases
+  cancel-in-progress: false
+jobs:
+  prune:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Keep newest complete PTR and all stable releases and tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          # Compare numeric version components, not API listing order.
+          jq '[.[][] | select(.prerelease == true and .draft == false)
+              | select(.tag_name | test("^v[0-9]+[.][0-9]+[.][0-9]+-ptr[.][0-9]+$"))
+              | . + {version_key: (.tag_name | capture("^v(?<a>[0-9]+)[.](?<b>[0-9]+)[.](?<c>[0-9]+)-ptr[.](?<d>[0-9]+)$") | [.a,.b,.c,.d] | map(tonumber))}
+              ] | sort_by(.version_key)' "$RUNNER_TEMP/releases.json" > "$RUNNER_TEMP/ptr.json"
+          newest=$(jq -r 'last | .tag_name // empty' "$RUNNER_TEMP/ptr.json")
+          if [ -z "$newest" ]; then echo "No PTR releases."; exit 0; fi
+          # Do not remove older working releases if the newest is incomplete.
+          jq -e 'last | ([.assets[] | select(.state == "uploaded") | .name] | any(. == "latest.yml")) and ([.assets[] | select(.state == "uploaded") | .name] | any(test("^Twitch_Overlay_Setup_.*[.]exe$"))) and ([.assets[] | select(.state == "uploaded") | .name] | any(test("^Twitch_Overlay_Setup_.*[.]exe[.]blockmap$")))' "$RUNNER_TEMP/ptr.json" >/dev/null || { echo "Newest PTR incomplete; skipping cleanup."; exit 0; }
+          echo "Keeping $newest and every stable release."
+          jq -r '.[:-1][] | [.id,.tag_name] | @tsv' "$RUNNER_TEMP/ptr.json" > "$RUNNER_TEMP/prune.tsv"
+          while IFS=$'\t' read -r id tag; do
+            [ -n "$id" ] || continue
+            echo "Removing obsolete release $tag (retaining Git tag)."
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done < "$RUNNER_TEMP/prune.tsv"
