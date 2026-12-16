@@ -4,6 +4,7 @@ const path=require('node:path');
 const fs=require('node:fs/promises');
 const {pathToFileURL}=require('node:url');
 const {FileStore,assertName,isMarquee}=require('./file-store.cjs');
+const {writeOverlay}=require('./overlay-export.cjs');
 const {mkdirSync}=require('node:fs');
 const {autoUpdater}=require('electron-updater');
 const nightly=require('./nightly-update.cjs');
@@ -212,12 +213,15 @@ function register(){
  handler('suite-export',async(name,html)=>{
   if(typeof html!=='string'||Buffer.byteLength(html)>2*1024*1024||!html.trim())throw Error('Choose nonempty HTML up to 2 MB.');
   const safe=assertName(name||'Twitch Overlay.html');
-  const chosen=await dialog.showSaveDialog(win,{title:'Export overlay HTML as a new file',defaultPath:path.join(app.getPath('documents'),safe),filters:[{name:'HTML',extensions:['html','htm']}]});
+  const chosen=await dialog.showSaveDialog(win,{title:'Export overlay HTML',defaultPath:path.join(app.getPath('documents'),safe),filters:[{name:'HTML',extensions:['html','htm']}]});
   if(chosen.canceled||!chosen.filePath)return null;
   const output=/\.html?$/i.test(chosen.filePath)?chosen.filePath:chosen.filePath+'.html';
   assertName(path.basename(output));
-  try{await fs.writeFile(output,html,{flag:'wx',mode:0o600})}catch(e){if(e.code==='EEXIST')throw Error('File already exists. Export to a new filename; your original was not modified.');throw e}
-  return path.basename(output);
+  const saved=await writeOverlay(output,html,async()=>{
+   const r=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Replace visual overlay'],defaultId:0,cancelId:0,message:'Replace '+path.basename(output)+'?',detail:'This updates the existing OBS browser source file with the current design and output settings. Only Twitch Overlay visual exports can be replaced.'});
+   return r.response===1;
+  });
+  return saved?path.basename(output):null;
  });
  handler('read',id=>store.read(id));handler('write',(id,t)=>store.write(id,t));
  handler('child',(id,n,c)=>store.child(id,n,c===true));handler('list',id=>store.list(id));

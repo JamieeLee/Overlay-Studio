@@ -12,19 +12,24 @@ For experimental builds, see [Development channels](#development-channels). No s
 
 ## Create an overlay
 
-1. Open **Overlays** and select a template: Blank canvas, Webcam frame, Gaming overlay, Starting soon, Be right back, Stream ending or Lower third.
-2. Select **New** to create an editable layered document.
-3. Add text, rectangles, ellipses, camera frames or images from the object tools.
-4. Select an object on the canvas or in Layers. Drag to position it and drag its corner handle to resize. Hold Shift while resizing to preserve the aspect ratio; hold Alt to bypass snapping.
-5. Use Properties to adjust dimensions, position, rotation, opacity, typography, fill and border. Apply shared text materials using the material library.
-6. Reorder, duplicate, hide or lock layers as needed. Use Undo and Redo to revise changes.
-7. Select **Export HTML**. In OBS, add a **Browser** source, enable **Local file**, select the exported HTML and set its dimensions to match the canvas.
+1. Open **Overlays** and select a starter template, or start with a blank artboard.
+2. Select a ready-made component from the library: webcam frame, chat frame, lower third, social card, scoreboard, goal bar, banner or stream screen. Basic text, shapes and images are also available.
+3. Select a component to edit its labels, values, colors, finish, typography and appearance. Use the component controls and sliders rather than editing HTML.
+4. Arrange layers on the artboard. Drag to move and resize; hold Shift while resizing to retain proportions or Alt while dragging to bypass snapping. Reorder, hide, lock, duplicate or delete layers using Layers.
+5. Select **Export HTML** and choose an output resolution or enter a custom size. The original layout remains editable and does not need rebuilding at another resolution.
+6. In OBS add a Browser source, enable Local file, choose the exported HTML and set the source width and height to the selected output resolution.
 
-Camera frames have transparent centers; position the OBS camera underneath the overlay in the source list. Supported images are embedded in the exported file. Keep the complete HTML file private if it contains private information.
+Camera and chat frames have transparent centers. Place the matching OBS camera or chat source underneath the overlay. Scoreboards and goal bars currently use manually entered values; live event/data bindings are not included yet.
+
+### Change output resolution
+
+Reopen an exported visual overlay, choose **Export HTML**, select the new resolution, and select the existing export file. Confirm replacement when prompted. The studio refuses to overwrite unrelated HTML and ad marquee files. Change the Browser source width and height in OBS to match, then refresh it if needed.
+
+Different aspect ratios can preserve proportions with transparent margins (Fit), or stretch the artwork to fill the output. Fit is the default. Changing output resolution does not alter the saved layer coordinates.
 
 ## Edit an existing overlay
 
-Select **Open HTML** and choose a previously exported Twitch Overlay visual document. Its artboard and editable layers are restored. Export changes to a new filename to preserve the original.
+Select **Open HTML** and choose a previously exported Twitch Overlay visual document. Its artboard and editable layers are restored. Export changes to a new filename to preserve the original, or explicitly replace an existing visual export.
 
 Third-party or hand-written HTML opens in **Custom HTML** mode. Use the source editor for HTML, CSS and JavaScript changes. The static preview does not execute scripts or load external resources; test trusted interactive overlays in OBS. Arbitrary HTML is not automatically converted to visual layers. Keep any relative assets alongside its exported file.
 

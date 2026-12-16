@@ -1,10 +1,10 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const read=p=>fs.readFileSync(path.join(__dirname,"..",p),"utf8");
 const M=require("../js/overlay-model.js");
-const keys=["blank","camera","gaming","starting","brb","ending","lower"];
+const keys=["blank","camera","gaming","starting","brb","ending","lower","scoreboard","goal","chatframe","social","banner"];
 for(const key of keys){const d=M.create(key);assert.equal(d.width,1920);assert.equal(d.height,1080);assert.equal(new Set(d.layers.map(l=>l.id)).size,d.layers.length);assert.deepEqual(M.normalize(d),d)}
 assert.equal(M.create("camera").layers.find(l=>l.type==="camera").border,10);
-assert.equal(M.create("gaming").layers.length,5);
+assert.equal(M.create("gaming").layers.length,3);
 const d=M.create("blank"),l=M.layer("text",{text:"</script><script>bad()</script>",size:9999,opacity:-1,fill:"bad"});
 assert.equal(l.size,500);assert.equal(l.opacity,0);assert.equal(l.fill,"#24243b");
 d.layers.push(l,M.layer("camera"),M.layer("rectangle"));assert(M.move(d,l.id,1));assert.equal(d.layers[1].id,l.id);
@@ -13,12 +13,18 @@ assert.equal(M.layer("image",{source:"data:image/png;base64,AAAA"}).source,"data
 const ctx=vm.createContext({console,crypto:globalThis.crypto});
 vm.runInContext(["js/overlay-model.js","js/source-bundle.js","js/presets.js","js/overlay-render.js"].map(read).join("\n"),ctx);
 const html=vm.runInContext('exportVisualOverlay(OverlayModel.create("gaming"))',ctx);
-assert(M.decode(html));assert.equal(M.decode(html).layers.length,5);
+assert(M.decode(html));assert.equal(M.decode(html).layers.length,3);
 assert(!html.includes("const ticket="));assert(!html.includes("KEY_ACTIVE_AD"));
 assert(html.includes("function setType("));assert(html.includes("function renderOverlayLayer("));assert(html.includes("Liquid Chrome"));
 const script=html.split("<script>")[1].split("</script>")[0];new vm.Script(script);
 ctx.project=d;const malicious=vm.runInContext("exportVisualOverlay(project)",ctx);
 assert.deepEqual(M.decode(malicious),M.normalize(d));assert(!malicious.includes("</script><script>bad()"));
-const setup=read("Setup.html");assert(setup.includes('id="suitePreview" sandbox=""'));assert(setup.includes('id="suiteCanvas"'));assert(setup.includes('id="suiteMaterials"'));assert(setup.includes('data-suite-add="camera"'));
+for(const kind of M.components){const l=M.component(kind);assert.equal(l.type,kind);assert.equal(M.normalizeLayer(l).style,l.style)}
+const scene=M.create("gaming"),before=JSON.stringify(scene.layers);scene.output=M.output({width:2560,height:1440});ctx.project=scene;
+const qhd=vm.runInContext("exportVisualOverlay(project)",ctx),restored=M.decode(qhd);
+assert.equal(restored.output.width,2560);assert.equal(restored.output.height,1440);assert.equal(JSON.stringify(restored.layers),before);
+scene.output=M.output({width:1925,height:1080});ctx.project=scene;assert.equal(M.decode(vm.runInContext("exportVisualOverlay(project)",ctx)).output.width,1925);
+assert.equal(M.component("goal",{progress:130}).progress,100);assert.equal(M.component("scoreboard",{right:"BLUE",rightValue:"2"}).rightValue,"2");
+const setup=read("Setup.html");assert(setup.includes('id="suitePreview" sandbox=""'));assert(setup.includes('id="suiteCanvas"'));assert(setup.includes('id="suiteMaterials"'));assert(setup.includes('id="suiteComponents"'));assert(setup.includes('id="suiteExportDialog"'));
 const pkg=require("../package.json");assert.equal(pkg.build.publish[0].repo,"Twitch-Overlay");assert.equal(pkg.build.appId,"io.github.jamieelee.twitchoverlay");
 console.log("Visual templates, layer ordering, validation, embedded project round-trip and shared material export passed.");

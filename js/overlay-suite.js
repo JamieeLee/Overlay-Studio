@@ -13,7 +13,7 @@
  const note=t=>{status.textContent=t};
  function actions(){
   el("suiteDiscard").disabled=!dirty()||busy;el("suiteExport").disabled=busy||(mode==="custom"&&!field.value.trim());
-  for(const id of ["suiteNew","suiteOpen","suiteMode","suiteTemplate","suiteAddImage"])el(id).disabled=busy;
+  for(const id of ["suiteNew","suiteOpen","suiteMode","suiteTemplate","suiteAddImage"])el(id).disabled=busy;for(const card of el("suiteComponents").children)card.disabled=busy;
   field.readOnly=busy;el("suiteUndo").disabled=busy||mode!=="visual"||!undo.length;el("suiteRedo").disabled=busy||mode!=="visual"||!redo.length;
  }
  function remember(){undo.push(JSON.stringify(doc));if(undo.length>25)undo.shift();redo=[]}
@@ -47,7 +47,7 @@
   const l=current(),list=el("suiteLayers");list.replaceChildren();el("suiteLayerCount").textContent=doc.layers.length;
   for(const item of [...doc.layers].reverse()){
    const row=document.createElement("div");row.className="suiteLayerRow";row.dataset.selected=String(item.id===selected);row.dataset.visible=String(item.visible);row.setAttribute("role","listitem");
-   const names={text:"T",rectangle:"▭",ellipse:"○",camera:"▣",image:"▧"};
+   const names={text:"T",rectangle:"▭",ellipse:"○",camera:"▣",image:"▧",lowerthird:"▰",social:"@",scoreboard:"▥",goal:"▤",banner:"▱",chatframe:"▯",screen:"▣"};
    const nameButton=button(names[item.type]+"  "+item.name,"suiteLayerName",()=>select(item.id),item.name);
    const eye=button(item.visible?"◉":"○","suiteLayerToggle",()=>{if(busy)return;remember();item.visible=!item.visible;paint("Layer visibility changed.")},item.visible?"Hide layer":"Show layer");
    const lock=button(item.locked?"🔒":"◇","suiteLayerToggle",()=>{if(busy)return;remember();item.locked=!item.locked;paint("Layer lock changed.")},item.locked?"Unlock layer":"Lock layer");
@@ -59,13 +59,18 @@
  }
  function paintInspector(){
   const l=current();el("suiteProperties").hidden=!l;el("suiteNoSelection").hidden=!!l;
-  el("suiteWidth").value=doc.width;el("suiteHeight").value=doc.height;el("suiteWidth").disabled=el("suiteHeight").disabled=busy;
-  el("suiteCanvasSize").textContent=doc.width+" × "+doc.height;el("suiteDocumentName").textContent=doc.name;
-  el("suiteTextProps").hidden=l?.type!=="text";el("suiteShapeProps").hidden=!l||!["rectangle","ellipse","camera"].includes(l.type);el("suiteShapeFill").hidden=l?.type==="camera";
+  el("suiteOutputSettings").disabled=busy;
+  el("suiteCanvasSize").textContent="Scalable artboard · Output "+doc.output.width+" × "+doc.output.height;el("suiteDocumentName").textContent=doc.name;
+  const component=!!l&&M.components.includes(l.type);
+  el("suiteComponentProps").hidden=!component;el("suiteTextProps").hidden=l?.type!=="text";el("suiteShapeProps").hidden=!l||!["rectangle","ellipse"].includes(l.type);
+  el("suiteScoreFields").hidden=l?.type!=="scoreboard";el("suiteGoalFields").hidden=l?.type!=="goal";el("suiteSubLabel").hidden=!!l&&["camera","chatframe","goal"].includes(l.type);el("suitePrimaryLabel").textContent=l?.type==="scoreboard"?"Left team":l?.type==="camera"?"Nameplate":"Title";
   for(const p of props){p.disabled=busy||!l||l.locked;if(l)p.value=String(l[p.dataset.suiteProp]??"")}
+  for(const o of document.querySelectorAll("[data-suite-value]"))o.textContent=l?String(l[o.dataset.suiteValue]??""):"";
   for(const b of alignButtons)b.disabled=busy||!l||l.locked;
   const use=!!l&&l.type==="text"&&!l.locked&&!busy;
-  el("suiteMaterialHint").textContent=use?"Apply a material to the selected text.":"Select an unlocked text layer to apply a material.";
+  el("suiteMaterials").hidden=component;el("suiteComponentMaterials").hidden=!component;
+  el("suiteMaterialHint").textContent=component?"Choose a finish for the entire component.":use?"Apply a material to the selected text.":"Select an unlocked text layer to apply a material.";
+  for(const b of el("suiteComponentMaterials").children){b.disabled=busy||!component||l.locked;b.dataset.selected=String(component&&l.style===b.dataset.style)}
   for(const b of el("suiteMaterials").children){b.disabled=!use;b.dataset.selected=String(use&&l.material===b.dataset.material)}
  }
  function paint(msg){
@@ -96,7 +101,7 @@
    const project=html.includes("<!-- twitch-overlay-custom -->")?null:M.decode(html);
    if(project){mode="visual";doc=project;field.value="";selected=null;note("Visual overlay opened. All editable layers restored.")}
    else{mode="custom";doc=M.create();field.value=html;selected=null;note("Custom HTML opened. Export a new copy to preserve the original.")}
-   baseline=snap();newDraft=false;undo=[];redo=[];name=file.name.replace(/\.html?$/i,"-edited.html");
+   baseline=snap();newDraft=false;undo=[];redo=[];name=project?file.name:file.name.replace(/\.html?$/i,"-edited.html");
   }catch(e){note("Import failed: "+e.message)}
   finally{busy=false;paint()}
  }
@@ -107,7 +112,7 @@
   if(!html.trim()||new Blob([html]).size>limit){note("Choose nonempty HTML under 2 MB. Reduce embedded image sizes if needed.");return false}
   busy=true;paint("Exporting…");
   try{
-   if(window.studioDesktop?.exportOverlay){const saved=await window.studioDesktop.exportOverlay(name,html);if(!saved){note("Export cancelled.");return false}baseline=snap();newDraft=false;name=saved.replace(/\.html?$/i,"-edited.html");note("Exported "+saved+" · Use as a local OBS Browser source.");return true}
+   if(window.studioDesktop?.exportOverlay){const saved=await window.studioDesktop.exportOverlay(name,html);if(!saved){note("Export cancelled.");return false}baseline=snap();newDraft=false;name=mode==="visual"?saved:saved.replace(/\.html?$/i,"-edited.html");note("Exported "+saved+(mode==="visual"?" · OBS Browser source: "+doc.output.width+" × "+doc.output.height:" · Use as a local OBS Browser source."));return true}
    const a=document.createElement("a"),url=URL.createObjectURL(new Blob([html],{type:"text/html"}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);note("Download requested. Verify the file before closing.");return false;
   }catch(e){note("Export failed: "+e.message);return false}
   finally{busy=false;paint()}
@@ -125,9 +130,26 @@
  for(const b of addButtons)b.onclick=()=>add(b.dataset.suiteAdd);
  for(const b of alignButtons)b.onclick=()=>{const l=current();if(!l||l.locked)return;change(()=>{const a=b.dataset.suiteAlign;if(a==="left")l.x=0;if(a==="center")l.x=(doc.width-l.w)/2;if(a==="right")l.x=doc.width-l.w;if(a==="top")l.y=0;if(a==="middle")l.y=(doc.height-l.h)/2;if(a==="bottom")l.y=doc.height-l.h})};
  for(const p of props){
-  p.onchange=()=>{const l=current();if(!l||l.locked||busy)return;const k=p.dataset.suiteProp;change(()=>Object.assign(l,M.normalizeLayer({...l,[k]:p.value})))};
+  let before=null;
+  if(p.type==="range"||p.type==="color"||(p.tagName==="INPUT"&&["text","subtitle","value","target","right","rightValue"].includes(p.dataset.suiteProp))){
+   p.oninput=()=>{const l=current();if(!l||l.locked||busy)return;if(before===null)before=JSON.stringify(doc);Object.assign(l,M.normalizeLayer({...l,[p.dataset.suiteProp]:p.value}));paintCanvas();actions();for(const o of document.querySelectorAll("[data-suite-value]"))if(o.dataset.suiteValue===p.dataset.suiteProp)o.textContent=p.value;note("Unsaved changes.")};
+   p.onchange=()=>{if(before!==null){undo.push(before);if(undo.length>25)undo.shift();redo=[];before=null;paint("Property updated.")}};
+  }else p.onchange=()=>{const l=current();if(!l||l.locked||busy)return;const k=p.dataset.suiteProp;change(()=>Object.assign(l,M.normalizeLayer({...l,[k]:p.value})))};
  }
- for(const k of ["Width","Height"])el("suite"+k).onchange=()=>change(()=>{doc=M.normalize({...doc,[k.toLowerCase()]:el("suite"+k).value})});
+ for(const [key,config] of Object.entries(M.library)){
+  const card=document.createElement("button");card.type="button";card.className="suiteComponentCard";card.title="Add "+config.name;
+  const thumb=document.createElement("div");thumb.className="suiteComponentPreview";
+  const mini=M.component(key,{x:0,y:0});const item=renderOverlayLayer(mini,false);item.style.setProperty("transform","scale("+Math.min(65/mini.w,30/mini.h)+")","important");thumb.append(item);
+  const label=document.createElement("span");label.textContent=config.name;card.append(thumb,label);
+  card.onclick=()=>{if(busy||doc.layers.length>=100)return;change(()=>{const l=M.component(key);l.x=(doc.width-l.w)/2;l.y=(doc.height-l.h)/2;doc.layers.push(l);selected=l.id},"Component added: "+config.name)};
+  el("suiteComponents").append(card);
+ }
+ const finishes={classic:"Solid",glass:"Glass",neon:"Neon",gold:"Gold",carbon:"Carbon",ice:"Frost",ocean:"Ocean",molten:"Molten",chrome:"Chrome",minimal:"Minimal"};
+ for(const [key,label] of Object.entries(finishes)){
+  const b=document.createElement("button");b.type="button";b.className="suiteMaterial";b.dataset.style=key;const sw=document.createElement("div");sw.className="suiteMaterialSample";
+  const s=componentStyle(M.component("banner",{style:key}));Object.assign(sw.style,{background:s.bg,borderColor:s.edge,boxShadow:s.shadow});
+  const txt=document.createElement("span");txt.textContent=label;b.append(sw,txt);b.onclick=()=>{const l=current();if(!l||l.locked||!M.components.includes(l.type))return;change(()=>{l.style=key},"Finish applied: "+label)};el("suiteComponentMaterials").append(b);
+ }
  for(const [k,look] of Object.entries(looks)){
   const b=document.createElement("button");b.type="button";b.className="suiteMaterial";b.dataset.material=k;
   const chip=document.createElement("b");setType(chip,{message:"Aa",textSize:"23px",textWeight:look[3]||"700",textColor:look[1],fx:look[2]},90,"channel",true);
@@ -166,7 +188,13 @@
  document.addEventListener("keydown",e=>{if(mode!=="visual"||busy||typeof activeWorkspace==="undefined"||activeWorkspace!=="overlays"||e.target.closest?.("input,textarea,select,button,[contenteditable]"))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();travel(e.shiftKey?redo:undo,e.shiftKey?undo:redo);return}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();travel(redo,undo);return}const l=current();if(!l||l.locked)return;if(e.key==="Delete"){e.preventDefault();el("suiteDelete").click()}const offsets={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};if(offsets[e.key]){e.preventDefault();const [x,y]=offsets[e.key];change(()=>{Object.assign(l,M.normalizeLayer({...l,x:l.x+x*(e.shiftKey?10:1),y:l.y+y*(e.shiftKey?10:1)}))})}});
  field.oninput=()=>{preview.srcdoc="<!doctype html>"+policy+field.value;actions();note("Unsaved custom-code edits.")};
  el("suiteNew").onclick=newOverlay;el("suiteOpen").onclick=open;el("suiteFile").onchange=async e=>{try{await importFile(e.target.files?.[0])}finally{e.target.value=""}};
- el("suiteExport").onclick=()=>void exportHTML();el("suiteDiscard").onclick=()=>{if(confirm("Discard unsaved overlay edits?"))discard()};el("suiteMode").onclick=toggleMode;
+ const outputDialog=el("suiteExportDialog"),res=el("suiteResolution"),ow=el("suiteOutputWidth"),oh=el("suiteOutputHeight"),of=el("suiteOutputFit");
+ function paintOutputNote(){const x=Number(ow.value),y=Number(oh.value);el("suiteOutputNote").textContent=Math.abs(x/y-doc.width/doc.height)>.01?"Different aspect ratio: Fit preserves proportions with transparent margins; Stretch fills the output and may distort artwork.":"Same aspect ratio: artwork scales proportionally without rebuilding."}
+ function showOutput(){if(busy)return;const o=doc.output;ow.value=o.width;oh.value=o.height;of.value=o.fit;const v=o.width+"x"+o.height;res.value=[...res.options].some(a=>a.value===v)?v:"custom";paintOutputNote();outputDialog.showModal()}
+ function applyOutput(){const x=Number(ow.value),y=Number(oh.value);if(!Number.isInteger(x)||!Number.isInteger(y)||x<160||x>7680||y<90||y>4320){el("suiteOutputNote").textContent="Enter a supported integer resolution (160–7680 × 90–4320).";return false}const next=M.output({width:x,height:y,fit:of.value});if(JSON.stringify(next)!==JSON.stringify(doc.output)){remember();doc.output=next;paint("Output settings updated.")}return true}
+ res.onchange=()=>{if(res.value!=="custom"){const [x,y]=res.value.split("x");ow.value=x;oh.value=y}paintOutputNote()};ow.oninput=oh.oninput=()=>{res.value="custom";paintOutputNote()};of.onchange=paintOutputNote;
+ el("suiteOutputSettings").onclick=showOutput;el("suiteOutputCancel").onclick=()=>outputDialog.close();el("suiteOutputApply").onclick=()=>{if(applyOutput())outputDialog.close()};el("suiteExportConfirm").onclick=()=>{if(applyOutput()){outputDialog.close();void exportHTML()}};
+ el("suiteExport").onclick=()=>{if(mode==="visual")showOutput();else void exportHTML()};el("suiteDiscard").onclick=()=>{if(confirm("Discard unsaved overlay edits?"))discard()};el("suiteMode").onclick=toggleMode;
  if(typeof ResizeObserver==="function")new ResizeObserver(fit).observe(well);
  window.overlaySuite={dirty,busy:()=>busy,open,discard,export:exportHTML,fit};paint("Ready · Create or open an overlay.");
 })();
