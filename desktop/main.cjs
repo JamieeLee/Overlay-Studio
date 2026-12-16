@@ -1,10 +1,13 @@
 'use strict';
-const {app,BrowserWindow,ipcMain,dialog,shell,session,Menu,screen}=require('electron');
+const {app,BrowserWindow,ipcMain,dialog,shell,session,Menu,screen,nativeImage}=require('electron');
 const path=require('node:path');
 const fs=require('node:fs/promises');
 const {pathToFileURL}=require('node:url');
 const {FileStore,assertName,isMarquee}=require('./file-store.cjs');
-const {writeOverlay}=require('./overlay-export.cjs');
+const {writeOverlay,visual}=require('./overlay-export.cjs');
+const {renderRaster,dimensions}=require('./overlay-raster.cjs');
+const {randomUUID}=require('node:crypto');
+const savedSuiteFiles=new Map();
 const {mkdirSync}=require('node:fs');
 const {autoUpdater}=require('electron-updater');
 const nightly=require('./nightly-update.cjs');
@@ -210,18 +213,42 @@ function register(){
   }
   throw Error('Too many copies. Rename or move an existing copy and retry.');
  });
- handler('suite-export',async(name,html)=>{
+ handler('suite-export',async(name,html,format='html',outputSize=null)=>{
   if(typeof html!=='string'||Buffer.byteLength(html)>2*1024*1024||!html.trim())throw Error('Choose nonempty HTML up to 2 MB.');
-  const safe=assertName(name||'Twitch Overlay.html');
-  const chosen=await dialog.showSaveDialog(win,{title:'Export overlay HTML',defaultPath:path.join(app.getPath('documents'),safe),filters:[{name:'HTML',extensions:['html','htm']}]});
+  if(!['html','png','webp'].includes(format))throw Error('Unsupported format.');
+  const raster=format!=='html';
+  if(raster&&!visual(html))throw Error('Image export requires a visual overlay project.');
+  const size=outputSize?dimensions(outputSize):null;
+  if(raster&&!size)throw Error('Choose an image resolution.');
+  const safe=assertName((name||'Twitch Overlay.html').replace(/\.(html?|png|webp)$/i,'')+'.'+format);
+  const folder=path.join(app.getPath('documents'),'Twitch Overlay');await fs.mkdir(folder,{recursive:true});
+  const chosen=await dialog.showSaveDialog(win,{title:'Save overlay',defaultPath:path.join(folder,safe),filters:[{name:format.toUpperCase(),extensions:format==='html'?['html','htm']:[format]}]});
   if(chosen.canceled||!chosen.filePath)return null;
-  const output=/\.html?$/i.test(chosen.filePath)?chosen.filePath:chosen.filePath+'.html';
+  const ext=path.extname(chosen.filePath).toLowerCase();
+  const output=(format==='html'?['.html','.htm'].includes(ext):ext==='.'+format)?chosen.filePath:chosen.filePath+'.'+format;
   assertName(path.basename(output));
-  const saved=await writeOverlay(output,html,async()=>{
+  let saved;
+  if(raster){
+   const image=await renderRaster(html,size,format,{BrowserWindow,session});
+   // Do not overwrite an unrelated file when exporting a still image.
+   try{await fs.writeFile(output,image,{flag:'wx',mode:0o600});saved=true}catch(e){if(e.code==='EEXIST')throw Error('Image already exists. Choose a new filename.');throw e}
+  }else saved=await writeOverlay(output,html,async()=>{
    const r=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Replace visual overlay'],defaultId:0,cancelId:0,message:'Replace '+path.basename(output)+'?',detail:'This updates the existing OBS browser source file with the current design and output settings. Only Twitch Overlay visual exports can be replaced.'});
    return r.response===1;
   });
-  return saved?path.basename(output):null;
+  if(!saved)return null;
+  const id=randomUUID();savedSuiteFiles.set(id,output);
+  if(savedSuiteFiles.size>64)savedSuiteFiles.delete(savedSuiteFiles.keys().next().value);
+  return {id,name:path.basename(output),kind:format,...(size||{})};
+ });
+ handler('reveal-overlay',id=>{const file=savedSuiteFiles.get(id);if(file)shell.showItemInFolder(file)});
+ ipcMain.on('studio:drag-overlay',(event,id)=>{
+  if(!win||event.sender!==win.webContents)return;
+  const file=savedSuiteFiles.get(id);if(!file)return;
+  try{
+   const icon=nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2v8AAAAASUVORK5CYII=').resize({width:32,height:32});
+   event.sender.startDrag({file,icon});
+  }catch{}
  });
  handler('read',id=>store.read(id));handler('write',(id,t)=>store.write(id,t));
  handler('child',(id,n,c)=>store.child(id,n,c===true));handler('list',id=>store.list(id));

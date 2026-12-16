@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Reorder studio navigation and add shared Add to OBS and saved-file drag controls.
+- Add transparent PNG and WebP still-image export alongside editable animated HTML.
+- Keep Twitch and OBS connection indicators available across workspaces.
+
 - Add an editable stream component library with camera and chat frames, scoreboards, goals, banners, social cards and lower thirds.
 - Add component-specific content, live appearance sliders and material finishes.
 - Separate output resolution from visual design, support custom resolutions and allow confirmed replacement of existing visual exports.

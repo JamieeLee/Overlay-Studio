@@ -7,11 +7,12 @@
  const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; media-src data:; form-action \'none\'; base-uri \'none\'; frame-src \'none\'; object-src \'none\'">';
  let doc=M.create(),mode="visual",selected=null,name="Twitch Overlay.html",busy=false,newDraft=false,scale=1,drag=null,undo=[],redo=[],selectionBox=null,resizeBox=null;
  const snap=()=>JSON.stringify({mode,doc,raw:mode==="custom"?field.value:""});
- let baseline=snap();
+ let baseline=snap(),savedFile=null;
  const dirty=()=>newDraft||snap()!==baseline;
  const current=()=>doc.layers.find(l=>l.id===selected);
  const note=t=>{status.textContent=t};
  function actions(){
+  for(const id of ["suiteDragQuick","suiteDragSaved","suiteRevealSaved"]){el(id).disabled=!savedFile||busy} el("suiteInstallNote").textContent=savedFile?(savedFile.name+" · "+(savedFile.kind==="html"?"Browser source":"Image source")+(savedFile.width?" · "+savedFile.width+" × "+savedFile.height:"")+(dirty()?" · Unsaved changes are not in this file.":"")+". Drag into the OBS Sources panel."):"Design and save an overlay first, then drag the saved file into OBS.";
   el("suiteDiscard").disabled=!dirty()||busy;el("suiteExport").disabled=busy||(mode==="custom"&&!field.value.trim());
   for(const id of ["suiteNew","suiteOpen","suiteMode","suiteTemplate","suiteAddImage"])el(id).disabled=busy;for(const card of el("suiteComponents").children)card.disabled=busy;
   field.readOnly=busy;el("suiteUndo").disabled=busy||mode!=="visual"||!undo.length;el("suiteRedo").disabled=busy||mode!=="visual"||!redo.length;
@@ -86,7 +87,7 @@
  function discard(){if(busy)return;restoreSnapshot(baseline);newDraft=false;paint("Edits discarded. Original files were not modified.")}
  function newOverlay(){
   if(!replaceAllowed())return;
-  mode="visual";doc=M.create(el("suiteTemplate").value);selected=[...doc.layers].reverse().find(l=>!l.locked)?.id||null;undo=[];redo=[];name="Twitch Overlay.html";baseline=snap();newDraft=true;paint("New overlay · Export HTML when ready.");
+  savedFile=null;mode="visual";doc=M.create(el("suiteTemplate").value);selected=[...doc.layers].reverse().find(l=>!l.locked)?.id||null;undo=[];redo=[];name="Twitch Overlay.html";baseline=snap();newDraft=true;paint("New overlay · Export HTML when ready.");
  }
  function add(type,extra={}){
   if(busy||doc.layers.length>=100)return;
@@ -101,18 +102,20 @@
    const project=html.includes("<!-- twitch-overlay-custom -->")?null:M.decode(html);
    if(project){mode="visual";doc=project;field.value="";selected=null;note("Visual overlay opened. All editable layers restored.")}
    else{mode="custom";doc=M.create();field.value=html;selected=null;note("Custom HTML opened. Export a new copy to preserve the original.")}
-   baseline=snap();newDraft=false;undo=[];redo=[];name=project?file.name:file.name.replace(/\.html?$/i,"-edited.html");
+   savedFile=null;baseline=snap();newDraft=false;undo=[];redo=[];name=project?file.name:file.name.replace(/\.html?$/i,"-edited.html");
   }catch(e){note("Import failed: "+e.message)}
   finally{busy=false;paint()}
  }
  function source(){return mode==="visual"?exportVisualOverlay(doc):field.value}
- async function exportHTML(){
+ async function exportHTML(format="html"){
   if(busy)return false;
   let html;try{html=source()}catch(e){note("Export failed: "+e.message);return false}
   if(!html.trim()||new Blob([html]).size>limit){note("Choose nonempty HTML under 2 MB. Reduce embedded image sizes if needed.");return false}
   busy=true;paint("Exporting…");
   try{
-   if(window.studioDesktop?.exportOverlay){const saved=await window.studioDesktop.exportOverlay(name,html);if(!saved){note("Export cancelled.");return false}baseline=snap();newDraft=false;name=mode==="visual"?saved:saved.replace(/\.html?$/i,"-edited.html");note("Exported "+saved+(mode==="visual"?" · OBS Browser source: "+doc.output.width+" × "+doc.output.height:" · Use as a local OBS Browser source."));return true}
+   if(window.studioDesktop?.exportOverlay){const saved=await window.studioDesktop.exportOverlay(name,html,format,mode==="visual"?doc.output:null);if(!saved){note("Save cancelled.");return false}
+    savedFile=saved;if(format==="html"){baseline=snap();newDraft=false;name=mode==="visual"?saved.name:saved.name.replace(/\.html?$/i,"-edited.html")}
+    note("Saved "+saved.name+" · Drag to OBS"+(format!=="html"?" · Save HTML separately to retain editable layers.":""));return format==="html"}
    const a=document.createElement("a"),url=URL.createObjectURL(new Blob([html],{type:"text/html"}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);note("Download requested. Verify the file before closing.");return false;
   }catch(e){note("Export failed: "+e.message);return false}
   finally{busy=false;paint()}
@@ -188,13 +191,20 @@
  document.addEventListener("keydown",e=>{if(mode!=="visual"||busy||typeof activeWorkspace==="undefined"||activeWorkspace!=="overlays"||e.target.closest?.("input,textarea,select,button,[contenteditable]"))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();travel(e.shiftKey?redo:undo,e.shiftKey?undo:redo);return}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();travel(redo,undo);return}const l=current();if(!l||l.locked)return;if(e.key==="Delete"){e.preventDefault();el("suiteDelete").click()}const offsets={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};if(offsets[e.key]){e.preventDefault();const [x,y]=offsets[e.key];change(()=>{Object.assign(l,M.normalizeLayer({...l,x:l.x+x*(e.shiftKey?10:1),y:l.y+y*(e.shiftKey?10:1)}))})}});
  field.oninput=()=>{preview.srcdoc="<!doctype html>"+policy+field.value;actions();note("Unsaved custom-code edits.")};
  el("suiteNew").onclick=newOverlay;el("suiteOpen").onclick=open;el("suiteFile").onchange=async e=>{try{await importFile(e.target.files?.[0])}finally{e.target.value=""}};
+ const fmt=el("suiteFormat");
  const outputDialog=el("suiteExportDialog"),res=el("suiteResolution"),ow=el("suiteOutputWidth"),oh=el("suiteOutputHeight"),of=el("suiteOutputFit");
  function paintOutputNote(){const x=Number(ow.value),y=Number(oh.value);el("suiteOutputNote").textContent=Math.abs(x/y-doc.width/doc.height)>.01?"Different aspect ratio: Fit preserves proportions with transparent margins; Stretch fills the output and may distort artwork.":"Same aspect ratio: artwork scales proportionally without rebuilding."}
- function showOutput(){if(busy)return;const o=doc.output;ow.value=o.width;oh.value=o.height;of.value=o.fit;const v=o.width+"x"+o.height;res.value=[...res.options].some(a=>a.value===v)?v:"custom";paintOutputNote();outputDialog.showModal()}
+ function showOutput(){if(busy)return;fmt.value="html";fmt.disabled=!window.studioDesktop;const o=doc.output;ow.value=o.width;oh.value=o.height;of.value=o.fit;const v=o.width+"x"+o.height;res.value=[...res.options].some(a=>a.value===v)?v:"custom";paintOutputNote();outputDialog.showModal()}
  function applyOutput(){const x=Number(ow.value),y=Number(oh.value);if(!Number.isInteger(x)||!Number.isInteger(y)||x<160||x>7680||y<90||y>4320){el("suiteOutputNote").textContent="Enter a supported integer resolution (160–7680 × 90–4320).";return false}const next=M.output({width:x,height:y,fit:of.value});if(JSON.stringify(next)!==JSON.stringify(doc.output)){remember();doc.output=next;paint("Output settings updated.")}return true}
  res.onchange=()=>{if(res.value!=="custom"){const [x,y]=res.value.split("x");ow.value=x;oh.value=y}paintOutputNote()};ow.oninput=oh.oninput=()=>{res.value="custom";paintOutputNote()};of.onchange=paintOutputNote;
- el("suiteOutputSettings").onclick=showOutput;el("suiteOutputCancel").onclick=()=>outputDialog.close();el("suiteOutputApply").onclick=()=>{if(applyOutput())outputDialog.close()};el("suiteExportConfirm").onclick=()=>{if(applyOutput()){outputDialog.close();void exportHTML()}};
+ el("suiteOutputSettings").onclick=showOutput;el("suiteOutputCancel").onclick=()=>outputDialog.close();el("suiteOutputApply").onclick=()=>{if(applyOutput())outputDialog.close()};el("suiteExportConfirm").onclick=()=>{if(applyOutput()){const format=fmt.value;outputDialog.close();void exportHTML(format)}};
  el("suiteExport").onclick=()=>{if(mode==="visual")showOutput();else void exportHTML()};el("suiteDiscard").onclick=()=>{if(confirm("Discard unsaved overlay edits?"))discard()};el("suiteMode").onclick=toggleMode;
  if(typeof ResizeObserver==="function")new ResizeObserver(fit).observe(well);
- window.overlaySuite={dirty,busy:()=>busy,open,discard,export:exportHTML,fit};paint("Ready · Create or open an overlay.");
+ function beginDrag(e){if(!savedFile||busy){e.preventDefault();return}e.preventDefault();window.studioDesktop?.dragOverlay(savedFile.id)}
+ for(const id of ["suiteDragQuick","suiteDragSaved"])el(id).ondragstart=beginDrag;
+ el("suiteRevealSaved").onclick=()=>{if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id)};
+ el("suiteAddToOBS").onclick=()=>switchWorkspace("source");el("suiteInstallDesign").onclick=()=>switchWorkspace("overlays");
+ el("statusTwitch").onclick=()=>{switchWorkspace("connect");selectSetupPage("Twitch")};
+ const twitchState=el("navTwitchState"),syncTwitch=()=>{el("statusTwitch").textContent="Twitch · "+twitchState.textContent};syncTwitch();if(typeof MutationObserver==="function")new MutationObserver(syncTwitch).observe(twitchState,{childList:true,characterData:true,subtree:true});
+ window.overlaySuite={dirty,busy:()=>busy,open,discard,export:()=>exportHTML(),fit};paint("Ready · Create or open an overlay.");
 })();

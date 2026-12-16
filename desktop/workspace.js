@@ -1,5 +1,6 @@
 // Layout and preferences only. No generated overlay state is modified.
 function selectSetupPage(name){
+ if(document.documentElement?.dataset)document.documentElement.dataset.suiteSetupPage=name;
  for(const key of ["Twitch","Files","OBS","Approval","Source"]){
   el("setup"+key+"Page").hidden=key!==name;
   el("setup"+key).setAttribute("aria-pressed",String(key===name));

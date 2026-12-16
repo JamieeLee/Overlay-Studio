@@ -1,0 +1,43 @@
+'use strict';
+// Render a generated visual export in an isolated, network-disabled offscreen renderer.
+const {randomUUID}=require('node:crypto');
+function dimensions(o){
+ const width=Number(o?.width),height=Number(o?.height);
+ if(!Number.isInteger(width)||!Number.isInteger(height)||width<160||width>7680||height<90||height>4320)throw Error('Unsupported output resolution.');
+ return {width,height};
+}
+async function renderRaster(html,output,format,electron){
+ const {width,height}=dimensions(output);
+ if(!['png','webp'].includes(format))throw Error('Unsupported image format.');
+ const {BrowserWindow,session}=electron;
+ const isolated=session.fromPartition('suite-raster-'+randomUUID(),{cache:false});
+ isolated.setPermissionRequestHandler((_wc,_p,callback)=>callback(false));
+ isolated.setPermissionCheckHandler(()=>false);
+ isolated.webRequest.onBeforeRequest((details,callback)=>callback({cancel:! /^(data:|about:blank$)/i.test(details.url)}));
+ const win=new BrowserWindow({width,height,useContentSize:true,show:false,frame:false,transparent:true,backgroundColor:'#00000000',webPreferences:{session:isolated,offscreen:{deviceScaleFactor:1},contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true,backgroundThrottling:false}});
+ let timer;
+ try{
+  const wc=win.webContents;
+  wc.setWindowOpenHandler(()=>({action:'deny'}));
+  wc.on('will-navigate',e=>e.preventDefault());
+  wc.on('will-frame-navigate',(e,details)=>{if(details?.isMainFrame===false)e.preventDefault()});
+  isolated.on('will-download',e=>e.preventDefault());
+  const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; font-src data:; connect-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">';
+  const src=html.replace(/<head>/i,'<head>'+policy);
+  const task=(async()=>{
+   // Load via a data URL to avoid granting filesystem access to this renderer.
+   await wc.loadURL('data:text/html;base64,'+Buffer.from(src).toString('base64'));
+   wc.setZoomFactor(1);
+   await wc.executeJavaScript("Promise.all([document.fonts.ready,...Array.from(document.images,i=>i.decode().catch(()=>{}))]).then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))");
+   const raw=await wc.capturePage();
+   if(raw.isEmpty())throw Error('Could not capture the overlay.');
+   const png=raw.resize({width,height,quality:'best'}).toPNG();
+   if(format==='png')return png;
+   const data=await wc.executeJavaScript(`(async()=>{const img=new Image();img.src=${JSON.stringify('data:image/png;base64,'+png.toString('base64'))};await img.decode();const canvas=document.createElement('canvas');canvas.width=${width};canvas.height=${height};canvas.getContext('2d').drawImage(img,0,0,${width},${height});return canvas.toDataURL('image/webp',.95)})()`);
+   if(!data.startsWith('data:image/webp;base64,'))throw Error('WebP encoding unavailable.');
+   return Buffer.from(data.slice('data:image/webp;base64,'.length),'base64');
+  })();
+  return await Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Image rendering timed out.')),30000)})]);
+ }finally{clearTimeout(timer);if(!win.isDestroyed())win.destroy();isolated.webRequest.onBeforeRequest(null);await isolated.clearStorageData().catch(()=>{})}
+}
+module.exports={dimensions,renderRaster};

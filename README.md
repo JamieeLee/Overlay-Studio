@@ -16,14 +16,16 @@ For experimental builds, see [Development channels](#development-channels). No s
 2. Select a ready-made component from the library: webcam frame, chat frame, lower third, social card, scoreboard, goal bar, banner or stream screen. Basic text, shapes and images are also available.
 3. Select a component to edit its labels, values, colors, finish, typography and appearance. Use the component controls and sliders rather than editing HTML.
 4. Arrange layers on the artboard. Drag to move and resize; hold Shift while resizing to retain proportions or Alt while dragging to bypass snapping. Reorder, hide, lock, duplicate or delete layers using Layers.
-5. Select **Export HTML** and choose an output resolution or enter a custom size. The original layout remains editable and does not need rebuilding at another resolution.
-6. In OBS add a Browser source, enable Local file, choose the exported HTML and set the source width and height to the selected output resolution.
+5. Select **Save overlay**, choose HTML (editable and animated), PNG or WebP (static images), and choose an output resolution or enter a custom size. The original layout remains editable and does not need rebuilding at another resolution.
+6. Drag the saved overlay directly into OBS Sources using **Drag to OBS**, or open the shared **Add to OBS** page. If the drop is not recognized, use **Show in Explorer** or add a Browser source for HTML / Image source for PNG or WebP manually. Set the HTML Browser source dimensions to the selected output resolution.
 
 Camera and chat frames have transparent centers. Place the matching OBS camera or chat source underneath the overlay. Scoreboards and goal bars currently use manually entered values; live event/data bindings are not included yet.
 
+PNG and WebP are still images with transparency; they do not contain editable layers or animations. Save an HTML version to preserve your editable project. If OBS does not accept WebP, use PNG.
+
 ### Change output resolution
 
-Reopen an exported visual overlay, choose **Export HTML**, select the new resolution, and select the existing export file. Confirm replacement when prompted. The studio refuses to overwrite unrelated HTML and ad marquee files. Change the Browser source width and height in OBS to match, then refresh it if needed.
+Reopen an exported visual overlay, choose **Save overlay**, select the new resolution, and select the existing export file. Confirm replacement when prompted. The studio refuses to overwrite unrelated HTML and ad marquee files. Change the Browser source width and height in OBS to match, then refresh it if needed.
 
 Different aspect ratios can preserve proportions with transparent margins (Fit), or stretch the artwork to fill the output. Fit is the default. Changing output resolution does not alter the saved layer coordinates.
 
