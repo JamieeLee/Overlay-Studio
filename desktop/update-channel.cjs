@@ -1,6 +1,6 @@
 'use strict';
-const BASE='https://api.github.com/repos/JamieeLee/Twitch-Overlay';
-const DOWNLOAD='https://github.com/JamieeLee/Twitch-Overlay/releases/download/';
+const BASE='https://api.github.com/repos/JamieeLee/Overlay-Studio';
+const DOWNLOAD='https://github.com/JamieeLee/Overlay-Studio/releases/download/';
 const parse=tag=>{const m=/^v(\d+)\.(\d+)(?:\.(\d+))?(?:-ptr\.(\d+))?$/.exec(tag);return m?{parts:[+m[1],+m[2],+(m[3]||0),m[4]?+m[4]:Infinity],ptr:!!m[4]}:null};
 function compareVersions(a,b){
  const x=parse('v'+a)?.parts,y=parse('v'+b)?.parts;if(!x||!y)return 0;

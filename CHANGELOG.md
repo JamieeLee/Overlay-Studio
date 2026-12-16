@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Prepare the update feed and project links for the repository rename to Overlay-Studio; keep the existing installer and app identity.
+
 - Rebrand the full suite as Overlay Studio while retaining the existing installation identity, update feed and saved settings paths.
 
 - Consolidate navigation around Design Studio and Ad Designer, with Twitch pairing, OBS and ad setup in the Settings dialog.

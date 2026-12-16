@@ -7,7 +7,7 @@ assert.equal(pkg.build.win.executableName,'Twitch Overlay');
 assert.equal(pkg.build.nsis.shortcutName,'Overlay Studio');
 assert.match(main,/app\.setName\('Overlay Studio'\)/);
 assert.match(main,/title:'Overlay Studio'/);
-assert.equal(pkg.build.publish[0].repo,'Twitch-Overlay');
+assert.equal(pkg.build.publish[0].repo,'Overlay-Studio');
 assert.match(main,/path.join\(app.getPath\('appData'\),'Twitch Overlay'\)/);
 for(const key of ['userData','sessionData'])assert(main.indexOf("app.setPath('"+key+"',suiteProfile)")>=0&&main.indexOf("app.setPath('"+key+"',suiteProfile)")<main.indexOf('app.requestSingleInstanceLock()'));
 assert.match(main,/handler\('copy-marquee'/);

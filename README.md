@@ -4,7 +4,7 @@ Overlay Studio is a Windows desktop application for creating, editing and testin
 
 ## Download and install
 
-1. Open [Releases](https://github.com/JamieeLee/Twitch-Overlay/releases).
+1. Open [Releases](https://github.com/JamieeLee/Overlay-Studio/releases).
 2. Download the Windows x64 installer (`Twitch_Overlay_Setup_<version>.exe`) when a release is available.
 3. Run the installer and launch **Overlay Studio** from the Start menu.
 
@@ -74,9 +74,9 @@ Configure OBS WebSocket, preferences and the update channel separately in each a
 
 | Channel | Git branch | Distribution |
 | --- | --- | --- |
-| Nightly | `nightly` | [GitHub Actions](https://github.com/JamieeLee/Twitch-Overlay/actions/workflows/nightly.yml) — Windows installer artifact from a successful build |
-| Development (PTR) | `dev` | [Releases](https://github.com/JamieeLee/Twitch-Overlay/releases) — approved prerelease installer |
-| Release (stable) | `main` | [Releases](https://github.com/JamieeLee/Twitch-Overlay/releases) — stable installer |
+| Nightly | `nightly` | [GitHub Actions](https://github.com/JamieeLee/Overlay-Studio/actions/workflows/nightly.yml) — Windows installer artifact from a successful build |
+| Development (PTR) | `dev` | [Releases](https://github.com/JamieeLee/Overlay-Studio/releases) — approved prerelease installer |
+| Release (stable) | `main` | [Releases](https://github.com/JamieeLee/Overlay-Studio/releases) — stable installer |
 
 Nightly artifacts include an EXE installer and verification metadata. Extract the downloaded artifact and run the installer. Nightly in-app updates require the GitHub CLI and GitHub authentication. Choose the update channel in **Settings → Updates**. All channels of Overlay Studio share its own profile; they do not share Ad Overlay Studio's profile.
 
@@ -87,7 +87,7 @@ Nightly artifacts include an EXE installer and verification metadata. Extract th
 - For live OBS tests, verify the OBS WebSocket server, port and password.
 - For changes to a saved HTML file, refresh the matching OBS browser source if necessary.
 
-[Report an issue](https://github.com/JamieeLee/Twitch-Overlay/issues) · [Development guide](DEVELOPMENT.md) · [Changelog](CHANGELOG.md)
+[Report an issue](https://github.com/JamieeLee/Overlay-Studio/issues) · [Development guide](DEVELOPMENT.md) · [Changelog](CHANGELOG.md)
 
 MIT License. Created by Jamie Linux.
 
