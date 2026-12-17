@@ -12,7 +12,7 @@ app.whenReady().then(async()=>{
  wc.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:/^https?:/.test(d.url)}));
  wc.on('console-message',event=>{if(event.level==='error')console.error(event.message);else if(event.message?.startsWith('Editor geometry'))console.log(event.message)});
  await win.loadFile(path.join(__dirname,'../Setup.html'));
- const html=await wc.executeJavaScript(`(async()=>{
+ const [html,thumbnail]=await wc.executeJavaScript(`(async()=>{
   const check=(ok,msg)=>{if(!ok)throw Error(msg)};
   const pick=(id,value)=>{el(id).value=value;el(id).dispatchEvent(new Event('change'))};
   document.documentElement.classList.add("studio-desktop");StudioView.mount();
@@ -45,7 +45,9 @@ app.whenReady().then(async()=>{
    const hitText=x=>{
     const node=[...el("suiteCanvas").querySelectorAll(".suite-layer")].at(-1),r=node.getBoundingClientRect();
     check(Math.abs(r.left-x)<1&&Math.abs(r.top-bounds.top-256*scale)<1,phase+" incorrect text coordinates "+JSON.stringify(r)+" expected "+x+" in "+JSON.stringify(bounds));
-    check(node.contains(document.elementFromPoint(x+2,r.top+r.height/2)),"Text clipped inside the workspace");
+    const target=document.elementFromPoint(x+2,r.top+r.height/2);
+    check(node.contains(target)||target?.closest("[data-resize]")?.dataset.resize===node.dataset.layerId,"Text clipped inside the workspace");
+    check(node.contains(document.elementFromPoint(x+8,r.top+r.height/2)),"Text itself is not selectable");
     check(Math.abs(el("suiteCanvas").querySelector(".suiteSelection").getBoundingClientRect().left-x)<1,"Detached selection");
    };
    check(inset>80*scale,phase+" expected a wide viewport "+JSON.stringify(bounds));
@@ -160,7 +162,23 @@ app.whenReady().then(async()=>{
   await window.overlaySuite.export();
   check(files.length===2&&!window.overlaySuite.dirty(),"Exit save missed an inactive draft");
   check(OverlayModel.decode(files[1]).layers[0].id===first,"Inactive draft saved incorrectly");
-  return files[0];
+  switchWorkspace("overlays");
+  el("suiteTemplate").value="thumbnail";el("suiteNew").click();
+  const grips=el("suiteCanvas").querySelectorAll("[data-side]");
+  check(grips.length===9,"Missing text handles");
+  const arcButton=document.querySelector('[data-arc="180"]');
+  arcButton.click();
+  const face=()=>el("suiteCanvas").querySelector(".suiteArc");
+  check(face()?.children.length===6,"Expected six curved title letters");
+  const stretch=document.querySelector('[data-suite-prop="stretchX"]');
+  stretch.value="150";stretch.dispatchEvent(new Event("change"));
+  check(face().style.scale==="1.5 1","Horizontal stretch failed");
+  el("suiteUndo").click();el("suiteUndo").click();check(!face(),"Undo curve failed");
+  el("suiteRedo").click();el("suiteRedo").click();
+  await window.overlaySuite.export();
+  const thumb=OverlayModel.decode(files[2]);
+  check(thumb.output.width===1280&&thumb.output.height===720&&thumb.layers.at(-1).arc===180&&thumb.layers.at(-1).stretchX===150,"Thumbnail did not round trip");
+  return [files[0],files[2]];
  })()`);
  assert(html&&html.includes('function listenForAlert'));
  await wc.loadURL('data:text/html;base64,'+Buffer.from(html).toString('base64'));
@@ -187,6 +205,11 @@ app.whenReady().then(async()=>{
  assert.equal(count,4);
  const png=await renderRaster(html,{width:640,height:360},'png',{BrowserWindow,session});
  assert(png.length>1500);
+ await wc.loadURL('data:text/html;base64,'+Buffer.from(thumbnail).toString('base64'));
+ assert(await wc.executeJavaScript(`document.querySelector('.suiteArc')?.children.length===6&&document.querySelector('.suiteArc').style.scale==="1.5 1"`));
+ const image=await renderRaster(thumbnail,{width:1280,height:720},'png',{BrowserWindow,session});
+ assert.equal(image.readUInt32BE(16),1280);assert.equal(image.readUInt32BE(20),720);
+ console.log("Curved thumbnail text, stretch, undo, HTML playback and 1280x720 PNG passed.");
  win.destroy();console.log('Workspace switching, chat, presets, removal, save-all, sequential local playback, test event, export and native PNG capture passed.');
  clearTimeout(timer);app.exit(0);
 }).catch(error=>{console.error(error);app.exit(1)});

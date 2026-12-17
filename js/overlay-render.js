@@ -117,10 +117,40 @@ function renderOverlayLayer(layer,editing=false){
  node.dataset.layerId=layer.id;
  Object.assign(node.style,{position:"absolute",left:layer.x+"px",top:layer.y+"px",width:layer.w+"px",height:layer.h+"px",boxSizing:"border-box",transform:"rotate("+layer.rotation+"deg)",opacity:String(layer.opacity/100),display:layer.visible?"flex":"none",alignItems:"center",justifyContent:{left:"flex-start",center:"center",right:"flex-end"}[layer.align]||"center"});
  if(layer.type==="text"){
-  const line=document.createElement("span"),look=looks[layer.material]||looks.classic;
-  setType(line,{message:layer.text,textColor:layer.fill,textSize:layer.size+"px",textWeight:layer.weight,fx:{...look[2],font:layer.font,slant:layer.slant||"normal"}},90,"channel");
-  Object.assign(line.style,{position:"relative",whiteSpace:"pre",display:"inline-block",maxWidth:"none"});
-  node.append(line);
+  // Scale the lettering independently of the layer's rotation and animation.
+  const look=looks[layer.material]||looks.classic;
+  const config={textColor:layer.fill,textSize:layer.size+"px",textWeight:layer.weight,fx:{...look[2],font:layer.font,slant:layer.slant||"normal"}};
+  function typeset(message,small=false){
+   const line=document.createElement("span");
+   setType(line,{...config,message},90,"channel",small);
+   Object.assign(line.style,{position:"relative",whiteSpace:"pre",display:"inline-block",maxWidth:"none",flex:"none"});
+   return line;
+  }
+  const arc=(layer.arc||0)*Math.PI/180;
+  let face;
+  if(!arc||!layer.text)face=typeset(layer.text);
+  else{
+   // Use advances instead of equal angles so narrow letters and spaces keep their widths.
+   const chars=Array.from(new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(layer.text.replace(/\r?\n/g," ")),s=>s.segment);
+   const ctx=document.createElement("canvas").getContext("2d");
+   ctx.font=(layer.slant||"normal")+" "+layer.weight+" "+layer.size+"px "+cssFontFamily(layer.font);
+   const widths=chars.map(c=>Math.max(1,ctx.measureText(c).width+(config.fx.tracking||0)));
+   const length=widths.reduce((a,b)=>a+b,0),radius=length/arc;
+   const width=2*radius*Math.sin(arc/2),rise=radius*(1-Math.cos(arc/2));
+   face=document.createElement("span");face.className="suiteArc";
+   Object.assign(face.style,{position:"relative",display:"block",flex:"none",width:width+"px",height:Math.abs(rise)+layer.size+"px"});
+   let advance=0;
+   chars.forEach((c,i)=>{
+    const angle=(advance+widths[i]/2)/radius-arc/2;
+    advance+=widths[i];
+    const place=document.createElement("span");
+    Object.assign(place.style,{position:"absolute",left:width/2+radius*Math.sin(angle)+"px",top:layer.size/2+Math.max(0,-rise)+radius*(1-Math.cos(angle))+"px",transform:"translate(-50%,-50%) rotate("+angle+"rad)",display:"flex"});
+    place.append(typeset(c,true));face.append(place);
+   });
+  }
+  face.style.transformOrigin=layer.align+" center";
+  face.style.scale=(layer.stretchX||100)/100+" "+(layer.stretchY||100)/100;
+  node.append(face);
  }else if(["camera","lowerthird","social","scoreboard","goal","banner","chatframe","screen"].includes(layer.type)){
   renderStreamComponent(node,layer,editing);
  }else if(layer.type==="image"){

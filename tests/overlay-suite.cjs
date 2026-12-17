@@ -46,15 +46,16 @@ console.log("Visual templates, layer ordering, validation, embedded project roun
 // Exercise the actual canvas gesture handlers without a native window.
 const pointerSource=read("js/overlay-suite.js");
 const pointerBlock=pointerSource.slice(pointerSource.indexOf("stage.onpointerdown="),pointerSource.indexOf(' document.addEventListener("keydown"'));
-const gesture=new Function("M",`
- const l=M.component("camera",{x:100,y:100}),node={dataset:{layerId:l.id},style:{}},stage={dataset:{},children:[node],setPointerCapture(id){this.captured=id}};
+const gesture=new Function("M","textLayer",`
+ const selectionBox={getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})};
+ const l=textLayer||M.component("camera",{x:100,y:100}),node={dataset:{layerId:l.id},style:{}},stage={dataset:{},children:[node],setPointerCapture(id){this.captured=id}};
  let doc={...M.create("blank"),layers:[l]},selected=l.id,selectedPart="title",drag=null,busy=false,mode="visual",scale=.5,undo=[],redo=[];
  const partsOf=l=>M.partMap[l?.type]||[],el=()=>({checked:false}),select=(id,p="")=>{selected=id;selectedPart=p},paint=()=>{},paintSelection=()=>{},selectionGeometry=()=>{};
  ${pointerBlock}
- const event=(x,y,part="title",pointerId=1,resize=false)=>({button:0,pointerId,clientX:x,clientY:y,preventDefault(){},target:{closest(q){return q==="[data-layer-id]"?node:q==="[data-suite-part]"&&part?{dataset:{suitePart:part}}:q==="[data-resize]"&&resize?{dataset:{resize:l.id}}:null}}});
+ const event=(x,y,part="title",pointerId=1,resize=false)=>({button:0,pointerId,clientX:x,clientY:y,preventDefault(){},target:{closest(q){return q==="[data-layer-id]"?node:q==="[data-suite-part]"&&part?{dataset:{suitePart:part}}:q==="[data-resize]"&&resize?{dataset:{resize:l.id,side:typeof resize==="string"?resize:"se"}}:null}}});
  return {stage,event,state:()=>({layer:doc.layers[0],selectedPart,undo:undo.length,dragging:stage.dataset.dragging}),lock:v=>doc.layers[0].locked=v,zoom:v=>scale};
-`)(M);
-const g=gesture;
+`);
+const g=gesture(M);
 g.stage.onpointerdown(g.event(20,20));g.stage.onpointermove(g.event(21,21));assert.equal(g.state().layer.x,100);g.stage.onpointermove(g.event(40,35));assert.equal(g.state().selectedPart,"");assert.equal(g.state().dragging,"move");assert.equal(g.state().layer.x,140);assert.equal(g.state().layer.y,130);g.stage.onpointerup(g.event(40,35));assert.equal(g.state().undo,1);assert.equal(g.state().dragging,undefined);
 g.stage.onpointerdown(g.event(20,20,"nameplate"));g.stage.onpointerup(g.event(20,20,"nameplate"));assert.equal(g.state().selectedPart,"nameplate");assert.equal(g.state().undo,1);
 g.lock(true);g.stage.onpointerdown(g.event(20,20));g.stage.onpointermove(g.event(40,40));g.stage.onpointerup(g.event(40,40));assert.equal(g.state().layer.x,140);
@@ -103,3 +104,24 @@ s=await runUpdate("cancel",fresh(false,false));assert.equal(s.installs,1);assert
 
 assert(!setup.includes('id="notificationMode"')&&!setup.includes('id="alertStart"'));
 assert(setup.includes('id="notificationEditor"')&&setup.includes('id="alertType"'));
+
+const textGesture=gesture(M,M.layer("text",{x:0,y:0,w:200,h:100}));
+function grip(side,x,y,xx,yy){
+ const t=textGesture;
+ t.stage.onpointerdown(t.event(x,y,"",1,side));
+ t.stage.onpointermove(t.event(xx,yy));
+ t.stage.onpointerup(t.event(xx,yy));
+ return t.state().layer;
+}
+assert.equal(grip("e",0,0,50,0).stretchX,150);
+assert.equal(textGesture.state().layer.stretchY,100);
+assert.equal(grip("se",0,0,150,50).stretchY,200);
+assert.equal(textGesture.state().layer.stretchX,300);
+assert.equal(grip("rotate",50,0,100,50).rotation,90);
+const rotated=grip("w",0,0,0,50);
+assert.equal(rotated.w,500);assert.equal(rotated.stretchX,250);
+assert.equal(rotated.x,50);assert.equal(rotated.y,50);
+assert.equal(M.layer("text",{arc:400}).arc,180);
+assert.equal(M.layer("text",{arc:-400}).arc,-180);
+assert.equal(M.layer("text").stretchX,100);
+console.log("Text scale, stretch, rotation and anchored rotated resize passed.");

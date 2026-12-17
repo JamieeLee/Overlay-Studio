@@ -37,7 +37,11 @@ function createOverlayModel(){
  }
  function normalizeLayer(a){
   if(!a||!types.includes(a.type))throw Error("Unknown layer type");
-  return {id:str(a.id,100)||id(),type:a.type,name:str(a.name)||"Layer",x:clamp(a.x,-7680,7680,0),y:clamp(a.y,-7680,7680,0),w:clamp(a.w,8,7680,360),h:clamp(a.h,8,7680,160),rotation:clamp(a.rotation,-360,360,0),opacity:clamp(a.opacity,0,100,100),visible:a.visible!==false,locked:a.locked===true,fill:color(a.fill,"#24243b"),stroke:color(a.stroke,"#a970ff"),border:clamp(a.border,0,100,0),radius:clamp(a.radius,0,1000,8),text:str(a.text,500),font:str(a.font,100)||"Arial",size:clamp(a.size,8,500,64),weight:["400","700","900"].includes(a.weight)?a.weight:"700",align:["left","center","right"].includes(a.align)?a.align:"center",material:materials.includes(a.material)?a.material:"classic",source:image(a.source),subtitle:str(a.subtitle,160),value:str(a.value,40),target:str(a.target,40),right:str(a.right,80),rightValue:str(a.rightValue,40),accent:color(a.accent,color(a.stroke,"#a970ff")),ink:color(a.ink,"#ffffff"),style:["classic","glass","neon","gold","carbon","ice","ocean","molten","chrome","minimal"].includes(a.style)?a.style:"classic",progress:clamp(a.progress,0,100,50),layout:["standard","compact","round","wide"].includes(a.layout)?a.layout:"standard",parts:normalizeParts(a.type,a.parts),imageFit:["contain","cover","fill"].includes(a.imageFit)?a.imageFit:"contain",imageX:clamp(a.imageX,0,100,50),imageY:clamp(a.imageY,0,100,50),effects:normalizeEffects(a.effects),slant:a.slant==="italic"?"italic":"normal",motion:normalizeMotion(a.motion)};
+  const lettering=a.type==="text"?{
+   stretchX:clamp(a.stretchX,1,10000,100),stretchY:clamp(a.stretchY,1,10000,100),
+   arc:clamp(a.arc,-180,180,0)
+  }:{};
+  return {...lettering,id:str(a.id,100)||id(),type:a.type,name:str(a.name)||"Layer",x:clamp(a.x,-7680,7680,0),y:clamp(a.y,-7680,7680,0),w:clamp(a.w,8,7680,360),h:clamp(a.h,8,7680,160),rotation:clamp(a.rotation,-360,360,0),opacity:clamp(a.opacity,0,100,100),visible:a.visible!==false,locked:a.locked===true,fill:color(a.fill,"#24243b"),stroke:color(a.stroke,"#a970ff"),border:clamp(a.border,0,100,0),radius:clamp(a.radius,0,1000,8),text:str(a.text,500),font:str(a.font,100)||"Arial",size:clamp(a.size,8,500,64),weight:["400","700","900"].includes(a.weight)?a.weight:"700",align:["left","center","right"].includes(a.align)?a.align:"center",material:materials.includes(a.material)?a.material:"classic",source:image(a.source),subtitle:str(a.subtitle,160),value:str(a.value,40),target:str(a.target,40),right:str(a.right,80),rightValue:str(a.rightValue,40),accent:color(a.accent,color(a.stroke,"#a970ff")),ink:color(a.ink,"#ffffff"),style:["classic","glass","neon","gold","carbon","ice","ocean","molten","chrome","minimal"].includes(a.style)?a.style:"classic",progress:clamp(a.progress,0,100,50),layout:["standard","compact","round","wide"].includes(a.layout)?a.layout:"standard",parts:normalizeParts(a.type,a.parts),imageFit:["contain","cover","fill"].includes(a.imageFit)?a.imageFit:"contain",imageX:clamp(a.imageX,0,100,50),imageY:clamp(a.imageY,0,100,50),effects:normalizeEffects(a.effects),slant:a.slant==="italic"?"italic":"normal",motion:normalizeMotion(a.motion)};
  }
  const triggers={
   follow:["New follower","channel.follow","moderator:read:followers","followed!"],
@@ -216,6 +220,13 @@ function createOverlayModel(){
    const type=kind.slice(6);
    d.alert=normalizeAlert({type});d.name=triggers[type][0];
    d.layers=alertPreset(type);
+  }else if(kind==="thumbnail"){
+   Object.assign(d,{name:"Video thumbnail",width:1280,height:720,purpose:"social",output:output({width:1280,height:720})});
+   add("rectangle",{name:"Background",x:0,y:0,w:1280,h:720,radius:0,fill:"#14132b"});
+   add("rectangle",{name:"Accent",x:85,y:189,w:12,h:343,radius:6,fill:"#7df1d0"});
+   text("Overlay Studio",140,175,950,74,46,{align:"left",fill:"#7df1d0",name:"Channel"});
+   text("HIGHLIGHTS",132,359,1090,192,152,{align:"left",weight:"900",slant:"italic",name:"Headline"});
+   text("STREAM",136,240,950,140,114,{align:"left",weight:"900",name:"Title"});
   }else if(kind==="gaming"){
    d.layers.push(component("banner",{x:400,y:20,w:1120,h:76,text:"Overlay Studio",style:"carbon",size:36}),component("camera",{x:1390,y:760,w:480,h:270}),component("social",{x:1390,y:1030,w:480,h:42,text:"Overlay Studio",subtitle:"",size:25}));
    d.name="Gaming overlay";

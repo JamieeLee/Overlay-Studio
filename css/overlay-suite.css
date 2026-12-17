@@ -410,3 +410,19 @@ html[data-editor-chrome=shared][data-suite-workspace=overlays] #studioStatus #su
 .studio-desktop[data-editor-chrome=shared] #generalOverlayPanel #suiteTypeToolbar{margin:0}
 
 #generalOverlayPanel .editorViewport[data-fit=true]{overflow:hidden}
+/* Transform grips stay the same screen size at every zoom. */
+.suiteSelection .suiteResize{
+ box-sizing:border-box;right:auto;bottom:auto;transform:translate(-50%,-50%);
+ width:calc(11 * var(--unit));height:calc(11 * var(--unit));
+ border-width:calc(1.5 * var(--unit));border-radius:calc(2 * var(--unit));
+ box-shadow:0 0 0 var(--unit) #11182799;
+}
+.suiteSelection .suiteResize[data-side=rotate]{border-radius:50%;background:#85f1d6}
+.suiteSelection .suiteResize[data-side=rotate]::after{
+ content:"";position:absolute;left:50%;top:100%;width:var(--unit);height:calc(21 * var(--unit));background:#85f1d6;pointer-events:none
+}
+.suiteSelection.compact .suiteResize[data-side]:is([data-side=n],[data-side=s],[data-side=w],[data-side=e]){display:none}
+.suiteArcTools{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#generalOverlayPanel .suiteArcTools button[aria-pressed=true]{background:#9eead6;color:#12232a}
+/* Curved lettering can extend outside its original straight text box. */
+#suiteCanvas .suite-edit-layer>.suiteArc{pointer-events:auto}
