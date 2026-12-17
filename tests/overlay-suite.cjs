@@ -45,11 +45,11 @@ console.log("Visual templates, layer ordering, validation, embedded project roun
 
 // Exercise the actual canvas gesture handlers without a native window.
 const pointerSource=read("js/overlay-suite.js");
-const pointerBlock=pointerSource.slice(pointerSource.indexOf("stage.onpointerdown="),pointerSource.indexOf(' document.addEventListener("keydown"'));
-const gesture=new Function("M","textLayer","step",`
+const pointerBlock=pointerSource.slice(pointerSource.indexOf("function snapBounds("),pointerSource.indexOf(' document.addEventListener("keydown"'));
+const gesture=new Function("M","textLayer","step","targets",`
  const selectionBox={getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})};
- const l=textLayer||M.component("camera",{x:100,y:100}),node={dataset:{layerId:l.id},style:{}},stage={dataset:{},children:[node],setPointerCapture(id){this.captured=id}};
- let doc={...M.create("blank"),layers:[l]},selected=l.id,selectedPart="title",drag=null,busy=false,mode="visual",scale=.5,undo=[],redo=[];
+ const l=textLayer||M.component("camera",{x:100,y:100}),node={dataset:{layerId:l.id},style:{}},stage={style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}},dataset:{},children:[node],setPointerCapture(id){this.captured=id}};
+ let doc={...M.create("blank"),layers:[l,...(targets||[])]},alignToggle={checked:!!targets},selected=l.id,selectedPart="title",drag=null,busy=false,mode="visual",scale=.5,undo=[],redo=[];
  const partsOf=l=>M.partMap[l?.type]||[],el=()=>({checked:!!step,value:String(step)}),select=(id,p="")=>{selected=id;selectedPart=p},paint=()=>{},paintSelection=()=>{},selectionGeometry=()=>{};
  ${pointerBlock}
  const event=(x,y,part="title",pointerId=1,resize=false)=>({button:0,pointerId,clientX:x,clientY:y,preventDefault(){},target:{closest(q){return q==="[data-layer-id]"?node:q==="[data-suite-part]"&&part?{dataset:{suitePart:part}}:q==="[data-resize]"&&resize?{dataset:{resize:l.id,side:typeof resize==="string"?resize:"se"}}:null}}});
@@ -139,3 +139,21 @@ assert.equal(pull(true).x,72);assert.equal(gridTest.state().layer.y,124);
 const resized=pull(false,"se");
 assert.equal((resized.x+resized.w)%32,0);assert.equal((resized.y+resized.h)%32,0);
 console.log("Grid snapping, Alt override and off-grid resizing passed.");
+
+const guideTest=gesture(M,M.layer("rectangle",{x:0,y:0,w:100,h:80}),32,[
+ M.layer("rectangle",{x:209,y:154,w:60,h:100,rotation:90,locked:true}),
+ M.layer("rectangle",{x:193,y:176,w:100,h:20,visible:false})
+]);
+guideTest.stage.onpointerdown(guideTest.event(0,0));
+guideTest.stage.onpointermove(guideTest.event(46,48));
+assert.equal(guideTest.state().layer.x,89); // right edge meets rotated left edge at 189
+assert.equal(guideTest.state().layer.y,94); // bottom meets top at 174
+assert.equal(guideTest.stage.dataset.guides,"true");
+assert.equal(guideTest.stage.style["--guide-x"],"189px");
+guideTest.stage.onpointermove({...guideTest.event(46,48),altKey:true});
+assert.equal(guideTest.state().layer.x,92);assert.equal(guideTest.stage.dataset.guides,undefined);
+guideTest.stage.onpointermove(guideTest.event(455,250));
+assert.equal(guideTest.state().layer.x,910);assert.equal(guideTest.state().layer.y,500);
+guideTest.stage.onpointerup(guideTest.event(455,250));
+assert.equal(guideTest.stage.dataset.guides,undefined);
+console.log("Layer guides, rotated edges, frame centers, hidden layers and Alt bypass passed.");

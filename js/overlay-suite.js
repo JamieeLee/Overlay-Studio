@@ -33,22 +33,37 @@
  }
  function remember(){undo.push(JSON.stringify(doc));if(undo.length>25)undo.shift();redo=[]}
  function select(id,part=""){if(testCanvas)stopMotion();selected=id;selectedPart=partsOf(current()).includes(part)?part:"";paintSelection();paintLayers();paintInspector()}
- const gridToggle=el("suiteGrid"),gridStep=el("suiteGridStep"),snapToggle=el("suiteSnap");
+ const gridToggle=el("suiteGrid"),gridStep=el("suiteGridStep"),snapToggle=el("suiteSnap"),alignToggle=el("suiteAlignGuides");
  const gridKey="studio.editor.grid.v1";
  try{
   const prefs=JSON.parse(localStorage.getItem(gridKey)||"{}");
-  gridToggle.checked=prefs.show===true;snapToggle.checked=prefs.snap!==false;
-  if([...gridStep.options].some(o=>o.value===prefs.step))gridStep.value=prefs.step;
+  alignToggle.checked=prefs.align===true;gridToggle.checked=prefs.show===true;snapToggle.checked=prefs.snap!==false;
+  if(Number(prefs.step)>=8&&Number(prefs.step)<=96)gridStep.value=prefs.step;
  }catch{}
+ const guidePanel=el("suiteGuidePanel"),guideButton=el("suiteGuides");
+ function positionGuides(){
+  if(!guidePanel.matches(":popover-open"))return;
+  const r=guideButton.getBoundingClientRect();
+  guidePanel.style.left=Math.max(6,Math.min(innerWidth-guidePanel.offsetWidth-6,r.right-guidePanel.offsetWidth))+"px";
+  guidePanel.style.top=Math.max(6,Math.min(innerHeight-guidePanel.offsetHeight-6,r.bottom+5))+"px";
+ }
+ guidePanel.addEventListener("toggle",positionGuides);
+ window.addEventListener("resize",positionGuides);
  function paintGrid(){
+  el("suiteStepLabel").textContent=gridStep.value+" px";
+  gridStep.setAttribute("aria-valuetext",gridStep.value+" pixels");
+  const active=[gridToggle.checked&&"Grid",snapToggle.checked&&"Snap",alignToggle.checked&&"Align"].filter(Boolean);
+  guideButton.title=active.length?active.join(" · ")+" — Hold Alt to move freely":"Free movement";
+  guideButton.dataset.active=String(active.length>0);
   stage.dataset.grid=String(gridToggle.checked);
   stage.style.setProperty("--grid-step",gridStep.value+"px");
   stage.style.setProperty("--grid-line",Math.min(Number(gridStep.value)/4,1/scale)+"px");
   stage.style.setProperty("--grid-color",["daylight","forest","neutral"].includes(stage.dataset.backdrop)?"#10223b":"#bbe7ff");
  }
- gridToggle.onchange=gridStep.onchange=snapToggle.onchange=()=>{
+ gridStep.oninput=paintGrid;
+ alignToggle.onchange=gridToggle.onchange=gridStep.onchange=snapToggle.onchange=()=>{
   paintGrid();
-  try{localStorage.setItem(gridKey,JSON.stringify({show:gridToggle.checked,snap:snapToggle.checked,step:gridStep.value}))}catch{}
+  try{localStorage.setItem(gridKey,JSON.stringify({align:alignToggle.checked,show:gridToggle.checked,snap:snapToggle.checked,step:gridStep.value}))}catch{}
  };
  let originX=0,originY=0,exactFrame=false;
  function fit(){
@@ -289,6 +304,40 @@
  el("suiteDuplicate").onclick=()=>{const l=current();if(l&&doc.layers.length<100)change(()=>{const copy=M.layer(l.type,{...l,id:undefined,name:l.name+" copy",x:l.x+24,y:l.y+24,locked:false});doc.layers.push(copy);selected=copy.id;selectedPart=""},"Layer duplicated.")};
  function travel(from,to){if(busy||mode!=="visual"||!from.length)return;to.push(JSON.stringify(doc));doc=M.normalize(JSON.parse(from.pop()));if(!current())selected=null;paint("History restored.")}
  el("suiteUndo").onclick=()=>travel(undo,redo);el("suiteRedo").onclick=()=>travel(redo,undo);
+ // Use the projected bounds of rotated layers, in document coordinates.
+ function snapBounds(l){
+  const angle=(l.rotation||0)*Math.PI/180,c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle));
+  const x=l.x+l.w/2,y=l.y+l.h/2,w=(l.w*c+l.h*s)/2,h=(l.h*c+l.w*s)/2;
+  return {x:[x-w,x,x+w],y:[y-h,y,y+h]};
+ }
+ function alignMove(l,x,y,round,enabled){
+  const moving=snapBounds({...l,x,y});
+  const best={x:null,y:null};
+  if(enabled){
+   const targets=doc.layers.filter(t=>t.id!==l.id&&t.visible&&t.opacity>0);
+   targets.push({x:0,y:0,w:doc.width,h:doc.height});
+   for(const target of targets){
+    const fixed=snapBounds(target);
+    for(const axis of ["x","y"]){
+     for(const mark of fixed[axis])for(const point of moving[axis]){
+      const delta=mark-point;
+      if(Math.abs(delta)*scale<=6&&(!best[axis]||Math.abs(delta)<Math.abs(best[axis].delta)))best[axis]={mark,delta};
+     }
+    }
+   }
+  }
+  for(const axis of ["x","y"]){
+   const match=best[axis],value=axis==="x"?x:y;
+   const next=match?value+match.delta:round(value);
+   l[axis]=Math.max(-7680,Math.min(7680,next));
+   if(match&&next===l[axis])stage.style.setProperty("--guide-"+axis,match.mark+"px");
+   else stage.style.removeProperty("--guide-"+axis);
+  }
+  if(best.x||best.y){
+   stage.style.setProperty("--guide-weight",1.5/scale+"px");
+   stage.dataset.guides="true";
+  }else delete stage.dataset.guides;
+ }
  stage.onpointerdown=e=>{
   if(busy||mode!=="visual"||e.button!==0||drag)return;
   if(typeof stopMotion==="function")stopMotion();
@@ -353,7 +402,7 @@
     l.stretchX=pct(o.stretchX*l.w/o.w);l.stretchY=pct(o.stretchY*l.h/o.h);
    }
   }
-  else{l.x=Math.max(-7680,Math.min(7680,round(drag.original.x+dx)));l.y=Math.max(-7680,Math.min(7680,round(drag.original.y+dy)))}
+  else alignMove(l,o.x+dx,o.y+dy,round,alignToggle.checked&&!e.altKey);
   const node=[...stage.children].find(n=>n.dataset.layerId===l.id);if(node){
    Object.assign(node.style,{left:l.x+"px",top:l.y+"px",width:l.w+"px",height:l.h+"px",transform:"rotate("+l.rotation+"deg)"});
    if(l.type==="text"&&node.firstElementChild)node.firstElementChild.style.scale=l.stretchX/100+" "+l.stretchY/100;
@@ -362,7 +411,7 @@
  };
  function finishDrag(e,cancel=false){
   if(!drag||e&&e.pointerId!==drag.pointerId)return;
-  const d=drag;drag=null;delete stage.dataset.dragging;
+  const d=drag;drag=null;delete stage.dataset.dragging;delete stage.dataset.guides;
   if(cancel){doc=M.normalize(JSON.parse(d.before));selected=d.previous.id;selectedPart=d.previous.part;paint();return}
   if(!d.moved){select(d.id,d.resize?"":d.clickPart);return}
   if(JSON.stringify(doc)!==d.before){undo.push(d.before);if(undo.length>25)undo.shift();redo=[]}

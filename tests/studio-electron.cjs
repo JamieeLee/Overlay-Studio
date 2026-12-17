@@ -165,9 +165,13 @@ app.whenReady().then(async()=>{
   switchWorkspace("overlays");
   el("suiteTemplate").value="thumbnail";el("suiteNew").click();
   const gridStyle=()=>getComputedStyle(el("suiteCanvas"),"::after");
+  el("suiteGuides").click();await frame();
+  check(el("suiteGuidePanel").matches(":popover-open")&&rect("suiteGuidePanel").right<=innerWidth,"Guides panel unavailable");
   el("suiteGrid").click();pick("suiteGridStep","32");el("suiteSnap").click();
   check(gridStyle().pointerEvents==="none"&&gridStyle().backgroundSize.includes("32px")&&!el("suiteSnap").checked,"Grid cannot be used independently");
   check(Math.abs(parseFloat(gridStyle().backgroundPosition)-parseFloat(getComputedStyle(el("suiteCanvasSpace")).getPropertyValue("--origin-x")))<.1,"Grid origin does not follow artwork");
+  el("suiteAlignGuides").click();el("suiteGuidePanel").hidePopover();
+  check(!el("suiteGuidePanel").matches(":popover-open")&&el("suiteAlignGuides").checked,"Alignment preference lost");
   const grips=el("suiteCanvas").querySelectorAll("[data-side]");
   check(grips.length===9,"Missing text handles");
   const arcButton=document.querySelector('[data-arc="180"]');

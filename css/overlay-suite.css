@@ -426,7 +426,22 @@ html[data-editor-chrome=shared][data-suite-workspace=overlays] #studioStatus #su
 #generalOverlayPanel .suiteArcTools button[aria-pressed=true]{background:#9eead6;color:#12232a}
 /* Curved lettering can extend outside its original straight text box. */
 #suiteCanvas .suite-edit-layer>.suiteArc{pointer-events:auto}
-#generalOverlayPanel #suiteGridStep{width:auto;height:26px;padding:2px 4px;font-size:11px}
+#suiteGuides[data-active=true]::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#9eead6;margin-right:6px;vertical-align:middle}
+#generalOverlayPanel #suiteGuidePanel{
+ position:fixed;inset:auto;margin:0;width:min(260px,95vw);max-height:90vh;overflow:auto;box-sizing:border-box;
+ background:#222330;color:#f2f2fb;border:1px solid #515365;border-radius:8px;
+ box-shadow:0 8px 24px #0006;padding:10px 14px;font-size:12px;
+}
+#generalOverlayPanel #suiteGuidePanel label{display:flex;justify-content:space-between;align-items:center;height:30px;cursor:pointer}
+#suiteGuidePanel small{display:block;white-space:normal;line-height:1.45;color:#c2c3d8;padding-top:6px}
+#suiteGuidePanel output{color:#9eead6;font-variant-numeric:tabular-nums}
+#generalOverlayPanel #suiteGridStep{display:block;box-sizing:border-box;width:100%;height:20px;padding:0;margin:0 0 6px;accent-color:#9eead6}
+#generalOverlayPanel #suiteGuidePanel input[role=switch]{
+ appearance:none;cursor:pointer;width:32px;height:18px;box-sizing:border-box;border:0;border-radius:12px;margin:0;
+ background:radial-gradient(circle at 9px 50%,#fff 5.5px,transparent 6.5px),#606077;
+}
+#generalOverlayPanel #suiteGuidePanel input[role=switch]:checked{background:radial-gradient(circle at 23px 50%,#15302b 5.5px,transparent 6.5px),#9eead6}
+#suiteGuidePanel input:focus-visible{outline:2px solid #c2acff;outline-offset:2px}
 /* Editor-only guides sit above artwork and below selection handles. */
 #suiteCanvas[data-grid=true]::after{
  content:"";position:absolute;inset:0;z-index:9999;pointer-events:none;
@@ -435,4 +450,11 @@ html[data-editor-chrome=shared][data-suite-workspace=overlays] #studioStatus #su
  background-size:var(--grid-step) var(--grid-step);
  background-position:var(--origin-x) var(--origin-y);
  opacity:.18;
+}
+#suiteCanvas[data-guides=true]::before{
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:10001;
+ background-image:linear-gradient(#ff88cd,#ff88cd),linear-gradient(#ff88cd,#ff88cd);
+ background-size:var(--guide-weight) 100%,100% var(--guide-weight);
+ background-position:calc(var(--origin-x) + var(--guide-x,-50000px)) 0,0 calc(var(--origin-y) + var(--guide-y,-50000px));
+ background-repeat:no-repeat;
 }
