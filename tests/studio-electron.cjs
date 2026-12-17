@@ -10,7 +10,7 @@ app.whenReady().then(async()=>{
  const win=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{partition:'studio-smoke',sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
  const wc=win.webContents;
  wc.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:/^https?:/.test(d.url)}));
- wc.on('console-message',(_e,info)=>{if(info.level==='error')console.error(info.message);else if(info.message.startsWith('Editor geometry'))console.log(info.message)});
+ wc.on('console-message',(_e,info)=>{if(info.level==='error')console.error(info.message);else if(info?.message?.startsWith?.('Editor geometry'))console.log(info.message)});
  await win.loadFile(path.join(__dirname,'../Setup.html'));
  const html=await wc.executeJavaScript(`(async()=>{
   const check=(ok,msg)=>{if(!ok)throw Error(msg)};
@@ -68,6 +68,15 @@ app.whenReady().then(async()=>{
   await frame();verifyFit();
   check(fontWidth("suiteTopFont")===fontSize,"Collapsed alert font control");
   check(!el("alertLibrary").hidden&&!el("suiteVisual").hidden&&el("suiteCanvas").querySelectorAll(".suite-layer").length===4,"Missing shared alert editor");
+  const panel=el("generalOverlayPanel");
+  const oldWidth=rect("suiteCanvasWell").width;
+  panel.style.width="1000px";await frame();verifyFit();
+  check(rect("suiteCanvasWell").width<oldWidth,"Fit ignored resized editor");
+  pick("suiteZoomValue","150");
+  check(Math.abs(rect("suiteCanvas").width-2880)<2,"Explicit zoom did not preserve the requested scale");
+  el("suiteZoomFit").click();await frame();verifyFit();
+  panel.style.width="";await frame();verifyFit();
+  check(Math.abs(rect("suiteCanvasWell").width-oldWidth)<2,"Fit did not restore editor size");
   const quick=el("quickMessage").querySelector("input");
   quick.value="Thanks for {amount} bits";quick.dispatchEvent(new Event("input"));quick.dispatchEvent(new Event("change"));
   document.querySelector('[data-look="signal"]').click();
@@ -108,21 +117,6 @@ app.whenReady().then(async()=>{
   return files[0];
  })()`);
  assert(html&&html.includes('function listenForAlert'));
- win.setSize(1024,720);
- await wc.executeJavaScript(`(async()=>{
-  await new Promise(r=>setTimeout(r,150));
-  const w=el("suiteCanvasWell").getBoundingClientRect(),a=el("suiteCanvas").getBoundingClientRect();
-  if(Math.abs(a.width/a.height-16/9)>.002||Math.min(w.width-a.width,w.height-a.height)>10)throw Error("Canvas fit did not follow window resize");
-  el("suiteZoomValue").value="150";el("suiteZoomValue").dispatchEvent(new Event("change"));
-  if(Math.abs(el("suiteCanvas").getBoundingClientRect().width-2880)>2)throw Error("Explicit zoom changed during resize");
-  el("suiteZoomFit").click();
- })()`);
- win.setSize(1920,1080);
- await wc.executeJavaScript(`(async()=>{
-  await new Promise(r=>setTimeout(r,150));
-  const w=el("suiteCanvasWell").getBoundingClientRect(),a=el("suiteCanvas").getBoundingClientRect();
-  if(Math.abs(a.width/a.height-16/9)>.002||Math.min(w.width-a.width,w.height-a.height)>10)throw Error("Canvas fit did not follow larger window");
- })()`);
  await wc.loadURL('data:text/html;base64,'+Buffer.from(html).toString('base64'));
  const count=await wc.executeJavaScript(`(async()=>{
   const design=JSON.parse(document.getElementById('twitch-overlay-project').textContent);
