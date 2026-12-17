@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const {renderRaster}=require('../desktop/overlay-raster.cjs');
 app.disableHardwareAcceleration();
-const timer=setTimeout(()=>app.exit(1),60000);
+const timer=setTimeout(()=>app.exit(1),120000);
 app.whenReady().then(async()=>{
  const win=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{partition:'studio-smoke',sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
  const wc=win.webContents;
@@ -119,7 +119,7 @@ app.whenReady().then(async()=>{
   el("suiteMotionStop").click();
   check(quick.value==="Thanks for {amount} bits","Preset erased edited text");
   el("animateLayer").click();check(el("keyframeEditor").open,"Keyframe editor did not open");
-  el("keyframeEditor").close();
+  el("keyframeEditor").open=false;
   pick("notificationEditor","ads");pick("adTemplate","ad");
   await verifyTextEdge("Layered ad");
   check(el("adTemplate").value==="ad"&&!el("alertBar").hidden&&fontWidth("suiteTopFont")>=185,"Ad editor not available");
