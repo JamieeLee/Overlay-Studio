@@ -382,3 +382,16 @@ html[data-editor-chrome=shared][data-suite-workspace=overlays] #studioStatus #su
 @container (max-width:320px){
  .studio-desktop[data-editor-chrome=shared] :is(#edit,#generalOverlayPanel) .editorDockTabs button{padding:3px 4px;font-size:11px}
 }
+/* Reset page-form margins inside every editor row, including the design
+   template selector and event duration input. They must not grow the row. */
+.studio-desktop[data-editor-chrome=shared] :is(#edit,#generalOverlayPanel) .editorToolbar :is(input,select,button){
+ margin:0;min-height:28px;height:28px;padding:3px 7px;font-size:12px;line-height:1.25;
+}
+.studio-desktop[data-editor-chrome=shared] :is(#edit,#generalOverlayPanel) .editorTypography label{
+ display:flex;flex-direction:row;align-items:center;margin:0;font-size:12px;font-weight:400;line-height:1.25;
+}
+.studio-desktop[data-editor-chrome=shared] :is(#edit,#generalOverlayPanel) .editorTypography :is(input,select,button){
+ margin:0;height:28px;min-height:28px;
+}
+.studio-desktop[data-editor-chrome=shared] #generalOverlayPanel .editorToolbar #suiteTemplate{width:218px;max-width:35vw}
+.studio-desktop[data-editor-chrome=shared] #generalOverlayPanel .editorToolbar #alertSeconds{width:62px}

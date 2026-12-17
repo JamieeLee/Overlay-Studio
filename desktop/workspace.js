@@ -218,7 +218,7 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
  const connections=el("studioConnectionPanel");connections.removeAttribute("data-panel");connections.hidden=false;el("prefsConnections").append(connections);
  function openPrefs(name="Interface"){prefTab(name);if(!el("preferencesDialog").open)el("preferencesDialog").showModal();native.preferences().then(value=>{prefs=value;paintPrefs()}).catch(()=>{})}
  for(const k of ["Interface","Performance","Connections","Updates","About"])el("pref"+k).onclick=()=>prefTab(k);
- el("openPreferences").onclick=()=>openPrefs(["available","downloading","ready","error"].includes(el("openPreferences").dataset.state)?"Updates":"Interface");el("closePreferences").onclick=()=>el("preferencesDialog").close();
+ el("openPreferences").onclick=()=>openPrefs(el("openPreferences").dataset.updatePending==="true"||["available","downloading","ready","error"].includes(el("openPreferences").dataset.state)?"Updates":"Interface");el("closePreferences").onclick=()=>el("preferencesDialog").close();
  el("interfaceScale").onchange=()=>savePrefs({...prefs,scale:Number(el("interfaceScale").value)});
  el("rememberWindow").onchange=()=>savePrefs({...prefs,rememberWindow:el("rememberWindow").checked});
  el("resetPreferences").onclick=()=>savePrefs({...prefs,scale:1,rememberWindow:true,showFullscreenClock:true});
