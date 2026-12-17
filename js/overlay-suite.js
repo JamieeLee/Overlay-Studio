@@ -35,9 +35,10 @@
  function select(id,part=""){if(testCanvas)stopMotion();selected=id;selectedPart=partsOf(current()).includes(part)?part:"";paintSelection();paintLayers();paintInspector()}
  function fit(){
   if(mode!=="visual"||!well.clientWidth||!well.clientHeight)return;
-  scale=zoomChoice||Math.max(.02,Math.min((well.clientWidth-24)/doc.width,(well.clientHeight-24)/doc.height));el("suiteZoomReadout").textContent=zoomChoice?"":"Fit";if(document.activeElement!==el("suiteZoomValue"))el("suiteZoomValue").value=String(Math.round(scale*100));
+  const g=StudioView.geometry(well.clientWidth,well.clientHeight,doc.width,doc.height,zoomChoice);
+  scale=g.scale;well.dataset.fit=String(!zoomChoice);el("suiteZoomReadout").textContent=zoomChoice?"":"Fit";if(document.activeElement!==el("suiteZoomValue"))el("suiteZoomValue").value=String(Math.round(scale*100));
   stage.style.width=doc.width+"px";stage.style.height=doc.height+"px";stage.style.transform="scale("+scale+")";
-  space.style.width=(doc.width*scale)+"px";space.style.height=(doc.height*scale)+"px";
+  space.style.width=g.w+"px";space.style.height=g.h+"px";
   if(testCanvas)Object.assign(testCanvas.style,{width:stage.style.width,height:stage.style.height,transform:stage.style.transform});
   if(selectionBox)selectionGeometry();
  }
@@ -89,7 +90,7 @@
   el("suiteScoreFields").hidden=l?.type!=="scoreboard";el("suiteGoalFields").hidden=l?.type!=="goal";el("suiteSubLabel").hidden=!!l&&["camera","chatframe","goal"].includes(l.type);el("suitePrimaryLabel").textContent=l?.type==="scoreboard"?"Left team":l?.type==="camera"?"Nameplate":"Title";
   for(const p of props){p.disabled=busy||!l||l.locked;if(l){const k=p.dataset.suiteProp;if(p.type==="range"&&["w","h"].includes(k))p.max=Math.max(k==="w"?doc.width:doc.height,l[k]);p.value=String(l[k]??"")}}
   for(const o of document.querySelectorAll("[data-suite-value]"))o.textContent=l?String(l[o.dataset.suiteValue]??""):"";
-  for(const b of alignButtons)b.disabled=busy||!l||l.locked;for(const b of document.querySelectorAll(".suiteFontBrowse"))b.disabled=busy||!l||l.locked;
+  for(const b of alignButtons)b.disabled=busy||!l||l.locked;for(const b of document.querySelectorAll("#generalOverlayPanel .suiteFontBrowse"))b.disabled=busy||!l||l.locked;
   const textTarget=!!l&&(l.type==="text"||component&&(!selectedPart||isText)),surfaceTarget=!!l&&(M.shapes.includes(l.type)||component&&(!selectedPart||!isText));
   const use=textTarget&&!l.locked&&!busy, surfaceUse=surfaceTarget&&!l.locked&&!busy;
   el("suiteMaterials").hidden=!textTarget;el("suiteComponentMaterials").hidden=!surfaceTarget;
@@ -285,7 +286,7 @@
  el("suiteNew").onclick=newOverlay;el("suiteOpen").onclick=open;el("suiteFile").onchange=async e=>{try{await importFile(e.target.files?.[0])}finally{e.target.value=""}};
  const fmt=el("suiteFormat");
  const fontDialog=el("suiteFontDialog"),fontSearch=el("suiteFontSearch"),fontList=el("suiteFontList");let fontTarget=null;
- function paintFonts(){const q=fontSearch.value.trim().toLowerCase(),all=window.studioFontFamilies?.()||[],matches=all.filter(n=>n.toLowerCase().includes(q));fontList.replaceChildren();el("suiteFontCount").textContent=matches.length+" of "+all.length+" available font families";for(const name of matches){const b=button(name,"alt suiteFontOption",()=>{if(!fontTarget||fontTarget.disabled)return;fontTarget.value=name;fontTarget.onchange?.();fontDialog.close()},name);b.style.fontFamily=cssFontFamily(name);b.dataset.selected=String(name===fontTarget?.value);fontList.append(b)}}
+ function paintFonts(){const q=fontSearch.value.trim().toLowerCase(),all=window.studioFontFamilies?.()||[],matches=all.filter(n=>n.toLowerCase().includes(q));fontList.replaceChildren();el("suiteFontCount").textContent=matches.length+" of "+all.length+" available font families";for(const name of matches){const b=button(name,"alt suiteFontOption",()=>{if(!fontTarget||fontTarget.disabled)return;fontTarget.value=name;fontTarget.dispatchEvent(new Event("change",{bubbles:true}));fontDialog.close()},name);b.style.fontFamily=cssFontFamily(name);b.dataset.selected=String(name===fontTarget?.value);fontList.append(b)}}
  for(const b of document.querySelectorAll(".suiteFontBrowse"))b.onclick=async()=>{fontTarget=b.parentElement.querySelector("input");if(fontTarget.disabled||busy)return;fontSearch.value="";paintFonts();fontDialog.showModal();fontSearch.focus();await refreshFontFamilies();paintFonts()};
  fontSearch.oninput=paintFonts;el("suiteFontRefresh").onclick=async()=>{el("suiteFontCount").textContent="Reading installed fonts…";await refreshFontFamilies();paintFonts()};el("suiteFontClose").onclick=()=>fontDialog.close();
  const outputDialog=el("suiteExportDialog"),purpose=el("suitePurpose"),res=el("suiteResolution"),ow=el("suiteOutputWidth"),oh=el("suiteOutputHeight"),of=el("suiteOutputFit");
@@ -409,7 +410,7 @@
   el("collectionHeading").hidden=empty;
   el("eventFields").hidden=!notifications;
 
-  el("openAlerts").disabled=editor.disabled=template.disabled=trigger.disabled=el("marqueeOpenAlerts").disabled=busy;
+  el("openAlerts").disabled=editor.disabled=template.disabled=trigger.disabled=el("marqueeOpenHTML").disabled=busy;
   if(!notifications)return;
   const events=configured(),list=el("alertList");list.replaceChildren();
   for(const {alert} of events){
@@ -427,7 +428,7 @@
   el("suiteCanvasSize").textContent=events.length+(events.length===1?" event":" events")+" · "+doc.output.width+" × "+doc.output.height;
  }
  el("openAlerts").onclick=()=>switchWorkspace(lastNotification);
- el("marqueeOpenAlerts").onclick=open;
+ el("marqueeOpenHTML").onclick=()=>el("linkSource").click();
  function showTemplate(type){
   if(busy||drag){syncNav();return}
   stopMotion();
@@ -648,14 +649,14 @@
  purpose.onchange=()=>{if(window.studioDesktop)fmt.value=purpose.value==="stream"?"html":"png";formatChanged()};res.onchange=()=>{if(res.value!=="custom"){const [x,y]=res.value.split("x");ow.value=x;oh.value=y}paintOutputNote()};ow.oninput=oh.oninput=()=>{res.value="custom";paintOutputNote()};of.onchange=paintOutputNote;
  el("suiteOutputSettings").onclick=showOutput;el("suiteOutputCancel").onclick=()=>outputDialog.close();el("suiteOutputApply").onclick=()=>{if(applyOutput())outputDialog.close()};el("suiteExportConfirm").onclick=()=>{if(isClip(fmt.value)&&!el("clipSeconds").reportValidity())return;if(applyOutput()){const format=fmt.value;outputDialog.close();void exportHTML(format)}};
  el("suiteExport").onclick=()=>{if(mode==="visual")showOutput();else void exportHTML()};el("suiteDiscard").onclick=()=>{if(confirm("Discard unsaved overlay edits?"))discard()};el("suiteMode").onclick=toggleMode;
- const workspace=el("suiteVisual"),handle=el("suiteDockResize");let dockWidth=350,dockHidden=false,dockDrag=null;
- try{dockWidth=Math.max(245,Math.min(560,Number(localStorage.getItem("twitch.overlay.inspectorWidth"))||350));dockHidden=localStorage.getItem("twitch.overlay.inspectorHidden")==="true"}catch{}
+ const workspace=el("suiteVisual"),handle=el("suiteDockResize");let {width:dockWidth,hidden:dockHidden}=StudioView.getDock(),dockDrag=null;
  function paintDock(){workspace.style.setProperty("--suite-inspector-width",dockWidth+"px");workspace.dataset.inspectorHidden=String(dockHidden);handle.setAttribute("aria-valuenow",String(dockWidth));el("suiteShowInspector").hidden=!dockHidden;fit()}
- function saveDock(){try{localStorage.setItem("twitch.overlay.inspectorWidth",String(dockWidth));localStorage.setItem("twitch.overlay.inspectorHidden",String(dockHidden))}catch{}}
+ function saveDock(){StudioView.setDock(dockWidth,dockHidden)}
+ StudioView.subscribe(d=>{dockWidth=d.width;dockHidden=d.hidden;paintDock()});
  handle.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();handle.setPointerCapture(e.pointerId);dockDrag={x:e.clientX,w:dockWidth}};
- handle.onpointermove=e=>{if(!dockDrag)return;dockWidth=Math.max(245,Math.min(560,Math.round(dockDrag.w+dockDrag.x-e.clientX)));paintDock()};
+ handle.onpointermove=e=>{if(!dockDrag)return;dockWidth=Math.max(275,Math.min(560,Math.round(dockDrag.w+dockDrag.x-e.clientX)));paintDock()};
  handle.onpointerup=handle.onlostpointercapture=()=>{dockDrag=null;saveDock()};
- handle.onkeydown=e=>{if(!["ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();dockWidth=Math.max(245,Math.min(560,dockWidth+(e.key==="ArrowLeft"?10:-10)));paintDock();saveDock()};
+ handle.onkeydown=e=>{if(!["ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();dockWidth=Math.max(275,Math.min(560,dockWidth+(e.key==="ArrowLeft"?10:-10)));paintDock();saveDock()};
  el("suiteHideInspector").onclick=()=>{dockHidden=true;paintDock();saveDock()};el("suiteShowInspector").onclick=()=>{dockHidden=false;paintDock();saveDock()};
  if(typeof ResizeObserver==="function")new ResizeObserver(fit).observe(well);paintDock();
  function beginDrag(e){if(!savedFile||busy){e.preventDefault();return}e.preventDefault();window.studioDesktop?.dragOverlay(savedFile.id)}
@@ -666,7 +667,7 @@
  const twitchState=el("navTwitchState"),syncTwitch=()=>{el("statusTwitch").textContent="Twitch · "+twitchState.textContent};syncTwitch();if(typeof MutationObserver==="function")new MutationObserver(syncTwitch).observe(twitchState,{childList:true,characterData:true,subtree:true});
  function zoom(cmd){if(cmd==="canvas-fit"||cmd==="canvas-fit-exact")zoomChoice=0;else if(cmd==="canvas-actual")zoomChoice=1;else zoomChoice=Math.max(.05,Math.min(4,(zoomChoice||scale)+(cmd==="canvas-in"?.05:-.05)));fit()}
  el("suiteZoomOut").onclick=()=>zoom("canvas-out");el("suiteZoomIn").onclick=()=>zoom("canvas-in");el("suiteZoomFit").onclick=()=>zoom("canvas-fit");el("suiteZoomValue").onchange=()=>{zoomChoice=Math.max(.05,Math.min(4,Number(el("suiteZoomValue").value)/100||1));fit()};
- el("suiteBackdrop").onchange=()=>{stage.dataset.backdrop=el("suiteBackdrop").value};stage.dataset.backdrop="midnight";
+ el("suiteBackdrop").onchange=()=>{stage.dataset.backdrop=well.dataset.backdrop=el("suiteBackdrop").value};stage.dataset.backdrop=well.dataset.backdrop="midnight";
 
  function stopMotion(){cancelAlert?.();cancelAlert=null;clearTimeout(alertTimer);testCanvas?.remove();testCanvas=null;stage.style.visibility="";for(const a of motionPreview)a?.cancel?.();motionPreview=[];el("suiteMotionStop").disabled=true}
  function previewAlerts(designs){
@@ -719,5 +720,5 @@
  function paintPropertyGroup(){const p=el("suitePropertyPage").value;el("suiteTransformGroup").hidden=p!=="overview"&&p!=="transform";el("suiteMotionGroup").hidden=p!=="overview"&&p!=="motion";el("suiteContentGroup").hidden=p!=="overview"&&p!=="content"}el("suitePropertyPage").onchange=paintPropertyGroup;
  function paintQuickMaterials(){const l=current(),g=el("suiteQuickGallery"),q=el("suiteQuickMaterials");g.replaceChildren();const source=[...el("suiteComponentMaterials").children,...el("suiteMaterials").children].filter(b=>!b.parentElement.hidden&&!b.disabled);q.hidden=!l||!source.length;for(const card of source.slice(0,16)){const b=button(card.lastElementChild?.textContent||card.title,"alt",()=>card.click());b.dataset.selected=card.dataset.selected;const chip=document.createElement("i");const sample=card.querySelector(".suiteMaterialSample");chip.style.background=sample?.style.background||card.firstElementChild?.style.color||"#bbb";b.prepend(chip);g.append(b)}}
  el("suiteAllMaterials").onclick=()=>setTab("materials");
- window.overlaySuite={syncNav,workspace:switchDocument,dirty:()=>dirty()||!!other?.dirty,busy:()=>busy||!!drag,open,discard:discardAll,export:saveAll,fit,zoom,showTab:tab=>{dockHidden=false;paintDock();setTab(tab)},toggleDock:()=>{dockHidden=!dockHidden;paintDock();saveDock()},showSaved:()=>{if(savedFile?.purpose==="stream")window.studioWorkspace?.openSettings("Source");else if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id);else note("Save a design first.")}};paint("Ready · Create or open an overlay.");
+ window.overlaySuite={syncNav,workspace:switchDocument,dirty:()=>dirty()||!!other?.dirty,busy:()=>busy||!!drag,open,discard:discardAll,export:saveAll,fit,zoom,showTab:tab=>{dockHidden=false;paintDock();saveDock();setTab(tab)},toggleDock:()=>{dockHidden=!dockHidden;paintDock();saveDock()},showSaved:()=>{if(savedFile?.purpose==="stream")window.studioWorkspace?.openSettings("Source");else if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id);else note("Save a design first.")}};paint("Ready · Create or open an overlay.");
 })();

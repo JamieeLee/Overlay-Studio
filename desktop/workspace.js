@@ -9,22 +9,23 @@ function selectSetupPage(name){
 // Adaptive Fit uses the entire available surface at a uniform scale.
 // Exact mode preserves the OBS artboard's native aspect ratio.
 function canvasGeometry(width,height,zoom=0,exact=false){
- const fit=exact?Math.min(width/1920,height/1080):width/1920;
- const scale=zoom||fit,logicalHeight=exact?1080:height/fit;
- return {fit,scale,w:1920*scale,h:logicalHeight*scale};
+ return StudioView.geometry(width,height,1920,1080,zoom,!exact,0);
 }
 function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(value)))}
 (()=>{
  const native=window.studioDesktop;if(!native?.preferences)return;
  const root=document.documentElement,edit=el("edit"),well=el("canvasWell"),stage=el("stage");
+ StudioView.mount();
  const key="jamie.overlay.layout.v2";let saved={};try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{}}catch{}
- let dockWidth=Math.max(275,Math.min(560,Number(saved.width)||350)),dock=saved.dock==="materials"?"materials":"properties",collapsed=saved.collapsed===true;
+ let {width:dockWidth,hidden:collapsed}=StudioView.getDock(),dock=saved.dock==="materials"?"materials":"properties";
  let zoom=0,exactCanvas=false,panX=0,panY=0,drag=null,split=null,prefs={scale:1,rememberWindow:true,graphicsBackend:'auto',restartRequired:false},prefBusy=false,materialPage=0,materialCapacity=16,reflowFrame=0;
- const persist=()=>{try{localStorage.setItem(key,JSON.stringify({width:dockWidth,dock,collapsed,page:el("propertyPage").value}))}catch{}};
+ const persist=()=>{StudioView.setDock(dockWidth,collapsed);try{localStorage.setItem(key,JSON.stringify({width:dockWidth,dock,collapsed,page:el("propertyPage").value}))}catch{}};
+ StudioView.subscribe(d=>{dockWidth=d.width;collapsed=d.hidden;paintDock()});
  const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
  function layoutCanvas(){
   if(edit.hidden||!well.clientWidth||!well.clientHeight)return;
   const {scale,w,h}=canvasGeometry(well.clientWidth,well.clientHeight,zoom,exactCanvas);
+  well.style.background=el("back").value;
   panX=clamp(panX,-Math.max(0,(w-well.clientWidth)/2),Math.max(0,(w-well.clientWidth)/2));
   panY=clamp(panY,-Math.max(0,(h-well.clientHeight)/2),Math.max(0,(h-well.clientHeight)/2));
   Object.assign(stage.style,{width:w+"px",height:h+"px",left:"calc(50% + "+panX+"px)",top:"calc(50% + "+panY+"px)"});
@@ -60,7 +61,10 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
  document.addEventListener("pointerdown",e=>{if(!zoomPanel.hidden&&!zoomPanel.contains(e.target)&&!zoomButton.contains(e.target))closeZoom()});
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!zoomPanel.hidden){e.preventDefault();closeZoom(true)}});
  function showDock(name){
-  dock=name;collapsed=false;paintDock();persist();
+  dock=name==="effects"?"properties":name;collapsed=false;
+  if(name==="effects")selectPropertyPage("effects");
+  else if(name==="properties"&&isEffectPage())selectPropertyPage("overview");
+  paintDock();persist();
  }
  function paintDock(){
   root.style.setProperty("--studio-dock-width",dockWidth+"px");
@@ -68,18 +72,23 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
   el("materialDock").hidden=dock!=="materials";
   el("propertyDock").hidden=dock!=="properties";
   edit.dataset.inspector=dock;
-  el("showMaterials").setAttribute("aria-pressed",String(dock==="materials"));
-  el("showProperties").setAttribute("aria-pressed",String(dock==="properties"));
+  syncDockTabs();
   el("restoreDock").hidden=!collapsed;
   el("dockHandle").setAttribute("aria-valuenow",String(Math.round(dockWidth)));
   scheduleReflow();
  }
  const overviewGroups=["content","appearance","display","transitions"],effectGroups=["finish","depth","shadow","type"];
+ function isEffectPage(){return ["effects",...effectGroups].includes(el("propertyPage").value)}
+ function syncDockTabs(){
+  el("showMaterials").setAttribute("aria-pressed",String(dock==="materials"));
+  el("showProperties").setAttribute("aria-pressed",String(dock==="properties"&&!isEffectPage()));
+  el("showEffects").setAttribute("aria-pressed",String(dock==="properties"&&isEffectPage()));
+ }
  const groupNodes=()=>Array.from(el("propertyDock").querySelectorAll("[data-prop-page]"));
  function selectPropertyPage(name){
   if(!Array.from(el("propertyPage").options).some(o=>o.value===name))name="overview";
   el("propertyPage").value=name;
-  materialPage=0;persist();scheduleReflow();
+  materialPage=0;syncDockTabs();persist();scheduleReflow();
  }
  function scheduleReflow(){
   if(reflowFrame)return;
@@ -145,8 +154,8 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
  el("expandMaterials").onclick=()=>showDock("materials");
  el("themeTransfer").addEventListener("toggle",scheduleReflow);
  function setDockWidth(n){dockWidth=clamp(n,275,Math.max(275,Math.min(560,edit.clientWidth-220)));paintDock();persist()}
- el("showProperties").onclick=()=>showDock("properties");el("showMaterials").onclick=()=>showDock("materials");
- el("hideDock").onclick=()=>{collapsed=true;paintDock();persist();el("restoreDock").focus()};el("restoreDock").onclick=()=>{showDock(dock);el("hideDock").focus()};
+ el("showProperties").onclick=()=>showDock("properties");el("showMaterials").onclick=()=>showDock("materials");el("showEffects").onclick=()=>showDock("effects");
+ el("hideDock").onclick=()=>{collapsed=true;paintDock();persist();el("restoreDock").focus()};el("restoreDock").onclick=()=>{collapsed=false;paintDock();persist();el("hideDock").focus()};
  el("propertyPage").onchange=()=>selectPropertyPage(el("propertyPage").value);
  el("dockHandle").addEventListener("pointerdown",e=>{if(e.button!==0)return;split={x:e.clientX,width:dockWidth};e.currentTarget.setPointerCapture(e.pointerId);e.preventDefault()});
  el("dockHandle").addEventListener("pointermove",e=>{if(split)setDockWidth(split.width+split.x-e.clientX)});
@@ -215,7 +224,7 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
  el("resetPreferences").onclick=()=>savePrefs({...prefs,scale:1,rememberWindow:true,showFullscreenClock:true});
  el("showFullscreenClock").onchange=()=>savePrefs({...prefs,showFullscreenClock:el("showFullscreenClock").checked});
  el("graphicsBackend").onchange=()=>savePrefs({...prefs,graphicsBackend:el("graphicsBackend").value});
- el("resetWorkspace").onclick=()=>{dockWidth=350;dock="properties";collapsed=false;selectPropertyPage("overview");paintDock();setZoom("canvas-fit");persist()};
+ el("resetWorkspace").onclick=()=>{dockWidth=350;dock="properties";collapsed=false;selectPropertyPage("overview");paintDock();if(activeWorkspace==="overlays")window.overlaySuite?.zoom("canvas-fit");else if(activeWorkspace==="design")setZoom("canvas-fit");persist()};
  for(const k of ["Twitch","Files","OBS","Approval","Source"])el("setup"+k).onclick=()=>selectSetupPage(k);
  native.onCommand(cmd=>{
   if(cmd.startsWith("canvas-")){if(activeWorkspace==="overlays")window.overlaySuite?.zoom(cmd);else setZoom(cmd);return}
@@ -227,7 +236,7 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
    case "overlays":case "design":switchWorkspace(cmd);break;
    case "source":if(activeWorkspace==="overlays")window.overlaySuite?.showSaved();else openSettings("Source");break;
    case "connect":openSettings("OBS");break;
-   case "properties":case "materials":case "effects":if(activeWorkspace==="overlays")window.overlaySuite?.showTab(cmd);else showDock(cmd==="effects"?"properties":cmd);break;
+   case "properties":case "materials":case "effects":if(activeWorkspace==="overlays")window.overlaySuite?.showTab(cmd);else showDock(cmd);break;
    case "toggle-dock":if(activeWorkspace==="overlays")window.overlaySuite?.toggleDock();else{collapsed=!collapsed;paintDock();persist()}break;
    case "preferences":el("openPreferences").click();break;
    case "updates":openPrefs("Updates");el("desktopUpdateCheck").click();break;

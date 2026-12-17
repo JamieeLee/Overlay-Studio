@@ -317,3 +317,68 @@ html[data-suite-workspace=overlays] #adInstallShortcut{display:none!important}
 .studio-desktop :is(#edit,#generalOverlayPanel) #notificationTools #notificationEditor{width:100px}
 #notificationTools .eventPicker[hidden]{display:none!important}
 #suiteVisual[data-waiting=true] :is(#suiteCanvas>*,#suiteLayers>*,.suiteInspectorBody,#suiteLayerCount){visibility:hidden}
+
+/* Shared desktop editor rows. Specialized document controls occupy the same shell. */
+.studio-desktop[data-editor-chrome=shared] #edit{
+ grid-template-rows:auto auto minmax(0,1fr);gap:0;padding:0;
+}
+.studio-desktop[data-editor-chrome=shared] #edit[data-dock-collapsed=true]{grid-template-columns:minmax(0,1fr)}
+.studio-desktop[data-editor-chrome=shared] #edit>.editorToolbar{grid-column:1/-1;grid-row:1}
+.studio-desktop[data-editor-chrome=shared] #edit>.editorTypography{grid-column:1/-1;grid-row:2}
+.studio-desktop[data-editor-chrome=shared] #edit :is(#live,#dockHandle,#work){grid-row:3}
+.studio-desktop[data-editor-chrome=shared] #edit #live{padding:0;gap:0;background:#11111a}
+.studio-desktop[data-editor-chrome=shared] :is(#edit,#generalOverlayPanel) .editorToolbar{
+ margin:0;min-height:45px;padding:6px 7px;border:0;border-bottom:1px solid #414254;border-radius:0;
+}
+.studio-desktop[data-editor-chrome=shared] :is(#edit,#generalOverlayPanel) .editorTypography{
+ display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;
+ margin:0;padding:5px 7px;min-height:46px;border:0;border-bottom:1px solid #414254;border-radius:0;
+ background:#222330;box-shadow:none;
+}
+.studio-desktop[data-editor-chrome=shared] :is(#edit,#generalOverlayPanel) .suiteCanvasBar{
+ padding:4px 7px;min-height:38px;gap:5px;border-radius:0;
+}
+.studio-desktop[data-editor-chrome=shared] #marqueeCanvasBar span{font-size:11px;color:#a8a8bd}
+.studio-desktop[data-editor-chrome=shared] :is(#edit,#generalOverlayPanel) .editorDockTabs{
+ display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-height:38px;padding:4px;background:#292a37;border-bottom:1px solid #414254;
+}
+.studio-desktop[data-editor-chrome=shared] :is(#edit,#generalOverlayPanel) .editorDockTabs button{flex:1;min-height:27px;padding:3px 7px;font-size:12px}
+.studio-desktop[data-editor-chrome=shared] :is(#hideDock,#suiteHideInspector){flex:0 0 auto;margin-left:0!important}
+.studio-desktop[data-editor-chrome=shared] #generalOverlayPanel .suiteStatusBar{display:none}
+html[data-editor-chrome=shared] #studioStatus #suiteStatus{display:none}
+html[data-editor-chrome=shared][data-suite-workspace=overlays] #studioStatus #suiteStatus{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.studio-desktop[data-editor-chrome=shared] #edit .studioTransport{padding:4px 6px;background:#20202d}
+.studio-desktop[data-editor-chrome=shared] #edit .editorViewport{border-radius:0;border:0;box-shadow:none}
+.studio-desktop[data-editor-chrome=shared] #edit #marqueeToolbar #saveProject[data-ready=true]{background:#a1ebd4!important;color:#10251f!important;border-color:#a1ebd4!important}
+.studio-desktop[data-editor-chrome=shared] #edit #marqueeToolbar button{min-height:28px;margin:0}
+.studio-desktop[data-editor-chrome=shared] #generalOverlayPanel #suiteVisual{grid-template-columns:minmax(145px,195px) minmax(0,1fr) 5px minmax(0,min(var(--suite-inspector-width,350px),48%))}
+.studio-desktop[data-editor-chrome=shared] #generalOverlayPanel #suiteVisual[data-inspector-hidden=true]{grid-template-columns:minmax(145px,195px) minmax(0,1fr)}
+@media(max-width:1000px){
+ .studio-desktop[data-editor-chrome=shared] #generalOverlayPanel #suiteVisual{grid-template-columns:140px minmax(0,1fr) 5px minmax(0,min(var(--suite-inspector-width,350px),38vw))}
+ .studio-desktop[data-editor-chrome=shared] #generalOverlayPanel #suiteVisual[data-inspector-hidden=true]{grid-template-columns:140px minmax(0,1fr)}
+}
+/* The viewport is the whole canvas surface. The outline is the true output
+   rectangle, so a 16:9 design is never stretched to fit a different window. */
+#generalOverlayPanel .editorViewport{padding:4px;background:var(--editor-backdrop)}
+.editorViewport[data-backdrop=midnight]{--editor-backdrop:radial-gradient(ellipse at 40% 70%,#252446,#0a0c17)}
+.editorViewport[data-backdrop=daylight]{--editor-backdrop:#eeeeec}
+.editorViewport[data-backdrop=forest]{--editor-backdrop:#5d7057}
+.editorViewport[data-backdrop=neutral]{--editor-backdrop:#777}
+.editorViewport[data-backdrop=black]{--editor-backdrop:#000}
+.editorViewport[data-backdrop=transparent]{--editor-backdrop:repeating-conic-gradient(#30313b 0 25%,#252630 0 50%) 0/32px 32px}
+#generalOverlayPanel #suiteCanvasSpace{outline:1px solid #77798a66}
+#generalOverlayPanel .editorViewport[data-fit=true] .suiteArtboard{background:transparent!important}
+#generalOverlayPanel .suiteArtboard[data-backdrop=forest]{background:#5d7057}
+#generalOverlayPanel .suiteArtboard[data-backdrop=neutral]{background:#777}
+#generalOverlayPanel .editorViewport[data-fit=false]{background:#151621}
+.studio-desktop :is(#edit,#generalOverlayPanel) .editorTypography .suiteFontControl{width:auto;flex:none}
+.studio-desktop :is(#edit,#generalOverlayPanel) .editorTypography .suiteFontBrowse{width:28px;height:28px;min-height:28px;flex:none;padding:0;margin:0}
+.studio-desktop .editorTypography #font{flex:0 0 auto}
+#suiteFontDialog .suiteDockTitle{gap:8px}
+#suiteFontDialog label{display:grid;gap:5px}
+#suiteFontDialog #suiteFontSearch{width:100%}
+.studio-desktop[data-editor-chrome=shared] #edit .editorDockTabs{container-type:inline-size}
+.studio-desktop[data-editor-chrome=shared] :is(#edit,#generalOverlayPanel) .editorDockTabs button{white-space:nowrap}
+@container (max-width:320px){
+ .studio-desktop[data-editor-chrome=shared] :is(#edit,#generalOverlayPanel) .editorDockTabs button{padding:3px 4px;font-size:11px}
+}

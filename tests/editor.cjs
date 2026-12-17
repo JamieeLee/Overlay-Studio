@@ -1,7 +1,7 @@
 const fs=require('fs'),vm=require('vm');const dir=require('path').resolve(__dirname,'..')+'/';const src=[...fs.readFileSync(dir+'Setup.html','utf8').matchAll(/<script src="([^"]+)"><\/script>/g)].map(m=>fs.readFileSync(dir+m[1],'utf8')).join('\n');
 
 // The toolbar owns the original controls, not duplicate settings.
-const ui=fs.readFileSync(dir+'Setup.html','utf8'),toolbar=ui.slice(ui.indexOf('class="typeToolbar"'),ui.indexOf('class="canvasWell"'));
+const ui=fs.readFileSync(dir+'Setup.html','utf8'),toolbar=ui.slice(ui.indexOf('class="typeToolbar editorTypography"'),ui.indexOf('class="canvasWell editorViewport"'));
 for(const id of ['font','weight','slant','size','color']){if(!toolbar.includes('id="'+id+'"')||(ui.match(new RegExp('id="'+id+'"','g'))||[]).length!==1)throw Error('Typography control moved incorrectly: '+id)}
 // Docking is layout-only; the existing renderer and controls remain the source of truth.
 for(const id of ['projectState','projectNote','saveProject','discardProject','finishProject','stage','previewCanvas','gallery','obsTest-full','dim','speed','paddingPx']){

@@ -15,17 +15,45 @@ app.whenReady().then(async()=>{
  const html=await wc.executeJavaScript(`(async()=>{
   const check=(ok,msg)=>{if(!ok)throw Error(msg)};
   const pick=(id,value)=>{el(id).value=value;el(id).dispatchEvent(new Event('change'))};
-  document.documentElement.classList.add("studio-desktop");
+  document.documentElement.classList.add("studio-desktop");StudioView.mount();
+  const rect=id=>el(id).getBoundingClientRect(),frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  const verifyFit=()=>{
+   const w=rect("suiteCanvasWell"),a=rect("suiteCanvas");
+   check(Math.abs(a.width/a.height-1920/1080)<.002,"Fit distorted design");
+   check(a.width<=w.width&&a.height<=w.height&&Math.min(w.width-a.width,w.height-a.height)<=10,"Unnecessary canvas inset");
+   check(getComputedStyle(el("suiteCanvasWell")).backgroundImage.includes("radial-gradient"),"Viewport has no continuous backdrop");
+   check(getComputedStyle(el("suiteCanvas")).backgroundImage==="none","Double preview backdrop");
+  };
   const fontWidth=id=>el(id).getBoundingClientRect().width;
   switchWorkspace("overlays");
-  const fontSize=fontWidth("suiteTopFont");
+  await frame();verifyFit();
+  const fontSize=fontWidth("suiteTopFont"),typeTop=rect("suiteTypeToolbar").top;
+  const dockTop=rect("suiteVisual").top;
+  const initialWidth=rect("suiteCanvasWell").width;
+  el("suiteHideInspector").click();await frame();
+  verifyFit();check(rect("suiteCanvasWell").width>initialWidth,"Inspector collapse did not expand canvas");
+  check(StudioView.getDock().hidden,"Inspector preference was not shared");
+  el("suiteShowInspector").click();await frame();
+  const setting=el("openPreferences");
+  const normal=getComputedStyle(setting).backgroundColor;
+  setting.dataset.updatePending="true";
+  check(getComputedStyle(setting).backgroundColor!==normal&&getComputedStyle(setting).boxShadow!=="none","Settings glow hidden by base button styling");
+  delete setting.dataset.updatePending;
+
   check(fontSize>=185,"Collapsed design font control");
   el("suiteTemplate").value="chatpulse";el("suiteNew").click();
   const first=el("suiteCanvas").firstElementChild.dataset.layerId;
   check(el("suiteCanvas").querySelector('[data-suite-effect]'),"Animated chat frame missing");
   el("openAlerts").click();
   check(!el("edit").hidden&&el("notificationEditor").value==="ads","Ad Designer should open immediately");
+  await frame();
   check(Math.abs(fontWidth("font")-fontSize)<2,"Marquee font size differs");
+  check(el("saveProject").parentElement===el("marqueeToolbar"),"Marquee save control stayed in navigation");
+  check(Math.abs(rect("font").top-(typeTop+(rect("font").height===28?5:0)))<=8,"Typography row jumped");
+  check(Math.abs(rect("live").top-dockTop)<=8,"Marquee dock and layered dock begin at different heights");
+  el("marqueeFontBrowse").click();
+  check(el("suiteFontDialog").open,"Marquee font browser did not open");
+  el("suiteFontClose").click();
   check([...el("notificationEditor").options].map(o=>o.text).join("|")==="Alerts|Ads","Extra editor category");
   el("message").value="Back in {remaining}";
   pick("adTemplate","static");
@@ -36,6 +64,7 @@ app.whenReady().then(async()=>{
   check(!el("alertType").value&&!el("alertType").querySelector('[value=ad]'),"Unexpected default event");
   pick("alertType","cheer");
   check(!el("alertStart")&&el("alertType").value==="cheer"&&el("designTemplate").hidden,"Missing inline event picker");
+  await frame();verifyFit();
   check(fontWidth("suiteTopFont")===fontSize,"Collapsed alert font control");
   check(!el("alertLibrary").hidden&&!el("suiteVisual").hidden&&el("suiteCanvas").querySelectorAll(".suite-layer").length===4,"Missing shared alert editor");
   const quick=el("quickMessage").querySelector("input");

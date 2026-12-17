@@ -3,7 +3,7 @@
  const panel=el('desktopUpdate'),message=el('desktopUpdateMessage'),action=el('desktopUpdateAction'),check=el('desktopUpdateCheck'),progress=el('desktopUpdateProgress'),percent=el('desktopUpdatePercent');
  panel.hidden=false;
  const channel=el('desktopChannel');
- let savedChannel='release',current={kind:'idle'},busy=false;
+ let savedChannel='release',current={kind:'idle'},busy=false,updatePending=false,pendingChannel=null;
  native.version().then(v=>{
   const nightly=/-nightly\./.test(v);el('desktopVersion').textContent=nightly?'Desktop Nightly · '+v:v==='1.1.0'?'Desktop 1.0 REL':'Desktop v'+v;
  }).catch(()=>{});
@@ -11,11 +11,17 @@
  function paint(s){
   const target=versionLabel(s.version);
   current=s;
+  const reportedChannel=s.channel||savedChannel;
+  if(pendingChannel!==reportedChannel){updatePending=false;pendingChannel=reportedChannel}
+  if(["available","ready"].includes(s.kind))updatePending=true;
+  else if(!["checking","downloading"].includes(s.kind))updatePending=false;
   panel.dataset.state=s.kind;
   const shortcut=el("openPreferences"),tab=el("prefUpdates");
   shortcut.dataset.state=tab.dataset.state=s.kind;
+  shortcut.dataset.updatePending=tab.dataset.updatePending=String(updatePending);
+  shortcut.setAttribute?.("aria-label",updatePending?"Settings, update available":"Settings");
   shortcut.dataset.tip=s.kind==="available"?"Settings|"+(target?target+" is available.":"An update is available."):s.kind==="ready"?"Settings|Update downloaded and ready to install.":s.kind==="downloading"?"Settings|Downloading update.":"Settings|Application settings.";
-  tab.textContent=["available","ready","downloading"].includes(s.kind)?"Updates •":"Updates";
+  tab.textContent=updatePending?"Updates •":"Updates";
   if(s.channel){savedChannel=s.channel;channel.value=s.channel;}
   const setupBusy=s.kind==='nightly-setup'&&s.dependency==='installing';
   const blocked=setupBusy||['checking','downloading','installing'].includes(s.kind);

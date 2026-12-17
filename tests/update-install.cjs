@@ -23,9 +23,14 @@ class Window extends EventEmitter{
  await new Promise(r=>setImmediate(r));
  assert.equal(el('desktopUpdateAction').textContent,'Download update');assert.equal(el('desktopUpdateCheck').hidden,false);
  assert.match(el('desktopUpdateMessage').textContent,/v1\.2\.0-ptr\.8/);
+ assert.equal(el('openPreferences').dataset.updatePending,'true');
+ assert.equal(el('prefUpdates').dataset.updatePending,'true');
+ paint({kind:'checking',channel:'ptr'});assert.equal(el('openPreferences').dataset.updatePending,'true');
+ paint({kind:'current',channel:'ptr'});assert.equal(el('openPreferences').dataset.updatePending,'false');
+ paint({kind:'available',channel:'ptr',version:'1.2.0-ptr.8',message:'Update available.'});
  await el('verifyInstalled').onclick();assert.match(el('installedIntegrityStatus').textContent,/SHA-256 match/);assert.equal(el('installedActual').textContent,'Installed: '+'a'.repeat(64));
  await el('desktopUpdateAction').onclick();
- assert.equal(downloads,1);assert.equal(installs,0);assert.equal(el('desktopUpdateAction').textContent,'Close & update');assert.equal(el('desktopUpdateCheck').hidden,true);assert.equal(el('installerChecksum').hidden,false);assert.equal(el('installerChecksumValue').textContent,'a'.repeat(128));
+ assert.equal(downloads,1);assert.equal(installs,0);assert.equal(el('openPreferences').dataset.updatePending,'true');assert.equal(el('desktopUpdateAction').textContent,'Close & update');assert.equal(el('desktopUpdateCheck').hidden,true);assert.equal(el('installerChecksum').hidden,false);assert.equal(el('installerChecksumValue').textContent,'a'.repeat(128));
  el('desktopChannel').value='release';await el('desktopChannel').onchange();assert.equal(selected,'release');assert.equal(el('desktopUpdateAction').textContent,'Download update');assert.equal(el('desktopUpdateCheck').hidden,false);assert.equal(installs,0);await el('desktopUpdateAction').onclick();assert.equal(downloads,2);
  await el('desktopUpdateAction').onclick();assert.equal(installs,1);assert.equal(el('desktopUpdateCheck').hidden,true);assert.equal(el('desktopUpdateProgress').hidden,false);assert.equal(el('desktopUpdateProgress').value,undefined);
  console.log('Two-stage update, progress, and graceful close tests passed.');

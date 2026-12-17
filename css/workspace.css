@@ -305,8 +305,14 @@
 .studio-desktop #studioStatus #projectNote{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:1}
 .studio-desktop #studioStatus #statusOBS{margin-left:auto;text-decoration:none;flex:none}
 .studio-desktop #studioClock{flex:none;font-variant-numeric:tabular-nums;color:#f5f4fa;padding-left:10px;border-left:1px solid #555367}
-.studio-desktop #openPreferences[data-state=available],.studio-desktop #prefUpdates[data-state=available]:not([aria-pressed=true]){background:#42325c!important;color:#f0e6ff!important;border-color:#b28aff!important;box-shadow:0 0 8px #aa72ee66}
-.studio-desktop #openPreferences[data-state=ready],.studio-desktop #prefUpdates[data-state=ready]{background:#a1ebd4!important;color:#10251f!important;border-color:#b7f7e4!important;box-shadow:0 0 8px #85f1d655}
+.studio-desktop #workspaceNav #openPreferences[data-update-pending=true],
+.studio-desktop #preferencesDialog #prefUpdates[data-update-pending=true]:not([aria-pressed=true]){
+ background:#383047!important;color:#f0e6ff!important;border-color:#a68ac8!important;
+ box-shadow:0 0 8px #b49ae64d,inset 0 0 4px #b49ae619;transition:box-shadow .18s,border-color .18s;
+}
+.studio-desktop #preferencesDialog #prefUpdates[data-update-pending=true][aria-pressed=true]{box-shadow:0 0 8px #b49ae64d}
+@media(prefers-reduced-motion:reduce){.studio-desktop #workspaceNav #openPreferences{transition:none}}
+
 .studio-desktop main>[data-panel=connect],.studio-desktop main>[data-panel=source]{display:grid;grid-template-columns:clamp(145px,20%,225px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0;padding:0;align-items:stretch;overflow:hidden}
 .studio-desktop main>[data-panel=connect]>.setupTabs,.studio-desktop main>[data-panel=source]>.sourceNav{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;flex-wrap:nowrap;grid-column:1;grid-row:1;gap:5px;padding:12px 8px;border-right:1px solid #414254;background:#1d1e29;min-width:0;overflow:hidden}
 .studio-desktop .setupNavTitle,.studio-desktop .sourceNav>strong{padding:3px 5px 9px;font-size:14px}
