@@ -31,7 +31,9 @@ app.whenReady().then(async()=>{
   await frame();verifyFit();
   const viewport=el("suiteCanvasWell");
   const verifyTextEdge=async phase=>{
-   viewport.style.flex="0 0 240px";await frame();verifyFit(phase);
+   await frame();
+   viewport.style.maxHeight=Math.floor(viewport.clientWidth/2.2)+"px";
+   await frame();verifyFit(phase);
    document.querySelector('[data-suite-add="text"]').click();
    const setPosition=(axis,n)=>{
     const input=document.querySelector('[data-suite-prop="'+axis+'"]');
@@ -42,17 +44,17 @@ app.whenReady().then(async()=>{
    const inset=(bounds.width-1920*scale)/2;
    const hitText=x=>{
     const node=[...el("suiteCanvas").querySelectorAll(".suite-layer")].at(-1),r=node.getBoundingClientRect();
-    check(Math.abs(r.left-x)<1&&Math.abs(r.top-bounds.top-256*scale)<1,"Incorrect text coordinates");
+    check(Math.abs(r.left-x)<1&&Math.abs(r.top-bounds.top-256*scale)<1,phase+" incorrect text coordinates "+JSON.stringify(r)+" expected "+x+" in "+JSON.stringify(bounds));
     check(node.contains(document.elementFromPoint(x+2,r.top+r.height/2)),"Text clipped inside the workspace");
     check(Math.abs(el("suiteCanvas").querySelector(".suiteSelection").getBoundingClientRect().left-x)<1,"Detached selection");
    };
-   check(inset>80*scale,"Expected a wide viewport");
+   check(inset>80*scale,phase+" expected a wide viewport "+JSON.stringify(bounds));
    hitText(bounds.left+inset-80*scale);
    setPosition("x",-Math.round(inset/scale));hitText(bounds.left);
    el("suiteZoomOutput").click();await frame();
    check(Math.abs(rect("suiteCanvas").width/rect("suiteCanvas").height-16/9)<.002,"Output aspect changed");
    for(let i=0;i<4;i++)el("suiteUndo").click();
-   viewport.style.flex="";el("suiteZoomFit").click();await frame();verifyFit("after output");
+   viewport.style.maxHeight="";el("suiteZoomFit").click();await frame();verifyFit("after output");
   };
   await verifyTextEdge("Design Studio");
   const fontSize=fontWidth("suiteTopFont"),fontTop=rect("suiteTopFont").top,typeTop=rect("suiteTypeToolbar").top,toolbarTop=el("generalOverlayPanel").querySelector(".editorToolbar").getBoundingClientRect();
