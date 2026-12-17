@@ -9,15 +9,10 @@ function switchWorkspace(name){
  const source=name==="source";
  if(name==="test")name="design";if(source)name="connect";if(!["connect","design","overlays"].includes(name))return;
  activeWorkspace=name;
- if(document.documentElement){
-  el("openAlerts")?.setAttribute("aria-pressed",String(notifications||name==="design"));
-  const picker=el("notificationMode");
-  if(picker){picker.hidden=!(notifications||name==="design");if(name==="design")picker.value="design"}
- }
  if(document.documentElement?.dataset)document.documentElement.dataset.suiteWorkspace=name;
  for(const panel of document.querySelectorAll("[data-panel]"))panel.hidden=panel.dataset.panel!==name;
  for(const btn of document.querySelectorAll("[data-workspace]")){const selected=!notifications&&btn.dataset.workspace===name;btn.setAttribute("aria-pressed",String(selected));if(selected)btn.setAttribute("aria-current","step");else btn.removeAttribute("aria-current")}
- if(name==="overlays")window.overlaySuite?.syncNav?.();
+ window.overlaySuite?.syncNav?.();
  el("passLength").textContent="("+config().seconds+"s)";
  if(name==="design")requestAnimationFrame(()=>{window.studioWorkspace?.layoutCanvas();sample();window.studioWorkspace?.scheduleReflow()});else {stopInlinePreview();if(name==="overlays")requestAnimationFrame(()=>window.overlaySuite?.fit())}
  try{localStorage.setItem("jamie.overlay.workspace",name)}catch{}

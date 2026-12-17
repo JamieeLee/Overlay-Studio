@@ -187,6 +187,7 @@ el("font").addEventListener("change",()=>{el("font").value=validFontFamily(el("f
 el("cssExample").onclick=()=>{el("cssEnabled").checked=true;el("customCSS").value=".ticker { letter-spacing: 6px !important; }\n.ticker::before { filter: saturate(1.6); }";selectLook("");sample()};
 el("cssClear").onclick=()=>{el("customCSS").value="";el("cssEnabled").checked=false;sample()};
 function syncDisplayControls(c){
+ if(!el("edit").hidden)el("adTemplate").value=c.motion;
  el("direction").disabled=false;
  el("scrollDirectionRow").hidden=false;
  el("directionLabel").textContent=c.motion==="static"?"Text orientation":"Scroll direction";

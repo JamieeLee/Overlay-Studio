@@ -118,10 +118,12 @@ html[data-suite-workspace="connect"][data-suite-setup-page="Source"] #saveProjec
 .studio-desktop #generalOverlayPanel button:not(:disabled):hover{background:var(--control-hover,#3d4050)!important;border-color:var(--control-focus,#83879a)!important}
 .studio-desktop #generalOverlayPanel button:disabled{background:var(--control-disabled,#282934)!important;color:var(--control-disabled-ink,#87889a)!important;border-color:#414252!important;opacity:1}
 .studio-desktop #generalOverlayPanel button:is([aria-pressed=true],[data-selected=true],[data-ready=true]):not(:disabled){background:var(--control-selected,#a1ebd4)!important;color:var(--control-selected-ink,#10251f)!important;border-color:var(--control-selected-edge,#a1ebd4)!important}
-.studio-desktop #generalOverlayPanel .suiteLayerRow button,.studio-desktop #generalOverlayPanel .suitePartRow button{background:transparent!important;border-color:transparent!important}
+.studio-desktop #generalOverlayPanel #suiteLayers :is(.suiteLayerRow,.suitePartRow) button:not(:hover){background:transparent!important;border-color:transparent!important;color:var(--control-normal-ink)!important;box-shadow:none}
+.studio-desktop #generalOverlayPanel #suiteLayers .suiteLayerRow[data-selected=true] .suiteLayerName:not(:hover){color:var(--control-selected)!important}
 .studio-desktop #generalOverlayPanel .suitePartRow[data-selected=true] button{color:#a1ebd4!important}
-.studio-desktop #generalOverlayPanel .suiteFontControl{display:flex;gap:3px;min-width:0;width:68%}
-.studio-desktop #generalOverlayPanel .suiteFontControl input{flex:1;min-width:0;width:0!important}
+.suiteFontControl{display:flex;gap:3px;min-width:0;align-items:center}
+.studio-desktop #generalOverlayPanel .suiteInspector .suiteFontControl{width:68%}
+.studio-desktop #generalOverlayPanel .suiteInspector .suiteFontControl input{flex:1 1 auto;min-width:0;width:100%}
 .studio-desktop #generalOverlayPanel .suiteFontControl button{padding:1px 6px;min-height:24px}
 #suiteFontDialog{background:#202130;color:#efedf5;border:1px solid #55576a;border-radius:6px;padding:10px;width:min(430px,90vw);max-height:75vh}
 #suiteFontDialog::backdrop{background:#0009}
@@ -131,13 +133,13 @@ html[data-suite-workspace="connect"][data-suite-setup-page="Source"] #saveProjec
 #suiteFontCount{font-size:11px}
 .suiteFileHover{outline:2px dashed #85f1d6;outline-offset:-4px}
 
-#suiteVisual{grid-template-columns:minmax(145px,195px) minmax(0,1fr) 5px minmax(245px,var(--suite-inspector-width,300px));gap:0}
+#suiteVisual{grid-template-columns:minmax(145px,195px) minmax(0,1fr) 5px minmax(245px,var(--suite-inspector-width,350px));gap:0}
 #suiteDockResize{cursor:col-resize;background:#414254;touch-action:none;outline-offset:-2px}
 #suiteDockResize:hover,#suiteDockResize:focus-visible{background:#85f1d6}
 #suiteVisual[data-inspector-hidden=true]{grid-template-columns:minmax(145px,195px) minmax(0,1fr)}
 #suiteVisual[data-inspector-hidden=true] :is(#suiteDockResize,.suiteInspector){display:none}
 #generalOverlayPanel .suiteDockTabs #suiteHideInspector{flex:0 0 auto}
-@media(max-width:1000px){#suiteVisual{grid-template-columns:140px minmax(0,1fr) 5px minmax(200px,min(var(--suite-inspector-width,300px),38vw))}#suiteVisual[data-inspector-hidden=true]{grid-template-columns:140px minmax(0,1fr)}}
+@media(max-width:1000px){#suiteVisual{grid-template-columns:140px minmax(0,1fr) 5px minmax(200px,min(var(--suite-inspector-width,350px),38vw))}#suiteVisual[data-inspector-hidden=true]{grid-template-columns:140px minmax(0,1fr)}}
 
 /* Moving and selecting are separate gestures. The outline never intercepts a drag. */
 .studio-desktop #generalOverlayPanel .suite-edit-layer:not([data-locked=true]),
@@ -182,10 +184,8 @@ html[data-suite-workspace=overlays] #adInstallShortcut{display:none!important}
 #generalOverlayPanel .suiteTypeToolbar{display:flex;flex:none;align-items:center;gap:8px;padding:4px 8px;background:#222330;border-bottom:1px solid #414254;flex-wrap:wrap;font-size:12px}
 #generalOverlayPanel .suiteTypeToolbar label{flex-direction:row;align-items:center;gap:4px}
 #generalOverlayPanel .suiteTypeToolbar input,#generalOverlayPanel .suiteTypeToolbar select{width:auto;height:26px;padding:3px 5px}
-#generalOverlayPanel .suiteTypeToolbar [data-suite-type=font]{width:145px!important;min-width:80px}
 #generalOverlayPanel .suiteTypeToolbar [data-suite-type=size]{width:64px}
 #generalOverlayPanel .suiteTypeToolbar input[type=color]{width:35px}
-#generalOverlayPanel .suiteTypeToolbar .suiteFontControl{width:auto}
 #suiteTypeMaterial{font-weight:600;font-size:11px;color:#cbc9dc}
 #generalOverlayPanel .suiteCanvasWell{padding:12px;background:#11121e}
 #generalOverlayPanel #suiteCanvas[data-backdrop=midnight]{background:radial-gradient(ellipse at 40% 70%,#252446,#0a0c17)}
@@ -235,27 +235,17 @@ html[data-suite-workspace=overlays] #adInstallShortcut{display:none!important}
 .studioSheet label{display:grid;gap:5px;font-size:12px;margin-top:10px}
 .studioSheet :is(input,select){width:100%}
 .studioSheet hr{border:0;border-top:1px solid #454659;margin:16px 0}
-.alertChoices{display:grid;grid-template-columns:1fr 106px;gap:12px}
 #frameTrack,#folderItems{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
 #folderItems{flex-direction:column;align-items:stretch}
 #folderItems button{text-align:left;overflow-wrap:anywhere}
-#generalOverlayPanel #editAlert,#workspaceNav #openAlerts[aria-pressed=true]{color:#85f1d6;border-color:#4f988b}
 #generalOverlayPanel .suiteCanvasActions{flex-wrap:wrap;height:auto}
 #keyframeEditor summary{cursor:pointer;font-size:12px;font-weight:600;padding:8px 0}
 #keyframeEditor .actions{gap:5px;flex-wrap:wrap}
 #suiteExportDialog{max-height:90vh;overflow:auto}
 
 /* The notifications tab reuses the visual workspace and inspector. */
-#workspaceNav #notificationMode{width:auto;max-width:175px;height:29px;margin:0;padding:3px 6px;font-size:12px}
-#workspaceNav #notificationMode[hidden]{display:none!important}
 #alertBar{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 #generalOverlayPanel #alertBar #alertSeconds{width:62px}
-#generalOverlayPanel #alertBar #alertType{width:185px}
-#alertStart{margin:auto;max-width:660px;padding:32px;text-align:center}
-#alertStart h2{font-size:23px;color:#f6f6fb}
-#alertStart p{color:#babacb;font-size:14px;margin:8px 0 20px}
-#startEvents{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-#generalOverlayPanel #startEvents button{min-height:45px;padding:8px 15px;font-size:14px}
 #alertPresets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:5px}
 #generalOverlayPanel .alertLook{padding:4px;display:flex;flex-direction:column;align-items:center;gap:3px;overflow:hidden}
 #generalOverlayPanel .alertLook:hover{border-color:#85f1d6}
@@ -273,3 +263,57 @@ html[data-suite-workspace=overlays] #adInstallShortcut{display:none!important}
 #generalOverlayPanel #alertLibrary{flex:none}
 #generalOverlayPanel #alertList{max-height:145px;overflow:auto}
 #generalOverlayPanel .alertLook span{font-size:11px}
+
+/* Keep the same control geometry in the marquee, event and design editors. */
+.studio-desktop :is(#edit,#generalOverlayPanel) .suiteToolbar{
+ padding:5px 7px;gap:6px;background:#222330;border:1px solid #3b3c4e;border-radius:3px;
+}
+.studio-desktop :is(#edit,#generalOverlayPanel) .suiteToolbar label{
+ display:flex;align-items:center;gap:5px;font-size:12px;color:#d1cfde;margin:0;
+}
+.studio-desktop :is(#edit,#generalOverlayPanel) .suiteToolbar .eventPicker select{
+ width:218px;max-width:50vw;min-height:28px;height:28px;padding:3px 6px;margin:0;font-size:13px;border-radius:4px;
+}
+.studio-desktop #edit #marqueeToolbar button{margin:0;min-height:28px;padding:4px 8px;font-size:12px;border-radius:4px}
+.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar label:first-child{
+ flex:0 0 auto;max-width:none;gap:5px;flex-direction:row;font-size:12px;
+}
+.studio-desktop :is(#edit,#generalOverlayPanel) .typeToolbar :is(#font,#suiteTopFont){
+ flex:0 0 auto;box-sizing:border-box;width:clamp(185px,19vw,260px);min-width:185px;
+ padding:3px 6px;height:28px;font-size:13px;
+}
+.studio-desktop #generalOverlayPanel #suiteTypeToolbar .suiteFontControl{width:auto;flex:none}
+.studio-desktop #generalOverlayPanel #suiteTypeToolbar .suiteFontBrowse{width:28px;height:28px;flex:none;padding:0}
+.studio-desktop #generalOverlayPanel #suiteTypeToolbar label{font-size:12px;flex:none}
+.studio-desktop #generalOverlayPanel #suiteTypeToolbar :is(input,select){height:28px;font-size:13px}
+.studio-desktop #generalOverlayPanel #suiteTypeToolbar [data-suite-type=size]{width:64px}
+.studio-desktop #generalOverlayPanel #suiteTypeToolbar input[type=color]{width:35px}
+.studio-desktop #generalOverlayPanel #suiteTypeToolbar select{width:auto}
+.studio-desktop #generalOverlayPanel #suiteTypeToolbar{gap:5px 8px;padding:4px 6px;margin:4px 0}
+.studio-desktop #generalOverlayPanel .suiteInspectorBody label{font-size:12px}
+.studio-desktop #generalOverlayPanel #quickMessage{padding:0 0 6px;margin:0 0 6px;background:none}
+.studio-desktop #generalOverlayPanel #quickMessage label{align-items:stretch;flex-direction:column;gap:4px}
+.studio-desktop #generalOverlayPanel #quickMessage input{width:100%;height:28px}
+.studio-desktop #generalOverlayPanel #eventFields{margin:5px 0 0}
+.studio-desktop #generalOverlayPanel .suiteInspector{container:inspector / inline-size}
+.studio-desktop #generalOverlayPanel #suiteQuickMaterials{padding:0;border:none;background:none;box-shadow:none}
+.studio-desktop #generalOverlayPanel #suiteQuickGallery button{justify-content:flex-start;font-size:11px;min-height:24px;padding:3px 6px}
+.studio-desktop #generalOverlayPanel .suiteLayerActions{display:grid;grid-template-columns:auto auto 1fr 1fr;padding:5px;gap:3px}
+.studio-desktop #generalOverlayPanel .suiteLayerActions button{padding:3px 5px;min-width:0;font-size:11px}
+.studio-desktop #generalOverlayPanel #alertLibrary{padding:0;background:none;border:0;box-shadow:none;margin:0}
+.studio-desktop #generalOverlayPanel #alertPresets{gap:5px;padding:6px}
+.studio-desktop #generalOverlayPanel #alertPresets .alertLook{background:#262735;gap:2px}
+.studio-desktop #generalOverlayPanel #alertList button{white-space:normal}
+.studio-desktop #generalOverlayPanel .suiteLeft{container:library / inline-size}
+@container inspector (max-width:285px){
+ #generalOverlayPanel .suiteQuickGallery{grid-template-columns:1fr}
+ .studio-desktop #generalOverlayPanel .suiteDockTabs button{padding:3px;font-size:11px}
+}
+@container library (max-width:175px){
+ .studio-desktop #generalOverlayPanel .suiteLayerActions{grid-template-columns:1fr 1fr}
+}
+#suiteVisual[data-waiting=true] .suiteCanvasWell{opacity:.65}
+#notificationTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.studio-desktop :is(#edit,#generalOverlayPanel) #notificationTools #notificationEditor{width:100px}
+#notificationTools .eventPicker[hidden]{display:none!important}
+#suiteVisual[data-waiting=true] :is(#suiteCanvas>*,#suiteLayers>*,.suiteInspectorBody,#suiteLayerCount){visibility:hidden}

@@ -22,7 +22,7 @@ Run the installer and open **Overlay Studio** from the Start menu. OBS Studio is
 - Editable animated HTML export, transparent PNG and WebP still-image export, and custom output resolutions.
 - Reopen previously exported visual designs or edit third-party HTML, CSS and JavaScript in Custom HTML mode.
 
-### Ad Designer
+### Ads
 
 - Design scrolling or stationary ad messages with customizable text, fonts, materials, placement, motion and transitions.
 - Optional Twitch authorization for automatic ad detection and OBS WebSocket integration for testing.
@@ -45,7 +45,7 @@ Use **Design Studio** for stream overlays and channel graphics. Try **Template �
 
 Use **Alerts & Ads** for event graphics. The two workspaces keep separate edits, save targets and undo histories while Studio stays open.
 
-1. Choose an event, or use the dropdown beside **Alerts & Ads** to select **Ads**. The same canvas and inspector work for both. **Scrolling Ad Marquee** opens the original countdown editor with its separate pairing.
+1. Open **Alerts & Ads**. Choose **Ads → Template** for a **Scrolling marquee**, **Stationary message** or **Animated card**. The two message templates share your text, styling and synchronized countdown. The card plays once per ad break using the alert collection. Choose **Alerts → Event** for viewer events.
 2. Choose an animated preset or **Blank** in the left dock. A preset replaces this event's layers. Undo restores your previous design. **Copy from Design Studio** is available when the other workspace contains a visual design.
 3. Select a text layer and edit **Selected text**. Choose **Animate** to set keyframes, or customize materials and effects in the inspector. Click the preview to return to editing.
 4. Select **Test alert** or **Test ad** to preview. Use the **Event** dropdown to add events marked + or reopen existing ones. **Remove event** removes the current event and its layers without changing the other workspace. Save the collection to update the file in OBS.
@@ -53,7 +53,7 @@ Use **Alerts & Ads** for event graphics. The two workspaces keep separate edits,
 - Use `{user}`, `{channel}`, `{amount}` and `{message}` in text. Amount represents viewers, months, gifts, Bits or ad seconds according to the event. Only use the message field if you want viewer text shown on stream.
 - **Test alert** plays sample data locally. **Test in OBS** requires the OBS WebSocket connection. Save and drag the blank preview source into a private preview scene once to project unsaved drafts, or target the matching saved HTML. Tests broadcast design data to OBS browser sources and can appear on air. Use trusted sources. Copies of the same design share a test ID.
 - For live events, select **Connect Twitch** and supply a public Twitch app Client ID, save HTML, then add it to OBS as a Browser source. **While off air**, choose **Interact** and double-click the source. The code is visible on the output. Sign in as the broadcaster at https://www.twitch.tv/activate. Press Escape to hide the prompt. Repeat if the login expires or new permissions are needed. Grants stay in OBS browser storage. A blank Client ID provides test mode only.
-- **Save → HTML** stores the entire collection in one file. Use that file once as a local Browser source. Refresh it in OBS after updating the file. All configured alert types share one Twitch WebSocket and one local playback queue. Reauthorize if you add new permissions. The legacy Ad Designer marquee is independent.
+- **Save → HTML** stores the entire collection in one file. Use that file once as a local Browser source. Refresh it in OBS after updating the file. All configured alert types share one Twitch WebSocket and one local playback queue. Reauthorize if you add new permissions. Scrolling and stationary messages use their own saved OBS source. Enable only the ad output you intend to show.
 - **Test all** plays the collection locally. For OBS, choose **Test in OBS → Playback → Test all in succession**. The saved source queues incoming triggers in arrival order, with room for 50 waiting events. A keyframed timeline or timed exit advances on completion. Static, entrance-only and continuously looping designs use the fallback duration. Keep the browser source loaded. Refreshing or unloading it clears the queue. Once set up, you can close Studio.
 - Choose a layer and open **Properties → Position & motion → Layer keyframes**. Set a time, offsets, scale, rotation and opacity. Set another time to animate between poses. Select a time to edit or delete it. Keyframes override motion presets on that layer and hold the final pose.
 
@@ -66,7 +66,7 @@ PNG, WebP and JPEG are stills. For silent animated exports, install FFmpeg on PA
 ## Set up an ad marquee
 
 1. Open **Settings → Connections & ad setup → Add to OBS** to create a marquee, or **Overlay file** to import one.
-2. Use **Alerts & Ads → Scrolling Ad Marquee** to customize the message and appearance, then save the marquee.
+2. Use **Alerts & Ads → Ads → Template** to customize the message and appearance, then save the marquee.
 3. Add the saved HTML to OBS as a local Browser source.
 4. For automatic ad detection, follow the authorization instructions under **Settings → Connections & ad setup → Twitch** using a Twitch application client ID.
 5. Configure **OBS WebSocket** in the same settings area to enable live testing.

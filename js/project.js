@@ -10,11 +10,11 @@ function newLocalTicket(){return {id:crypto.randomUUID(),client:"unpaired",chann
 function projectStatus(note){
  if(!projectReady)return;
  const projectState=el("projectState");
- projectState.textContent=writing?"Saving…":imported?(needsUpgrade?"Source update needed":dirtyProject()?"Unsaved changes":"Saved"):rememberedHandle?"Reconnect your overlay":dirtyProject()?"Unsaved design":"New marquee";
+ projectState.textContent=writing?"Saving…":imported?(needsUpgrade?"Source update needed":dirtyProject()?"Unsaved changes":"Saved"):rememberedHandle?"Reconnect your overlay":dirtyProject()?"Unsaved design":"New ad";
  projectState.dataset.tip=linkedName&&imported?"Linked overlay file|"+linkedName:"Project status|"+projectState.textContent;
  const dirty=dirtyProject(),canSave=!writing&&!loading&&(!imported||!linkedHandle||dirty);
  el("saveProject").disabled=!canSave;
- el("saveProject").textContent=imported?"Save changes":"Create & save marquee";
+ el("saveProject").textContent=imported?"Save changes":"Create & save ad";
  el("saveProject").setAttribute("data-ready",String(canSave));
  el("discardProject").disabled=!dirty||writing||loading;
  el("discardProject").setAttribute("data-ready",String(dirty&&!writing&&!loading));

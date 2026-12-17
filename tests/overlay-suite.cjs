@@ -38,7 +38,7 @@ const nodes=flatten(rendered),part=k=>nodes.find(n=>n.dataset.suitePart===k);
 assert.equal(part("border").style.maskComposite,"exclude");assert.equal(part("nameplate").style.opacity,"0.6");assert.equal(part("corners").style.display,"none");assert.equal(part("title").children[0].art.fx.font,"Georgia");assert.equal(part("title").children[0].art.fx.fill,"tube");assert.equal(rendered.style.background,"transparent");
 const setup=read("Setup.html");assert(setup.includes('id="suitePropertiesTab"'));assert(setup.includes('id="suiteMaterialsTab"'));assert(setup.includes('id="suiteFontDialog"'));assert(setup.includes('id="suiteDockResize"'));assert(setup.includes('id="suitePartPicker"'));
 assert(setup.includes('id="suitePreview" sandbox=""'));assert(setup.includes('id="suiteCanvas"'));assert(setup.includes('id="suiteMaterials"'));assert(setup.includes('id="suiteComponents"'));assert(setup.includes('id="suiteExportDialog"'));
-assert(setup.indexOf('data-workspace="overlays"')<setup.indexOf('data-workspace="design"'));assert(setup.indexOf('id="openPreferences"')<setup.indexOf('data-workspace="connect"'));assert(setup.includes('id="suiteDragSaved"'));assert(setup.includes('value="webp"'));assert(setup.includes('id="statusTwitch"'));
+assert(setup.indexOf('data-workspace="overlays"')<setup.indexOf('id="openAlerts"'));assert(setup.indexOf('id="openPreferences"')<setup.indexOf('data-workspace="connect"'));assert(setup.includes('id="suiteDragSaved"'));assert(setup.includes('value="webp"'));assert(setup.includes('id="statusTwitch"'));
 const {dimensions}=require("../desktop/overlay-raster.cjs");assert.deepEqual(dimensions({width:1925,height:1080}),{width:1925,height:1080});assert.throws(()=>dimensions({width:9000,height:1080}));
 const pkg=require("../package.json");assert.equal(pkg.build.publish[0].repo,"Overlay-Studio");assert.equal(pkg.build.appId,"io.github.jamieelee.twitchoverlay");
 console.log("Visual templates, layer ordering, validation, embedded project round-trip and shared material export passed.");
@@ -100,3 +100,6 @@ s=await runUpdate("discard",fresh());assert.equal(s.installs,1);assert.equal(s.d
 s=await runUpdate("save",fresh());assert.equal(s.installs,1);assert.equal(s.saves,2);
 s=await runUpdate("save",fresh(true,true,true));assert.equal(s.installs,0);assert.equal(s.ad,true);
 s=await runUpdate("cancel",fresh(false,false));assert.equal(s.installs,1);assert.equal(s.prompts,0);console.log("Purpose-specific projects, motion, positioning and three-way update confirmation passed.")})().catch(e=>{console.error(e);process.exitCode=1});
+
+assert(!setup.includes('id="notificationMode"')&&!setup.includes('id="alertStart"'));
+assert(setup.includes('id="notificationEditor"')&&setup.includes('id="alertType"'));

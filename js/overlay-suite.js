@@ -67,7 +67,7 @@
    const nameButton=button(names[item.type]+"  "+item.name,"suiteLayerName",()=>select(item.id),item.name);
    const eye=button(item.visible?"◉":"○","suiteLayerToggle",()=>{if(busy)return;remember();item.visible=!item.visible;paint("Layer visibility changed.")},item.visible?"Hide layer":"Show layer");
    const lock=button(item.locked?"🔒":"◇","suiteLayerToggle",()=>{if(busy)return;remember();item.locked=!item.locked;paint("Layer lock changed.")},item.locked?"Unlock layer":"Lock layer");
-   eye.disabled=lock.disabled=busy;row.append(nameButton,eye,lock);list.append(row);
+   eye.disabled=lock.disabled=busy;nameButton.setAttribute("aria-pressed",String(item.id===selected));row.append(nameButton,eye,lock);list.append(row);
    if(item.id===selected)for(const part of partsOf(item)){const child=document.createElement("div");child.className="suitePartRow";child.dataset.selected=String(part===selectedPart);child.append(button("↳ "+partNames[part],"alt",()=>select(item.id,part),partNames[part]));list.append(child)}
   }
   const index=doc.layers.indexOf(l);
@@ -100,6 +100,7 @@
   paintEffects();paintContext();paintPropertyGroup();paintQuickMaterials();
  }
  function paint(msg){
+  if(doc.alert?.type!=="ad")waitingForViewer=false;
   setTab(inspectorTab);
   el("suiteTypeToolbar").hidden=mode!=="visual";el("suiteVisual").hidden=mode!=="visual";el("suiteCustom").hidden=mode!=="custom";el("suiteMode").textContent=mode==="visual"?"Custom HTML":"Visual editor";
   if(mode==="visual"){paintCanvas();paintLayers();paintInspector()}
@@ -109,14 +110,14 @@
  function change(mut,msg){if(busy||mode!=="visual")return;remember();mut();paint(msg||"Unsaved changes.")}
  function replaceAllowed(){return !busy&&(!dirty()||confirm("Replace the current unsaved overlay?"))}
  function open(){if(!busy)el("suiteFile").click()}
- function restoreSnapshot(s){choosing=false;const v=JSON.parse(s);mode=v.mode;doc=M.normalize(v.doc);field.value=v.raw||"";selected=null;selectedPart="";undo=[];redo=[]}
+ function restoreSnapshot(s){const v=JSON.parse(s);mode=v.mode;doc=M.normalize(v.doc);field.value=v.raw||"";selected=null;selectedPart="";undo=[];redo=[]}
  function discard(){if(busy)return;restoreSnapshot(baseline);newDraft=false;paint("Edits discarded. Original files were not modified.")}
  function newOverlay(kind=el("suiteTemplate").value){
   if(typeof kind!=="string")kind=el("suiteTemplate").value;if(!replaceAllowed())return;
   savedFile=null;selectedPart="";zoomChoice=0;mode="visual";doc=M.create(kind);selected=[...doc.layers].reverse().find(l=>!l.locked)?.id||null;undo=[];redo=[];name=(doc.name==="Untitled overlay"?"Overlay Studio":doc.name)+".html";baseline=snap();newDraft=true;paint("New design · Save when ready.");
  }
  function add(type,extra={}){
-  if(busy||doc.layers.length>=100)return;
+  if(busy||(notifications&&!doc.alert)||doc.layers.length>=100)return;
   change(()=>{const l=M.layer(type,{x:Math.round(doc.width*.16),y:Math.round(doc.height*.16),...extra});if(type==="text")l.fill="#ffffff";doc.layers.push(l);selected=l.id;selectedPart=""},"Layer added.");
  }
  async function importFile(file){
@@ -128,8 +129,8 @@
    const project=html.includes("<!-- twitch-overlay-custom -->")?null:M.decode(html);
    const target=!!(project?.alert||project?.collection);
    if((target===notifications?dirty():other?.dirty)&&!confirm("Replace the unsaved "+(target?"alert collection":"design")+"?"))return;
-   choosing=false;busy=false;switchWorkspace(target?"notifications":"overlays");busy=true;
-   if(project){mode="visual";doc=project;field.value="";selected=null;if(target)focusEvent();note("Visual overlay opened. All editable layers restored.")}
+   busy=false;switchWorkspace(target?"notifications":"overlays");busy=true;
+   if(project){waitingForViewer=false;mode="visual";doc=project;field.value="";selected=null;if(target)focusEvent();note("Visual overlay opened. All editable layers restored.")}
    else{mode="custom";doc=M.create();field.value=html;selected=null;note("Custom HTML opened. Export a new copy to preserve the original.")}
    savedFile=null;baseline=snap();newDraft=false;undo=[];redo=[];name=project?file.name:file.name.replace(/\.html?$/i,"-edited.html");
   }catch(e){note("Import failed: "+e.message)}
@@ -223,7 +224,7 @@
  }
  el("suiteAddImage").onclick=()=>{if(!busy)el("suiteImageFile").click()};
  async function importImage(f,point){
-  if(!f||busy||mode!=="visual")return;
+  if(!f||busy||mode!=="visual"||(notifications&&!doc.alert))return;
   if(!/^image\/(png|jpeg|webp|gif)$/.test(f.type)||f.size>1000000){note("Use PNG, JPEG, WebP or GIF up to 1 MB.");return}
   busy=true;actions();try{const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error("Could not read image"));r.readAsDataURL(f)});const im=new Image();im.src=data;await im.decode();const s=Math.min(1,doc.width*.6/im.naturalWidth,doc.height*.6/im.naturalHeight);busy=false;const w=Math.max(8,Math.round(im.naturalWidth*s)),h=Math.max(8,Math.round(im.naturalHeight*s));add("image",{name:f.name,source:data,w,h,...(point?{x:Math.round(point.x-w/2),y:Math.round(point.y-h/2)}:{})})}catch(e){note(e.message)}finally{busy=false;actions()}
  }
@@ -234,7 +235,7 @@
  el("suiteDown").onclick=()=>{const l=current();if(l&&!l.locked)change(()=>M.move(doc,l.id,-1))};
  el("suiteDelete").onclick=()=>{const l=current();if(l&&!l.locked){if(selectedPart)change(()=>setPart(l,"visible",false),"Element hidden.");else change(()=>{doc.layers=doc.layers.filter(a=>a.id!==selected);selected=null;selectedPart=""},"Layer deleted.")}};
  el("suiteDuplicate").onclick=()=>{const l=current();if(l&&doc.layers.length<100)change(()=>{const copy=M.layer(l.type,{...l,id:undefined,name:l.name+" copy",x:l.x+24,y:l.y+24,locked:false});doc.layers.push(copy);selected=copy.id;selectedPart=""},"Layer duplicated.")};
- function travel(from,to){if(busy||mode!=="visual"||!from.length)return;choosing=false;to.push(JSON.stringify(doc));doc=M.normalize(JSON.parse(from.pop()));if(!current())selected=null;paint("History restored.")}
+ function travel(from,to){if(busy||mode!=="visual"||!from.length)return;to.push(JSON.stringify(doc));doc=M.normalize(JSON.parse(from.pop()));if(!current())selected=null;paint("History restored.")}
  el("suiteUndo").onclick=()=>travel(undo,redo);el("suiteRedo").onclick=()=>travel(redo,undo);
  stage.onpointerdown=e=>{
   if(busy||mode!=="visual"||e.button!==0||drag)return;
@@ -279,7 +280,7 @@
   paint(d.resize?"Layer resized.":"Layer moved.");
  }
  stage.onpointerup=e=>finishDrag(e);stage.onpointercancel=e=>finishDrag(e,true);stage.onlostpointercapture=e=>finishDrag(e,true);
- document.addEventListener("keydown",e=>{if(mode!=="visual"||busy||typeof activeWorkspace==="undefined"||activeWorkspace!=="overlays"||e.target.closest?.("input,textarea,select,button,[contenteditable]"))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();travel(e.shiftKey?redo:undo,e.shiftKey?undo:redo);return}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();travel(redo,undo);return}const l=current();if(!l||l.locked)return;if(selectedPart&&e.key!=="Delete")return;if(e.key==="Delete"){e.preventDefault();if(selectedPart)change(()=>setPart(l,"visible",false),"Element hidden.");else el("suiteDelete").click()}const offsets={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};if(offsets[e.key]){e.preventDefault();const [x,y]=offsets[e.key];change(()=>{Object.assign(l,M.normalizeLayer({...l,x:l.x+x*(e.shiftKey?10:1),y:l.y+y*(e.shiftKey?10:1)}))})}});
+ document.addEventListener("keydown",e=>{if(el("suiteVisual").inert||mode!=="visual"||busy||typeof activeWorkspace==="undefined"||activeWorkspace!=="overlays"||e.target.closest?.("input,textarea,select,button,[contenteditable]"))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();travel(e.shiftKey?redo:undo,e.shiftKey?undo:redo);return}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();travel(redo,undo);return}const l=current();if(!l||l.locked)return;if(selectedPart&&e.key!=="Delete")return;if(e.key==="Delete"){e.preventDefault();if(selectedPart)change(()=>setPart(l,"visible",false),"Element hidden.");else el("suiteDelete").click()}const offsets={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};if(offsets[e.key]){e.preventDefault();const [x,y]=offsets[e.key];change(()=>{Object.assign(l,M.normalizeLayer({...l,x:l.x+x*(e.shiftKey?10:1),y:l.y+y*(e.shiftKey?10:1)}))})}});
  field.oninput=()=>{preview.srcdoc="<!doctype html>"+policy+field.value;actions();note("Unsaved custom-code edits.")};
  el("suiteNew").onclick=newOverlay;el("suiteOpen").onclick=open;el("suiteFile").onchange=async e=>{try{await importFile(e.target.files?.[0])}finally{e.target.value=""}};
  const fmt=el("suiteFormat");
@@ -289,8 +290,8 @@
  fontSearch.oninput=paintFonts;el("suiteFontRefresh").onclick=async()=>{el("suiteFontCount").textContent="Reading installed fonts…";await refreshFontFamilies();paintFonts()};el("suiteFontClose").onclick=()=>fontDialog.close();
  const outputDialog=el("suiteExportDialog"),purpose=el("suitePurpose"),res=el("suiteResolution"),ow=el("suiteOutputWidth"),oh=el("suiteOutputHeight"),of=el("suiteOutputFit");
  // Each tab owns a document, a save target and its own undo history.
- const trigger=el("alertType"),client=el("alertClient"),seconds=el("alertSeconds"),kind=el("notificationMode");
- let notifications=false,other=null,choosing=false;
+ const trigger=el("alertType"),client=el("alertClient"),seconds=el("alertSeconds"),editor=el("notificationEditor"),template=el("adTemplate");
+ let notifications=false,other=null;
  function capture(){
   return {doc,mode,selected,name,newDraft,undo,redo,baseline,savedFile,selectedPart,inspectorTab,zoomChoice,
    raw:field.value,group:el("suitePropertyPage").value,status:status.textContent,dirty:dirty()};
@@ -298,7 +299,7 @@
  function switchDocument(on){
   if(busy||drag)return false;
   if(notifications!==on){
-   choosing=false;
+   waitingForViewer=false;
    const previous=capture(),next=other;
    stopMotion();notifications=on;
    if(next){
@@ -325,14 +326,43 @@
   if(dirty())discard();
   if(other?.dirty){const home=notifications;switchDocument(!home);discard();switchDocument(home)}
  }
- function syncNav(){
-  const marquee=activeWorkspace==="design";
-  kind.hidden=!marquee&&!notifications;
-  kind.value=marquee?"design":!choosing&&doc.alert?.type==="ad"?"ad":"alerts";
-  el("openAlerts").setAttribute("aria-pressed",String(marquee||notifications));
-  document.querySelector('[data-workspace="overlays"]').setAttribute("aria-pressed",String(!notifications&&activeWorkspace==="overlays"));
+ const configured=()=>{
+  const collection=notifications?doc:other?.doc;
+  return collection?.alert?M.alertDesigns(collection):[];
+ };
+ let lastNotification="design",lastAd="design",waitingForViewer=false;
+ function fillEvents(){
+  const available=new Set(configured().map(d=>d.alert.type));
+  const current=doc.alert?.type==="ad"?"":doc.alert?.type||"";
+  const signature=[current,...available].join("|");
+  if(trigger.dataset.events!==signature){
+   trigger.dataset.events=signature;
+   trigger.replaceChildren();
+   if(!current)trigger.add(new Option("Choose an event…",""));
+   for(const [type,[label]] of Object.entries(M.triggers)){
+    if(type!=="ad")trigger.add(new Option((available.has(type)?"":"＋ ")+label,type));
+   }
+  }
+  trigger.value=current;
  }
- const configured=()=>notifications&&doc.alert?M.alertDesigns(doc):[];
+ function syncNav(){
+  const message=activeWorkspace==="design",visual=activeWorkspace==="overlays"&&notifications;
+  const tab=el("openAlerts");
+  tab.setAttribute("aria-pressed",String(message||visual));
+  if(message||visual)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");
+  document.querySelector('[data-workspace="overlays"]').setAttribute("aria-pressed",String(!notifications&&activeWorkspace==="overlays"));
+  if(!message&&!visual)return;
+  lastNotification=message?"design":"notifications";
+  const ads=message||(!waitingForViewer&&doc.alert?.type==="ad");
+  if(ads)lastAd=lastNotification;
+  const host=el(message?"marqueeToolbar":"alertBar"),tools=el("notificationTools");
+  if(tools.parentNode!==host)host.prepend(tools);
+  editor.value=ads?"ads":"alerts";
+  template.parentNode.hidden=!ads;
+  trigger.parentNode.hidden=ads;
+  if(ads)template.value=message?el("displayMotion").value:"ad";
+  else fillEvents();
+ }
  function focusEvent(){
   selected=doc.layers.findLast(l=>l.type==="text"&&!l.locked)?.id||doc.layers.at(-1)?.id||null;
   selectedPart="";inspectorTab="properties";el("suitePropertyPage").value="overview";
@@ -340,7 +370,7 @@
  }
  function chooseEvent(type){
   if(busy||!notifications||!Object.hasOwn(M.triggers,type))return;
-  choosing=false;
+  waitingForViewer=false;
   const found=configured().find(d=>d.alert.type===type);
   if(found&&found.alert.type===doc.alert.type){paint();return}
   const replace=()=>{
@@ -367,56 +397,72 @@
  }
  function eventControls(){
   syncNav();
-  const empty=notifications&&(!doc.alert||choosing);
-  el("alertBar").hidden=!notifications;el("alertStart").hidden=!empty;
+  const empty=notifications&&(!doc.alert||waitingForViewer);
+  el("alertBar").hidden=!notifications;
   el("designTemplate").hidden=notifications;el("suiteNew").hidden=notifications;
   el("suiteMode").hidden=notifications;
   el("alertLibrary").hidden=!notifications;
   for(const node of [el("streamLibraryTitle"),category.closest(".suiteLibraryFilters"),el("suiteComponents")])node.hidden=notifications;
-  el("suiteVisual").hidden=empty||mode!=="visual";el("suiteTypeToolbar").hidden=empty||mode!=="visual";
+  el("suiteVisual").inert=empty;el("suiteTypeToolbar").inert=empty;
+  el("suiteVisual").dataset.waiting=String(empty);
+  el("suiteMotionPreview").disabled=busy||empty;
+  el("collectionHeading").hidden=empty;
   el("eventFields").hidden=!notifications;
 
-  el("openAlerts").disabled=kind.disabled=busy;
+  el("openAlerts").disabled=editor.disabled=template.disabled=trigger.disabled=el("marqueeOpenAlerts").disabled=busy;
   if(!notifications)return;
   const events=configured(),list=el("alertList");list.replaceChildren();
-  trigger.replaceChildren();
-  if(empty)trigger.add(new Option("Choose event…",""));
-  for(const [group,types] of [["Alerts",Object.keys(M.triggers).filter(k=>k!=="ad")],["Ads",["ad"]]]){
-   const options=document.createElement("optgroup");options.label=group;
-   for(const type of types){
-    const label=M.triggers[type][0],exists=events.some(d=>d.alert.type===type);
-    options.append(new Option((exists?"":"＋ ")+label,type));
-   }
-   trigger.append(options);
-  }
-  trigger.value=empty?"":doc.alert.type;trigger.disabled=busy;
   for(const {alert} of events){
+   if(empty)break;
    const item=button(M.triggers[alert.type][0],"alt",()=>chooseEvent(alert.type));
    item.setAttribute("aria-pressed",String(alert.type===doc.alert.type));item.disabled=busy;list.append(item);
   }
   seconds.value=doc.alert?.seconds||6;seconds.disabled=busy||empty;
   el("alertRemove").disabled=el("alertLink").disabled=busy||empty;
   el("alertLink").textContent=doc.alert?.client?"Twitch settings":"Connect Twitch";
-  el("adMarquee").hidden=doc.alert?.type!=="ad";
   el("copyDesign").hidden=other?.mode!=="visual"||!other.doc.layers.length;
   el("copyDesign").disabled=busy||empty;
   for(const b of el("alertPresets").children)b.disabled=busy||empty;
-  el("suiteDocumentName").textContent=doc.alert?M.triggers[doc.alert.type][0]:"Stream alerts";
+  el("suiteDocumentName").textContent=!empty?M.triggers[doc.alert.type][0]:"Stream alerts";
   el("suiteCanvasSize").textContent=events.length+(events.length===1?" event":" events")+" · "+doc.output.width+" × "+doc.output.height;
  }
- el("openAlerts").onclick=()=>switchWorkspace("notifications");
- kind.onchange=()=>{
-  const value=kind.value;
-  if(value==="design"){switchWorkspace("design");return}
-  switchWorkspace("notifications");
-  if(value==="ad")chooseEvent("ad");
-  else if(doc.alert?.type==="ad"){
-   const next=configured().find(d=>d.alert.type!=="ad");
-   if(next)chooseEvent(next.alert.type);
-   else{choosing=true;paint("Choose an alert. Your ad stays in the collection.")}
+ el("openAlerts").onclick=()=>switchWorkspace(lastNotification);
+ el("marqueeOpenAlerts").onclick=open;
+ function showTemplate(type){
+  if(busy||drag){syncNav();return}
+  stopMotion();
+  if(type==="ad"){
+   switchWorkspace("notifications");
+   chooseEvent("ad");
+   return;
+  }
+  switchWorkspace("design");
+  const motion=el("displayMotion");
+  if(type&&motion.value!==type){
+   motion.value=type;
+   motion.dispatchEvent(new Event("input",{bubbles:true}));
+   motion.dispatchEvent(new Event("change",{bubbles:true}));
+  }
+  syncNav();
+ }
+ template.onchange=()=>showTemplate(template.value);
+ editor.onchange=()=>{
+  if(busy||drag){syncNav();return}
+  if(editor.value==="ads"){
+   showTemplate(lastAd==="notifications"&&configured().some(d=>d.alert.type==="ad")?"ad":null);
+   return;
+  }
+  stopMotion();switchWorkspace("notifications");
+  const viewer=configured().find(d=>d.alert.type!=="ad");
+  if(viewer)chooseEvent(viewer.alert.type);
+  else{
+   // Keep a sole ad in the collection without adding a viewer event on navigation.
+   waitingForViewer=!!doc.alert;
+   paint("Choose an event from the Event dropdown.");
+   trigger.focus();
   }
  };
- trigger.onchange=()=>chooseEvent(trigger.value);
+ trigger.onchange=()=>{if(!busy&&!drag&&trigger.value)chooseEvent(trigger.value);else syncNav()};
  el("alertRemove").onclick=removeEvent;
  el("copyDesign").onclick=()=>{
   if(!doc.alert||!other?.doc.layers.length||busy)return;
@@ -432,9 +478,6 @@
   if(!seconds.checkValidity()){seconds.value=doc.alert.seconds;return}
   change(()=>{doc.alert.seconds=Number(seconds.value)},"Static and looping alert duration updated. Timed exits and keyframes determine their own end.");
  };
- for(const [type,[label]] of Object.entries(M.triggers)){
-  const b=button(label,"alt",()=>chooseEvent(type));b.dataset.event=type;el("startEvents").append(b);
- }
  const connection=el("alertConnection");
  el("alertLink").onclick=()=>{
   client.value=doc.alert?.client||imported?.client||el("client").value||"";
@@ -507,7 +550,7 @@
      if(busy)return;
      try{
       const {text}=await window.studioDesktop.read(file.id);
-      if(!M.decode(text))throw Error("Choose a visual design. Open ad marquees through Ad Designer.");
+      if(!M.decode(text))throw Error("Choose a visual design. Open saved ad messages through Settings → Overlay file.");
       folders.close();await importFile(new File([text],file.name,{type:"text/html"}));
      }catch(e){el("folderLocation").textContent=e.message}
     }));
@@ -605,8 +648,8 @@
  purpose.onchange=()=>{if(window.studioDesktop)fmt.value=purpose.value==="stream"?"html":"png";formatChanged()};res.onchange=()=>{if(res.value!=="custom"){const [x,y]=res.value.split("x");ow.value=x;oh.value=y}paintOutputNote()};ow.oninput=oh.oninput=()=>{res.value="custom";paintOutputNote()};of.onchange=paintOutputNote;
  el("suiteOutputSettings").onclick=showOutput;el("suiteOutputCancel").onclick=()=>outputDialog.close();el("suiteOutputApply").onclick=()=>{if(applyOutput())outputDialog.close()};el("suiteExportConfirm").onclick=()=>{if(isClip(fmt.value)&&!el("clipSeconds").reportValidity())return;if(applyOutput()){const format=fmt.value;outputDialog.close();void exportHTML(format)}};
  el("suiteExport").onclick=()=>{if(mode==="visual")showOutput();else void exportHTML()};el("suiteDiscard").onclick=()=>{if(confirm("Discard unsaved overlay edits?"))discard()};el("suiteMode").onclick=toggleMode;
- const workspace=el("suiteVisual"),handle=el("suiteDockResize");let dockWidth=300,dockHidden=false,dockDrag=null;
- try{dockWidth=Math.max(245,Math.min(560,Number(localStorage.getItem("twitch.overlay.inspectorWidth"))||300));dockHidden=localStorage.getItem("twitch.overlay.inspectorHidden")==="true"}catch{}
+ const workspace=el("suiteVisual"),handle=el("suiteDockResize");let dockWidth=350,dockHidden=false,dockDrag=null;
+ try{dockWidth=Math.max(245,Math.min(560,Number(localStorage.getItem("twitch.overlay.inspectorWidth"))||350));dockHidden=localStorage.getItem("twitch.overlay.inspectorHidden")==="true"}catch{}
  function paintDock(){workspace.style.setProperty("--suite-inspector-width",dockWidth+"px");workspace.dataset.inspectorHidden=String(dockHidden);handle.setAttribute("aria-valuenow",String(dockWidth));el("suiteShowInspector").hidden=!dockHidden;fit()}
  function saveDock(){try{localStorage.setItem("twitch.overlay.inspectorWidth",String(dockWidth));localStorage.setItem("twitch.overlay.inspectorHidden",String(dockHidden))}catch{}}
  handle.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();handle.setPointerCapture(e.pointerId);dockDrag={x:e.clientX,w:dockWidth}};
