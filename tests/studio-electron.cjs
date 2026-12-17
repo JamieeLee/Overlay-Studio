@@ -164,6 +164,10 @@ app.whenReady().then(async()=>{
   check(OverlayModel.decode(files[1]).layers[0].id===first,"Inactive draft saved incorrectly");
   switchWorkspace("overlays");
   el("suiteTemplate").value="thumbnail";el("suiteNew").click();
+  const gridStyle=()=>getComputedStyle(el("suiteCanvas"),"::after");
+  el("suiteGrid").click();pick("suiteGridStep","32");el("suiteSnap").click();
+  check(gridStyle().pointerEvents==="none"&&gridStyle().backgroundSize.includes("32px")&&!el("suiteSnap").checked,"Grid cannot be used independently");
+  check(Math.abs(parseFloat(gridStyle().backgroundPosition)-parseFloat(getComputedStyle(el("suiteCanvasSpace")).getPropertyValue("--origin-x")))<.1,"Grid origin does not follow artwork");
   const grips=el("suiteCanvas").querySelectorAll("[data-side]");
   check(grips.length===9,"Missing text handles");
   const arcButton=document.querySelector('[data-arc="180"]');
@@ -176,6 +180,7 @@ app.whenReady().then(async()=>{
   el("suiteUndo").click();el("suiteUndo").click();check(!face(),"Undo curve failed");
   el("suiteRedo").click();el("suiteRedo").click();
   await window.overlaySuite.export();
+  check(!files[2].includes("--grid-step")&&!files[2].includes("suiteGrid"),"Editor grid leaked into output");
   const thumb=OverlayModel.decode(files[2]);
   check(thumb.output.width===1280&&thumb.output.height===720&&thumb.layers.at(-1).arc===180&&thumb.layers.at(-1).stretchX===150,"Thumbnail did not round trip");
   return [files[0],files[2]];

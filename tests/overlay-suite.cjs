@@ -46,11 +46,11 @@ console.log("Visual templates, layer ordering, validation, embedded project roun
 // Exercise the actual canvas gesture handlers without a native window.
 const pointerSource=read("js/overlay-suite.js");
 const pointerBlock=pointerSource.slice(pointerSource.indexOf("stage.onpointerdown="),pointerSource.indexOf(' document.addEventListener("keydown"'));
-const gesture=new Function("M","textLayer",`
+const gesture=new Function("M","textLayer","step",`
  const selectionBox={getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})};
  const l=textLayer||M.component("camera",{x:100,y:100}),node={dataset:{layerId:l.id},style:{}},stage={dataset:{},children:[node],setPointerCapture(id){this.captured=id}};
  let doc={...M.create("blank"),layers:[l]},selected=l.id,selectedPart="title",drag=null,busy=false,mode="visual",scale=.5,undo=[],redo=[];
- const partsOf=l=>M.partMap[l?.type]||[],el=()=>({checked:false}),select=(id,p="")=>{selected=id;selectedPart=p},paint=()=>{},paintSelection=()=>{},selectionGeometry=()=>{};
+ const partsOf=l=>M.partMap[l?.type]||[],el=()=>({checked:!!step,value:String(step)}),select=(id,p="")=>{selected=id;selectedPart=p},paint=()=>{},paintSelection=()=>{},selectionGeometry=()=>{};
  ${pointerBlock}
  const event=(x,y,part="title",pointerId=1,resize=false)=>({button:0,pointerId,clientX:x,clientY:y,preventDefault(){},target:{closest(q){return q==="[data-layer-id]"?node:q==="[data-suite-part]"&&part?{dataset:{suitePart:part}}:q==="[data-resize]"&&resize?{dataset:{resize:l.id,side:typeof resize==="string"?resize:"se"}}:null}}});
  return {stage,event,state:()=>({layer:doc.layers[0],selectedPart,undo:undo.length,dragging:stage.dataset.dragging}),lock:v=>doc.layers[0].locked=v,zoom:v=>scale};
@@ -125,3 +125,17 @@ assert.equal(M.layer("text",{arc:400}).arc,180);
 assert.equal(M.layer("text",{arc:-400}).arc,-180);
 assert.equal(M.layer("text").stretchX,100);
 console.log("Text scale, stretch, rotation and anchored rotated resize passed.");
+
+const gridTest=gesture(M,M.layer("rectangle",{x:5,y:7,w:100,h:80}),32);
+const pull=(altKey,side=false)=>{
+ const t=gridTest;
+ t.stage.onpointerdown(t.event(0,0,"",1,side));
+ t.stage.onpointermove({...t.event(20,30),altKey});
+ t.stage.onpointerup(t.event(20,30));
+ return t.state().layer;
+};
+assert.equal(pull(false).x,32);assert.equal(gridTest.state().layer.y,64);
+assert.equal(pull(true).x,72);assert.equal(gridTest.state().layer.y,124);
+const resized=pull(false,"se");
+assert.equal((resized.x+resized.w)%32,0);assert.equal((resized.y+resized.h)%32,0);
+console.log("Grid snapping, Alt override and off-grid resizing passed.");

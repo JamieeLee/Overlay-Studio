@@ -426,3 +426,13 @@ html[data-editor-chrome=shared][data-suite-workspace=overlays] #studioStatus #su
 #generalOverlayPanel .suiteArcTools button[aria-pressed=true]{background:#9eead6;color:#12232a}
 /* Curved lettering can extend outside its original straight text box. */
 #suiteCanvas .suite-edit-layer>.suiteArc{pointer-events:auto}
+#generalOverlayPanel #suiteGridStep{width:auto;height:26px;padding:2px 4px;font-size:11px}
+/* Editor-only guides sit above artwork and below selection handles. */
+#suiteCanvas[data-grid=true]::after{
+ content:"";position:absolute;inset:0;z-index:9999;pointer-events:none;
+ background-image:linear-gradient(to right,var(--grid-color) var(--grid-line),transparent var(--grid-line)),
+  linear-gradient(to bottom,var(--grid-color) var(--grid-line),transparent var(--grid-line));
+ background-size:var(--grid-step) var(--grid-step);
+ background-position:var(--origin-x) var(--origin-y);
+ opacity:.18;
+}

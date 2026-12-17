@@ -33,6 +33,23 @@
  }
  function remember(){undo.push(JSON.stringify(doc));if(undo.length>25)undo.shift();redo=[]}
  function select(id,part=""){if(testCanvas)stopMotion();selected=id;selectedPart=partsOf(current()).includes(part)?part:"";paintSelection();paintLayers();paintInspector()}
+ const gridToggle=el("suiteGrid"),gridStep=el("suiteGridStep"),snapToggle=el("suiteSnap");
+ const gridKey="studio.editor.grid.v1";
+ try{
+  const prefs=JSON.parse(localStorage.getItem(gridKey)||"{}");
+  gridToggle.checked=prefs.show===true;snapToggle.checked=prefs.snap!==false;
+  if([...gridStep.options].some(o=>o.value===prefs.step))gridStep.value=prefs.step;
+ }catch{}
+ function paintGrid(){
+  stage.dataset.grid=String(gridToggle.checked);
+  stage.style.setProperty("--grid-step",gridStep.value+"px");
+  stage.style.setProperty("--grid-line",Math.min(Number(gridStep.value)/4,1/scale)+"px");
+  stage.style.setProperty("--grid-color",["daylight","forest","neutral"].includes(stage.dataset.backdrop)?"#10223b":"#bbe7ff");
+ }
+ gridToggle.onchange=gridStep.onchange=snapToggle.onchange=()=>{
+  paintGrid();
+  try{localStorage.setItem(gridKey,JSON.stringify({show:gridToggle.checked,snap:snapToggle.checked,step:gridStep.value}))}catch{}
+ };
  let originX=0,originY=0,exactFrame=false;
  function fit(){
   if(space.hidden||mode!=="visual"||!well.clientWidth||!well.clientHeight)return;
@@ -44,7 +61,7 @@
   space.style.setProperty("--origin-y",originY+"px");
   el("suiteZoomOutput").setAttribute("aria-pressed",String(exactFrame));
   well.dataset.output=String(exactFrame);
-  scale=g.scale;el("suiteZoomReadout").textContent=zoomChoice?"":exactFrame?"Output":"Fit";if(document.activeElement!==el("suiteZoomValue"))el("suiteZoomValue").value=String(Math.round(scale*100));
+  scale=g.scale;paintGrid();el("suiteZoomReadout").textContent=zoomChoice?"":exactFrame?"Output":"Fit";if(document.activeElement!==el("suiteZoomValue"))el("suiteZoomValue").value=String(Math.round(scale*100));
   stage.style.width=g.w/scale+"px";stage.style.height=g.h/scale+"px";stage.style.transform="scale("+scale+")";
   space.style.width=g.w+"px";space.style.height=g.h+"px";
   if(testCanvas)Object.assign(testCanvas.style,{width:stage.style.width,height:stage.style.height,transform:stage.style.transform});
@@ -303,7 +320,7 @@
    stage.dataset.dragging=drag.resize?"resize":"move";
    paintSelection();
   }
-  const dx=sx/scale,dy=sy/scale,grid=el("suiteSnap").checked&&!e.altKey?8:1,round=n=>Math.round(n/grid)*grid;
+  const dx=sx/scale,dy=sy/scale,grid=el("suiteSnap").checked&&!e.altKey?Number(el("suiteGridStep").value):1,round=n=>Math.round(n/grid)*grid;
   const o=drag.original,side=drag.side;
   if(side==="rotate"){
    const angle=(x,y)=>Math.atan2(y-drag.cy,x-drag.cx)*180/Math.PI;
@@ -314,8 +331,15 @@
    const a=o.rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
    const u=side.includes("w")?-1:side.includes("e")?1:0,v=side.includes("n")?-1:side.includes("s")?1:0;
    const bound=n=>Math.max(8,Math.min(7680,n));
-   l.w=u?bound(round(o.w+u*(dx*c+dy*s))):o.w;
-   l.h=v?bound(round(o.h+v*(dy*c-dx*s))):o.h;
+   // Align the dragged edge to the same origin as the guides, even for an off-grid start.
+   const dimension=(start,size,dir,delta)=>{
+    if(!dir)return size;
+    if(o.rotation||grid===1)return bound(round(size+dir*delta));
+    const edge=start+(dir>0?size:0);
+    return bound(size+dir*(round(edge+delta)-edge));
+   };
+   l.w=dimension(o.x,o.w,u,dx*c+dy*s);
+   l.h=dimension(o.y,o.h,v,dy*c-dx*s);
    if(u&&v&&(l.type==="text"?!e.shiftKey:e.shiftKey)){
     const ratio=(l.w*o.w+l.h*o.h)/(o.w*o.w+o.h*o.h);
     const factor=Math.max(8/Math.min(o.w,o.h),Math.min(7680/Math.max(o.w,o.h),ratio));
@@ -735,7 +759,7 @@
  el("suiteZoomOutput").onclick=()=>zoom("canvas-fit-exact");
  function zoom(cmd){exactFrame=cmd==="canvas-fit-exact";if(cmd==="canvas-fit"||cmd==="canvas-fit-exact")zoomChoice=0;else if(cmd==="canvas-actual")zoomChoice=1;else zoomChoice=Math.max(.05,Math.min(4,(zoomChoice||scale)+(cmd==="canvas-in"?.05:-.05)));fit()}
  el("suiteZoomOut").onclick=()=>zoom("canvas-out");el("suiteZoomIn").onclick=()=>zoom("canvas-in");el("suiteZoomFit").onclick=()=>zoom("canvas-fit");el("suiteZoomValue").onchange=()=>{exactFrame=false;zoomChoice=Math.max(.05,Math.min(4,Number(el("suiteZoomValue").value)/100||1));fit()};
- el("suiteBackdrop").onchange=()=>{stage.dataset.backdrop=well.dataset.backdrop=el("suiteBackdrop").value};stage.dataset.backdrop=well.dataset.backdrop="midnight";
+ el("suiteBackdrop").onchange=()=>{stage.dataset.backdrop=well.dataset.backdrop=el("suiteBackdrop").value;paintGrid()};stage.dataset.backdrop=well.dataset.backdrop="midnight";
 
  function stopMotion(){
   scrubbing=false;
