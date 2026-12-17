@@ -395,3 +395,11 @@ html[data-editor-chrome=shared][data-suite-workspace=overlays] #studioStatus #su
 }
 .studio-desktop[data-editor-chrome=shared] #generalOverlayPanel .editorToolbar #suiteTemplate{width:218px;max-width:35vw}
 .studio-desktop[data-editor-chrome=shared] #generalOverlayPanel .editorToolbar #alertSeconds{width:62px}
+/* Typography is a single, predictable editor row. At narrow sizes it can
+   scroll horizontally instead of pushing the canvas and inspector down. */
+.studio-desktop[data-editor-chrome=shared] :is(#edit,#generalOverlayPanel) .editorTypography{
+ height:46px;min-height:46px;max-height:46px;flex:none;flex-wrap:nowrap;
+ overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+}
+.studio-desktop[data-editor-chrome=shared] :is(#edit,#generalOverlayPanel) .editorTypography>label{flex:0 0 auto;white-space:nowrap}
+.studio-desktop[data-editor-chrome=shared] :is(#edit,#generalOverlayPanel) .editorTypography .canvasHeader{height:28px;min-height:28px;padding:0;margin-block:0;white-space:nowrap}

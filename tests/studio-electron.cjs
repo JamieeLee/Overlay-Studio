@@ -10,7 +10,7 @@ app.whenReady().then(async()=>{
  const win=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{partition:'studio-smoke',sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
  const wc=win.webContents;
  wc.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:/^https?:/.test(d.url)}));
- wc.on('console-message',(_e,info)=>{if(info.level==='error')console.error(info.message);else if(info?.message?.startsWith?.('Editor geometry'))console.log(info.message)});
+ wc.on('console-message',event=>{if(event.level==='error')console.error(event.message);else if(event.message?.startsWith('Editor geometry'))console.log(event.message)});
  await win.loadFile(path.join(__dirname,'../Setup.html'));
  const html=await wc.executeJavaScript(`(async()=>{
   const check=(ok,msg)=>{if(!ok)throw Error(msg)};
@@ -49,9 +49,9 @@ app.whenReady().then(async()=>{
   await frame();
   check(Math.abs(fontWidth("font")-fontSize)<2,"Marquee font size differs");
   check(el("saveProject").parentElement===el("marqueeToolbar"),"Marquee save control stayed in navigation");
-  console.log("Editor geometry",JSON.stringify({visual:{fontTop,typeTop,toolbarTop:toolbarTop.top,toolbarHeight:toolbarTop.height,dockTop},marquee:{fontTop:rect("font").top,typeTop:el("edit").querySelector(".editorTypography").getBoundingClientRect().top,toolbarTop:rect("marqueeToolbar").top,toolbarHeight:rect("marqueeToolbar").height,dockTop:rect("live").top}}));
+  const geometry=JSON.stringify({visual:{fontTop,typeTop,toolbarTop:toolbarTop.top,toolbarHeight:toolbarTop.height,dockTop},marquee:{fontTop:rect("font").top,typeTop:el("edit").querySelector(".editorTypography").getBoundingClientRect().top,toolbarTop:rect("marqueeToolbar").top,toolbarHeight:rect("marqueeToolbar").height,dockTop:rect("live").top}});console.log("Editor geometry",geometry);
   check(Math.abs(rect("font").top-fontTop)<=3,"Typography row jumped: "+fontTop+" vs "+rect("font").top);
-  check(Math.abs(rect("live").top-dockTop)<=8,"Marquee dock and layered dock begin at different heights");
+  check(Math.abs(rect("live").top-dockTop)<=3,"Marquee dock and layered dock begin at different heights: "+geometry);
   el("marqueeFontBrowse").click();
   check(el("suiteFontDialog").open,"Marquee font browser did not open");
   el("suiteFontClose").click();
