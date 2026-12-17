@@ -1,5 +1,5 @@
 // Versioned visual overlay document. No DOM or filesystem access in model helpers.
-const OverlayModel=(()=>{
+function createOverlayModel(){
  const clamp=(n,min,max,fallback=min)=>Number.isFinite(Number(n))?Math.max(min,Math.min(max,Number(n))):fallback;
  const color=(v,f="#ffffff")=>/^#[0-9a-f]{6}$/i.test(v)?v:f;
  const str=(v,n=120)=>typeof v==="string"?v.slice(0,n):"";
@@ -39,10 +39,32 @@ const OverlayModel=(()=>{
   if(!a||!types.includes(a.type))throw Error("Unknown layer type");
   return {id:str(a.id,100)||id(),type:a.type,name:str(a.name)||"Layer",x:clamp(a.x,-7680,7680,0),y:clamp(a.y,-7680,7680,0),w:clamp(a.w,8,7680,360),h:clamp(a.h,8,7680,160),rotation:clamp(a.rotation,-360,360,0),opacity:clamp(a.opacity,0,100,100),visible:a.visible!==false,locked:a.locked===true,fill:color(a.fill,"#24243b"),stroke:color(a.stroke,"#a970ff"),border:clamp(a.border,0,100,0),radius:clamp(a.radius,0,1000,8),text:str(a.text,500),font:str(a.font,100)||"Arial",size:clamp(a.size,8,500,64),weight:["400","700","900"].includes(a.weight)?a.weight:"700",align:["left","center","right"].includes(a.align)?a.align:"center",material:materials.includes(a.material)?a.material:"classic",source:image(a.source),subtitle:str(a.subtitle,160),value:str(a.value,40),target:str(a.target,40),right:str(a.right,80),rightValue:str(a.rightValue,40),accent:color(a.accent,color(a.stroke,"#a970ff")),ink:color(a.ink,"#ffffff"),style:["classic","glass","neon","gold","carbon","ice","ocean","molten","chrome","minimal"].includes(a.style)?a.style:"classic",progress:clamp(a.progress,0,100,50),layout:["standard","compact","round","wide"].includes(a.layout)?a.layout:"standard",parts:normalizeParts(a.type,a.parts),imageFit:["contain","cover","fill"].includes(a.imageFit)?a.imageFit:"contain",imageX:clamp(a.imageX,0,100,50),imageY:clamp(a.imageY,0,100,50),effects:normalizeEffects(a.effects),slant:a.slant==="italic"?"italic":"normal",motion:normalizeMotion(a.motion)};
  }
+ const triggers={
+  follow:["New follower","channel.follow","moderator:read:followers","followed!"],
+  subscribe:["New subscriber","channel.subscribe","channel:read:subscriptions","subscribed!"],
+  resub:["Resubscription message","channel.subscription.message","channel:read:subscriptions","subscribed for {amount} months!"],
+  gift:["Gift subscriptions","channel.subscription.gift","channel:read:subscriptions","gifted {amount} subs!"],
+  cheer:["Bits","channel.cheer","bits:read","cheered {amount} bits!"],
+  raid:["Incoming raid","channel.raid","","raided with {amount} viewers!"],
+  ad:["Twitch ad break","channel.ad_break.begin","channel:read:ads","Ad break · {amount} seconds"]
+ };
+ function normalizeAlert(a){
+  if(!a||!Object.hasOwn(triggers,a.type))return null;
+  return {type:a.type,seconds:clamp(a.seconds,1,60,6),client:/^[a-z0-9]{5,100}$/i.test(str(a.client))?a.client:""};
+ }
+ function frames(raw){
+  const unique=new Map();
+  if(Array.isArray(raw))for(const f of raw.slice(0,60)){
+   if(!f)continue;
+   const time=Math.round(clamp(f.time,0,60,0)*100)/100;
+   unique.set(time,{time,x:clamp(f.x,-7680,7680,0),y:clamp(f.y,-4320,4320,0),scale:clamp(f.scale,0,500,100),angle:clamp(f.angle,-1080,1080,0),opacity:clamp(f.opacity,0,100,100)});
+  }
+  return [...unique.values()].sort((a,b)=>a.time-b.time);
+ }
  function normalize(doc){
   if(!doc||doc.version!==1||!Array.isArray(doc.layers)||doc.layers.length>100)throw Error("Unsupported overlay project");
   const seen=new Set(),layers=doc.layers.map(a=>{const l=normalizeLayer(a);if(seen.has(l.id))l.id=id();seen.add(l.id);return l});
-  return {version:1,name:str(doc.name)||"Untitled overlay",width:clamp(doc.width,160,3840,1920),height:clamp(doc.height,90,2160,1080),purpose:["stream","channel","social"].includes(doc.purpose)?doc.purpose:"stream",output:output(doc.output),layers};
+  return {version:1,sourceId:/^[a-z0-9-]{8,80}$/i.test(str(doc.sourceId))?doc.sourceId:id(),alert:normalizeAlert(doc.alert),name:str(doc.name)||"Untitled overlay",width:clamp(doc.width,160,3840,1920),height:clamp(doc.height,90,2160,1080),purpose:["stream","channel","social"].includes(doc.purpose)?doc.purpose:"stream",output:output(doc.output),layers};
  }
  function output(o={}){
   return {width:Math.round(clamp(o?.width,160,7680,1920)),height:Math.round(clamp(o?.height,90,4320,1080)),fit:o?.fit==="stretch"?"stretch":"fit"};
@@ -92,7 +114,7 @@ const OverlayModel=(()=>{
  ].map(([key,category,type,name,props])=>({key,category:category==="Screens"?"Stream screens":["Frames","Labels","Widgets"].includes(category)?"Live stream":category,type,name,props,purpose:category==="Channel graphics"?"channel":category==="Social media"?"social":"stream"}));
  function preset(key,props={}){const p=catalog.find(x=>x.key===key);if(!p)throw Error("Unknown preset");return component(p.type,{...p.props,name:p.name,...props})}
  function normalizeMotion(m={}){
-  return {kind:["static","scroll","float","sway"].includes(m?.kind)?m.kind:"static",direction:["left","right","up","down"].includes(m?.direction)?m.direction:"left",seconds:clamp(m?.seconds,.5,300,12),entrance:["none","fade","zoom"].includes(m?.entrance)?m.entrance:"none",exit:["none","fade","zoom"].includes(m?.exit)?m.exit:"none",transition:clamp(m?.transition,.1,10,.6),hold:clamp(m?.hold,0,3600,0)};
+  return {frames:frames(m?.frames),kind:["static","scroll","float","sway"].includes(m?.kind)?m.kind:"static",direction:["left","right","up","down"].includes(m?.direction)?m.direction:"left",seconds:clamp(m?.seconds,.5,300,12),entrance:["none","fade","zoom"].includes(m?.entrance)?m.entrance:"none",exit:["none","fade","zoom"].includes(m?.exit)?m.exit:"none",transition:clamp(m?.transition,.1,10,.6),hold:clamp(m?.hold,0,3600,0)};
  }
  function place(l,width,height,anchor,padding=0){
   const [x,y]=anchor.split("-");if(!["left","center","right"].includes(x)||!["top","middle","bottom"].includes(y))return l;
@@ -109,7 +131,15 @@ const OverlayModel=(()=>{
   const d={version:1,name:"Untitled overlay",width:1920,height:1080,layers:[]},add=(t,p)=>d.layers.push(layer(t,p));
   const bg=(fill="#131321")=>add("rectangle",{name:"Background",x:0,y:0,w:1920,h:1080,fill,radius:0,locked:true});
   const text=(text,x,y,w,h,size,extra={})=>add("text",{name:text,text,x,y,w,h,size,fill:"#ffffff",...extra});
-  if(kind==="gaming"){
+  if(kind.startsWith("alert-")&&Object.hasOwn(triggers,kind.slice(6))){
+   const type=kind.slice(6);
+   d.alert=normalizeAlert({type});d.name=triggers[type][0];
+   const motion={entrance:"zoom",transition:.35};
+   add("rectangle",{name:"Alert panel",x:490,y:393,w:940,h:294,fill:"#171629",radius:32,border:3,stroke:"#8475ff",motion});
+   add("rectangle",{name:"Accent",x:540,y:447,w:9,h:186,fill:"#72f5cf",motion});
+   text(type==="ad"?"{channel}":"{user}",565,433,825,106,70,{name:"Display name",fill:"#72f5cf",motion});
+   text(triggers[type][3],565,545,825,86,42,{name:"Event text",motion});
+  }else if(kind==="gaming"){
    d.layers.push(component("banner",{x:400,y:20,w:1120,h:76,text:"YOUR CHANNEL",style:"carbon",size:36}),component("camera",{x:1390,y:760,w:480,h:270}),component("social",{x:1390,y:1030,w:480,h:42,text:"@YourChannel",subtitle:"",size:25}));
    d.name="Gaming overlay";
   }else if(kind==="lower"){d.layers.push(component("lowerthird",{x:80,y:820}));d.name="Lower third"}
@@ -126,6 +156,7 @@ const OverlayModel=(()=>{
  function move(doc,id,delta){const i=doc.layers.findIndex(l=>l.id===id),j=i+delta;if(i<0||j<0||j>=doc.layers.length)return false;const [l]=doc.layers.splice(i,1);doc.layers.splice(j,0,l);return true}
  function encode(doc){return JSON.stringify(normalize(doc)).replace(/</g,"\\u003c")}
  function decode(html){const m=html.match(/<script type="application\/json" id="twitch-overlay-project">([\s\S]*?)<\/script>/);if(!m)return null;try{return normalize(JSON.parse(m[1]))}catch{return null}}
- return {create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
-})();
+ return {triggers,normalizeAlert,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
+}
+const OverlayModel=createOverlayModel();
 if(typeof module!=="undefined"&&module.exports)module.exports=OverlayModel;

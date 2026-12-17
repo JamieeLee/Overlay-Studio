@@ -39,10 +39,26 @@ Run the installer and open **Overlay Studio** from the Start menu. OBS Studio is
 
 To revise an existing design, select **Open HTML** and choose its saved HTML file. Confirm replacement only when you intend to update that file. Preserve an HTML copy even when exporting still images.
 
+## Alerts and motion (nightly)
+
+Choose **Alerts & ads** for a new Twitch alert, to attach an event to the open design, or to open the existing Ad Designer. Visual alerts share the Design Studio canvas, layers, materials and effects. Choose follow, subscription, resubscription message, gift, cheer, incoming raid or ad break. The ad-break alert is a timed graphic. Use Ad Designer for a synchronized countdown.
+
+- Use `{user}`, `{channel}`, `{amount}` and `{message}` in text. Amount represents viewers, months, gifts, Bits or ad seconds according to the event. Only use the message field if you want viewer text shown on stream.
+- **Test alert** plays sample data locally. **Test in OBS** requires the OBS WebSocket connection. Save and drag the blank preview source into a private preview scene once to project unsaved drafts, or target the matching saved HTML. Tests broadcast design data to OBS browser sources and can appear on air. Use trusted sources. Copies of the same design share a test ID.
+- For live events, supply a public Twitch app Client ID, save HTML, then add it to OBS as a Browser source. **While off air**, choose **Interact** and double-click the source. The code is visible on the output. Sign in as the broadcaster at https://www.twitch.tv/activate. Press Escape to hide the prompt. Repeat if the login expires or the event changes. Grants stay in OBS browser storage. A blank Client ID provides test mode only.
+- Each live alert HTML opens its own Twitch EventSub connection. Twitch limits simultaneous connections and subscriptions. Keep only the sources you need active. Tests and live events require the source to be loaded. Studio can close after setup.
+- Choose a layer and open **Properties → Position & motion → Layer keyframes**. Set a time, offsets, scale, rotation and opacity. Set another time to animate between poses. Select a time to edit or delete it. Keyframes override motion presets on that layer and hold the final pose.
+
+### Projects and media (nightly)
+
+Choose **Project folder** to create or select a shared default save location and reopen visual HTML files. Save each design as HTML to retain its layers, embedded images, keyframes and event settings. The folder lists up to 100 HTML files. The separate ad marquee retains its own linked path.
+
+PNG, WebP and JPEG are stills. For silent animated exports, install FFmpeg on PATH and restart Studio. Choose WebM (VP9) or MOV (ProRes 4444) for alpha, GIF for limited transparency, or MP4, MKV, TS, FLV or AVI for opaque clips. Codec availability depends on your FFmpeg build and OBS installation. Choose even dimensions up to 4K, 1–60 seconds and 15, 30 or 60 fps. Rendering may take several minutes. Web Animation keyframes are sampled per frame; embedded GIFs and script-driven effects may follow real time. Use an OBS Media source for clips. Rendered media uses sample alert text and cannot receive live events.
+
 ## Set up an ad marquee
 
 1. Open **Settings → Connections & ad setup → Add to OBS** to create a marquee, or **Overlay file** to import one.
-2. Use **Ad Designer** to customize the message and appearance, then save the marquee.
+2. Use **Alerts & ads → Ad Designer** to customize the message and appearance, then save the marquee.
 3. Add the saved HTML to OBS as a local Browser source.
 4. For automatic ad detection, follow the authorization instructions under **Settings → Connections & ad setup → Twitch** using a Twitch application client ID.
 5. Configure **OBS WebSocket** in the same settings area to enable live testing.

@@ -225,3 +225,22 @@ html[data-suite-workspace=overlays] #adInstallShortcut{display:none!important}
 #generalOverlayPanel .suiteQuickGallery button i{pointer-events:none}
 #generalOverlayPanel .suiteArtboard[data-backdrop=transparent]{background-color:#252630;background-image:conic-gradient(#30313b 25%,#252630 0 50%,#30313b 0 75%,#252630 0);background-size:32px 32px}
 #prefsConnections #studioConnectionPanel article[hidden]{display:none!important}
+
+/* Shared sheets for design, notification and project actions. */
+.studioSheet{width:min(500px,92vw);max-height:88vh;overflow:auto;padding:18px;background:#202130;color:#efedf5;border:1px solid #535469;border-radius:9px}
+.studioSheet::backdrop{background:#05050bbd}
+.studioSheet .suiteDockTitle{display:flex;align-items:center;justify-content:space-between;padding:0;margin:0 0 12px}
+.studioSheet h2{font-size:18px;margin:0}
+.studioSheet p,#clipOptions p,#formatHint{color:#c4c4d6;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.studioSheet label{display:grid;gap:5px;font-size:12px;margin-top:10px}
+.studioSheet :is(input,select){width:100%}
+.studioSheet hr{border:0;border-top:1px solid #454659;margin:16px 0}
+.alertChoices{display:grid;grid-template-columns:1fr 106px;gap:12px}
+#frameTrack,#folderItems{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+#folderItems{flex-direction:column;align-items:stretch}
+#folderItems button{text-align:left;overflow-wrap:anywhere}
+#generalOverlayPanel #editAlert,#workspaceNav #openAlerts[aria-pressed=true]{color:#85f1d6;border-color:#4f988b}
+#generalOverlayPanel .suiteCanvasActions{flex-wrap:wrap;height:auto}
+#keyframeEditor summary{cursor:pointer;font-size:12px;font-weight:600;padding:8px 0}
+#keyframeEditor .actions{gap:5px;flex-wrap:wrap}
+#suiteExportDialog{max-height:90vh;overflow:auto}

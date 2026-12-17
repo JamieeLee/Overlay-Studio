@@ -5,6 +5,7 @@
  const M=OverlayModel,field=el("suiteCode"),preview=el("suitePreview"),status=el("suiteStatus"),stage=el("suiteCanvas"),well=el("suiteCanvasWell"),space=el("suiteCanvasSpace"),limit=2*1024*1024;
  const props=[...document.querySelectorAll("[data-suite-prop]")],alignButtons=[...document.querySelectorAll("[data-suite-align]")],addButtons=[...document.querySelectorAll("[data-suite-add]")];
  const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; media-src data:; form-action \'none\'; base-uri \'none\'; frame-src \'none\'; object-src \'none\'">';
+ let alertTimer,testCanvas;
  let doc=M.create(),mode="visual",selected=null,name="Overlay Studio.html",busy=false,newDraft=false,scale=1,drag=null,undo=[],redo=[],selectionBox=null,resizeBox=null;
  const snap=()=>JSON.stringify({mode,doc,raw:mode==="custom"?field.value:""});
  let baseline=snap(),savedFile=null,selectedPart="",inspectorTab="properties",zoomChoice=0,motionPreview=[];
@@ -20,7 +21,12 @@
  const current=()=>doc.layers.find(l=>l.id===selected);
  const note=t=>{status.textContent=t};
  function actions(){
-  const obsFile=!!savedFile&&savedFile.purpose==="stream";el("suiteDragQuick").hidden=!obsFile;el("suiteRevealQuick").hidden=!savedFile;el("suiteRevealQuick").disabled=busy||!savedFile;el("suiteDragQuick").disabled=!obsFile||busy;el("suiteDragSaved").disabled=!obsFile||busy;el("suiteRevealSaved").disabled=!obsFile||busy; el("suiteInstallNote").textContent=obsFile?(savedFile.name+" · "+(savedFile.kind==="html"?"Browser source":"Image source")+(savedFile.width?" · "+savedFile.width+" × "+savedFile.height:"")+(dirty()?" · Unsaved changes are not in this file.":"")+". Drag into the OBS Sources panel."):"Design and save an overlay first, then drag the saved file into OBS.";
+  el("suiteProjectOBS").disabled=busy||!doc.layers.length;
+  el("folderOpen").disabled=busy;
+  el("editAlert").hidden=!doc.alert;
+  el("editAlert").textContent=doc.alert?M.triggers[doc.alert.type][0]+" · "+doc.alert.seconds+"s":"";
+  el("suiteMotionPreview").textContent=doc.alert?"Test alert":"Preview motion";
+  const obsFile=!!savedFile&&savedFile.purpose==="stream";el("suiteDragQuick").hidden=!obsFile;el("suiteRevealQuick").hidden=!savedFile;el("suiteRevealQuick").disabled=busy||!savedFile;el("suiteDragQuick").disabled=!obsFile||busy;el("suiteDragSaved").disabled=!obsFile||busy;el("suiteRevealSaved").disabled=!obsFile||busy; el("suiteInstallNote").textContent=obsFile?(savedFile.name+" · "+(savedFile.kind==="html"?"Browser source":isClip(savedFile.kind)?"Media source":"Image source")+(savedFile.width?" · "+savedFile.width+" × "+savedFile.height:"")+(dirty()?" · Unsaved changes are not in this file.":"")+". Drag into the OBS Sources panel."):"Design and save an overlay first, then drag the saved file into OBS.";
   el("suiteExport").dataset.ready=String(dirty()&&!busy);el("suiteDiscard").disabled=!dirty()||busy;el("suiteExport").disabled=busy||(mode==="custom"&&!field.value.trim());
   for(const id of ["suiteNew","suiteOpen","suiteMode","suiteTemplate","suiteAddImage"])el(id).disabled=busy;for(const card of el("suiteComponents").children)card.disabled=busy;
   field.readOnly=busy;el("suiteUndo").disabled=busy||mode!=="visual"||!undo.length;el("suiteRedo").disabled=busy||mode!=="visual"||!redo.length;
@@ -32,6 +38,7 @@
   scale=zoomChoice||Math.max(.02,Math.min((well.clientWidth-24)/doc.width,(well.clientHeight-24)/doc.height));el("suiteZoomReadout").textContent=zoomChoice?"":"Fit";if(document.activeElement!==el("suiteZoomValue"))el("suiteZoomValue").value=String(Math.round(scale*100));
   stage.style.width=doc.width+"px";stage.style.height=doc.height+"px";stage.style.transform="scale("+scale+")";
   space.style.width=(doc.width*scale)+"px";space.style.height=(doc.height*scale)+"px";
+  if(testCanvas)Object.assign(testCanvas.style,{width:stage.style.width,height:stage.style.height,transform:stage.style.transform});
   if(selectionBox)selectionGeometry();
  }
  function selectionGeometry(){
@@ -47,7 +54,7 @@
   stage.append(selectionBox);selectionGeometry();
  }
  function paintCanvas(){
-  stopMotion();renderOverlayDocument(stage,doc,true);
+  stopMotion();renderOverlayDocument(stage,eventDesign(doc,alertSample(doc.alert?.type)),true);
   for(const node of stage.children){const l=doc.layers.find(a=>a.id===node.dataset.layerId);if(l)node.dataset.locked=String(l.locked)}
   selectionBox=null;resizeBox=null;paintSelection();fit();
  }
@@ -132,7 +139,7 @@
   if(!html.trim()||new Blob([html]).size>limit){note("Choose nonempty HTML under 2 MB. Reduce embedded image sizes if needed.");return false}
   busy=true;paint("Exporting…");
   try{
-   if(window.studioDesktop?.exportOverlay){const saved=await window.studioDesktop.exportOverlay(name,html,format,mode==="visual"?doc.output:null);if(!saved){note("Save cancelled.");return false}
+   if(window.studioDesktop?.exportOverlay){const saved=await window.studioDesktop.exportOverlay(name,html,format,mode==="visual"?{...doc.output,seconds:Number(el("clipSeconds").value),fps:Number(el("clipRate").value)}:null,projectFolder?.id);if(!saved){note("Save cancelled.");return false}
     savedFile={...saved,purpose:doc.purpose};if(format==="html"){baseline=snap();newDraft=false;name=mode==="visual"?saved.name:saved.name.replace(/\.html?$/i,"-edited.html")}
     note("Saved "+saved.name+(doc.purpose==="stream"?" · Drag to OBS":"")+(format!=="html"?" · Save HTML separately to retain editable layers.":""));return format==="html"}
    const a=document.createElement("a"),url=URL.createObjectURL(new Blob([html],{type:"text/html"}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);note("Download requested. Verify the file before closing.");return false;
@@ -278,11 +285,145 @@
  for(const b of document.querySelectorAll(".suiteFontBrowse"))b.onclick=async()=>{fontTarget=b.parentElement.querySelector("input");if(fontTarget.disabled||busy)return;fontSearch.value="";paintFonts();fontDialog.showModal();fontSearch.focus();await refreshFontFamilies();paintFonts()};
  fontSearch.oninput=paintFonts;el("suiteFontRefresh").onclick=async()=>{el("suiteFontCount").textContent="Reading installed fonts…";await refreshFontFamilies();paintFonts()};el("suiteFontClose").onclick=()=>fontDialog.close();
  const outputDialog=el("suiteExportDialog"),purpose=el("suitePurpose"),res=el("suiteResolution"),ow=el("suiteOutputWidth"),oh=el("suiteOutputHeight"),of=el("suiteOutputFit");
+ const alertDialog=el("alertsDialog"),trigger=el("alertType"),client=el("alertClient"),seconds=el("alertSeconds");
+ for(const [key,[label]] of Object.entries(M.triggers))trigger.add(new Option(label,key));
+ trigger.onchange=()=>{
+  const scope=M.triggers[trigger.value][2];
+  el("alertScope").textContent=scope?"Live access requests "+scope+".":"Live raids require a signed-in broadcaster.";
+ };
+ el("openAlerts").onclick=el("editAlert").onclick=()=>{
+  trigger.value=doc.alert?.type||"follow";seconds.value=doc.alert?.seconds||6;
+  client.value=doc.alert?.client??(imported?.client||el("client").value||"");
+  trigger.onchange();el("alertApply").disabled=busy||mode!=="visual"||!doc.layers.length;
+  el("alertApply").textContent=doc.alert?"Update alert":"Use current design";
+  el("alertRemove").hidden=!doc.alert||mode!=="visual";el("alertNew").disabled=busy;
+  alertDialog.showModal();
+ };
+ el("alertsClose").onclick=()=>alertDialog.close();
+ alertDialog.querySelector("[data-workspace]").addEventListener("click",()=>alertDialog.close());
+ function configureAlert(fresh){
+  if(busy)return;
+  const value=client.value.trim();
+  client.setCustomValidity(value&&!/^[a-z0-9]{5,100}$/i.test(value)?"Enter a public Client ID or leave this blank.":"");
+  seconds.required=true;seconds.step="any";
+  if(!client.reportValidity()||!seconds.reportValidity())return;
+  const alert=M.normalizeAlert({type:trigger.value,seconds:seconds.value,client:value});
+  if(fresh){
+   if(!replaceAllowed())return;
+   doc=M.create("alert-"+alert.type);doc.alert=alert;mode="visual";savedFile=null;
+   selected=doc.layers.at(-1).id;selectedPart="";undo=[];redo=[];zoomChoice=0;
+   name=doc.name+".html";baseline=snap();newDraft=true;paint("Alert ready. Edit text and motion, then test it.");
+  }else change(()=>{doc.alert=alert;doc.purpose="stream"},"Alert settings updated. Save HTML to update live behavior.");
+  alertDialog.close();switchWorkspace("overlays");
+ }
+ el("alertNew").onclick=()=>configureAlert(true);el("alertApply").onclick=()=>configureAlert(false);
+ el("alertRemove").onclick=()=>{change(()=>{doc.alert=null},"Event removed. Check text placeholders before saving.");alertDialog.close();switchWorkspace("overlays")};
+
+ let projectFolder=null;
+ try{projectFolder=JSON.parse(localStorage.getItem("studio.designFolder")||"null")}catch{}
+ const folders=el("projectFolderDialog"),folderList=el("folderItems");
+ async function showFolder(){
+  if(!folders.open)folders.showModal();
+  folderList.replaceChildren();
+  const folder=projectFolder;
+  el("folderLocation").textContent=folder?.path||"Default export folder";
+  try{
+   const files=await window.studioDesktop.list((folder||await window.studioDesktop.defaultFolder()).id);
+   if(projectFolder!==folder)return;
+   for(const file of files.sort((a,b)=>a.name.localeCompare(b.name))){
+    folderList.append(button(file.name,"alt",async()=>{
+     if(!replaceAllowed())return;
+     try{
+      const {text}=await window.studioDesktop.read(file.id);
+      if(!M.decode(text))throw Error("Choose a visual design. Open ad marquees through Ad Designer.");
+      folders.close();await importFile(new File([text],file.name,{type:"text/html"}));
+     }catch(e){el("folderLocation").textContent=e.message}
+    }));
+   }
+   if(!files.length)folderList.textContent="No HTML designs yet.";
+  }catch(e){el("folderLocation").textContent=e.message}
+ }
+ el("folderOpen").hidden=!window.studioDesktop;
+ el("folderOpen").onclick=showFolder;el("folderClose").onclick=()=>folders.close();
+ el("folderChoose").onclick=async()=>{
+  try{
+   const folder=await window.studioDesktop.pick("directory",projectFolder?.id);
+   if(folder){projectFolder=folder;localStorage.setItem("studio.designFolder",JSON.stringify(folder));await showFolder()}
+  }catch(e){el("folderLocation").textContent=e.message}
+ };
+ el("folderReset").onclick=()=>{projectFolder=null;localStorage.removeItem("studio.designFolder");void showFolder()};
+
+ const frameInputs=[...document.querySelectorAll("[data-frame]")];
+ let frameLayer=null;
+ function loadFrame(f){
+  for(const input of frameInputs)input.value=f?.[input.dataset.frame]??input.defaultValue;
+ }
+ function paintFrames(l){
+  const locked=busy||!l||l.locked||!!selectedPart;
+  if(l?.id!==frameLayer){frameLayer=l?.id;loadFrame(null)}
+  const track=el("frameTrack");track.replaceChildren();
+  for(const f of l?.motion.frames||[])track.append(button(f.time+"s","alt",()=>loadFrame(f),"Load keyframe at "+f.time+" seconds"));
+  for(const input of frameInputs)input.disabled=locked;
+  el("setFrame").disabled=locked;el("removeFrame").disabled=locked||!l.motion.frames.length;
+ }
+ function editFrame(remove){
+  const l=current();if(!l||busy||l.locked||selectedPart)return;
+  const frame={};
+  for(const input of frameInputs){input.required=true;if(!input.reportValidity())return;frame[input.dataset.frame]=Number(input.value)}
+  const frames=l.motion.frames.filter(f=>f.time!==frame.time);
+  if(remove&&frames.length===l.motion.frames.length)return note("Select an existing keyframe time to delete.");
+  if(!remove&&frames.length>=60)return note("Use up to 60 keyframes per layer.");
+  if(!remove)frames.push(frame);
+  change(()=>{l.motion=M.normalizeMotion({...l.motion,frames})},remove?"Keyframe deleted.":"Keyframe saved at "+frame.time+"s.");
+ }
+ el("setFrame").onclick=()=>editFrame(false);el("removeFrame").onclick=()=>editFrame(true);
+ const testSheet=el("projectTestDialog"),result=el("testResult");
+ let receiverFile=null;
+ const receiverKey="studio.previewReceiver";
+ function receiverId(){
+  let id=localStorage.getItem(receiverKey);
+  if(!id){id=crypto.randomUUID();localStorage.setItem(receiverKey,id)}
+  return id;
+ }
+ el("suiteProjectOBS").onclick=()=>{
+  result.textContent="";el("testReceiver").disabled=!localStorage.getItem(receiverKey);
+  testSheet.showModal();
+ };
+ el("closeProjectTest").onclick=()=>testSheet.close();
+ el("createReceiver").onclick=async()=>{
+  try{
+   const receiver=M.create();receiver.name="OBS draft preview";receiver.sourceId=receiverId();
+   const file=await window.studioDesktop.exportOverlay(receiver.name+".html",exportVisualOverlay(receiver),"html",receiver.output,projectFolder?.id);
+   if(!file)return;
+   receiverFile=file;el("dragReceiver").hidden=false;el("testReceiver").disabled=false;
+   result.textContent="Drag "+file.name+" to OBS as a Browser source.";
+  }catch(e){result.textContent=e.message}
+ };
+ el("dragReceiver").ondragstart=e=>{e.preventDefault();if(receiverFile)window.studioDesktop.dragOverlay(receiverFile.id)};
+ el("testReceiver").onclick=()=>sendDraft(receiverId());
+ el("testMatching").onclick=()=>sendDraft(doc.sourceId);
+ async function sendDraft(target){
+  if(busy||mode!=="visual")return;
+  try{
+   const draft=M.normalize(doc);
+   if(draft.alert)draft.alert.client="";
+   if(new Blob([JSON.stringify(draft)]).size>2*1024*1024)throw Error("Reduce image sizes before testing.");
+   result.textContent="Sending…";
+   await enqueueOBS(()=>obsEmit("OverlayStudioPreview",{design:draft},target));
+   result.textContent="Test sent for "+(draft.alert?.seconds||10)+" seconds. OBS does not confirm visibility.";
+  }catch(e){result.textContent="OBS test failed: "+e.message}
+ }
+ const isClip=format=>["webm","mov","gif","mp4","mkv","avi","flv","ts"].includes(format);
+ function formatChanged(){
+  el("clipOptions").hidden=!isClip(fmt.value);
+  el("formatHint").textContent=fmt.value==="html"?"":(doc.alert?"Renders a sample alert. Live events require HTML. ":"")+"Save HTML separately to retain editable layers.";
+ }
+ fmt.onchange=formatChanged;
  function paintOutputNote(){const x=Number(ow.value),y=Number(oh.value);el("suiteOutputNote").textContent=Math.abs(x/y-doc.width/doc.height)>.01?"Different aspect ratio: Fit preserves proportions with transparent margins; Stretch fills the output and may distort artwork.":"Same aspect ratio: artwork scales proportionally without rebuilding."}
- function showOutput(){if(busy)return;purpose.value=doc.purpose;fmt.value=doc.purpose==="stream"||!window.studioDesktop?"html":"png";fmt.disabled=!window.studioDesktop;const o=doc.output;ow.value=o.width;oh.value=o.height;of.value=o.fit;const v=o.width+"x"+o.height;res.value=[...res.options].some(a=>a.value===v)?v:"custom";paintOutputNote();outputDialog.showModal()}
+ function showOutput(){if(busy)return;purpose.value=doc.purpose;fmt.value=doc.purpose==="stream"||!window.studioDesktop?"html":"png";fmt.disabled=!window.studioDesktop;const o=doc.output;ow.value=o.width;oh.value=o.height;of.value=o.fit;const v=o.width+"x"+o.height;res.value=[...res.options].some(a=>a.value===v)?v:"custom";el("clipSeconds").value=doc.alert?.seconds||6;formatChanged();paintOutputNote();outputDialog.showModal()}
  function applyOutput(){const x=Number(ow.value),y=Number(oh.value);if(!Number.isInteger(x)||!Number.isInteger(y)||x<160||x>7680||y<90||y>4320){el("suiteOutputNote").textContent="Enter a supported integer resolution (160–7680 × 90–4320).";return false}const next=M.output({width:x,height:y,fit:of.value});if(JSON.stringify(next)!==JSON.stringify(doc.output)||purpose.value!==doc.purpose){remember();doc.output=next;doc.purpose=purpose.value;paint("Output settings updated.")}return true}
- purpose.onchange=()=>{if(window.studioDesktop)fmt.value=purpose.value==="stream"?"html":"png"};res.onchange=()=>{if(res.value!=="custom"){const [x,y]=res.value.split("x");ow.value=x;oh.value=y}paintOutputNote()};ow.oninput=oh.oninput=()=>{res.value="custom";paintOutputNote()};of.onchange=paintOutputNote;
- el("suiteOutputSettings").onclick=showOutput;el("suiteOutputCancel").onclick=()=>outputDialog.close();el("suiteOutputApply").onclick=()=>{if(applyOutput())outputDialog.close()};el("suiteExportConfirm").onclick=()=>{if(applyOutput()){const format=fmt.value;outputDialog.close();void exportHTML(format)}};
+ purpose.onchange=()=>{if(window.studioDesktop)fmt.value=purpose.value==="stream"?"html":"png";formatChanged()};res.onchange=()=>{if(res.value!=="custom"){const [x,y]=res.value.split("x");ow.value=x;oh.value=y}paintOutputNote()};ow.oninput=oh.oninput=()=>{res.value="custom";paintOutputNote()};of.onchange=paintOutputNote;
+ el("suiteOutputSettings").onclick=showOutput;el("suiteOutputCancel").onclick=()=>outputDialog.close();el("suiteOutputApply").onclick=()=>{if(applyOutput())outputDialog.close()};el("suiteExportConfirm").onclick=()=>{if(isClip(fmt.value)&&!el("clipSeconds").reportValidity())return;if(applyOutput()){const format=fmt.value;outputDialog.close();void exportHTML(format)}};
  el("suiteExport").onclick=()=>{if(mode==="visual")showOutput();else void exportHTML()};el("suiteDiscard").onclick=()=>{if(confirm("Discard unsaved overlay edits?"))discard()};el("suiteMode").onclick=toggleMode;
  const workspace=el("suiteVisual"),handle=el("suiteDockResize");let dockWidth=300,dockHidden=false,dockDrag=null;
  try{dockWidth=Math.max(245,Math.min(560,Number(localStorage.getItem("twitch.overlay.inspectorWidth"))||300));dockHidden=localStorage.getItem("twitch.overlay.inspectorHidden")==="true"}catch{}
@@ -303,10 +444,32 @@
  function zoom(cmd){if(cmd==="canvas-fit"||cmd==="canvas-fit-exact")zoomChoice=0;else if(cmd==="canvas-actual")zoomChoice=1;else zoomChoice=Math.max(.05,Math.min(4,(zoomChoice||scale)+(cmd==="canvas-in"?.05:-.05)));fit()}
  el("suiteZoomOut").onclick=()=>zoom("canvas-out");el("suiteZoomIn").onclick=()=>zoom("canvas-in");el("suiteZoomFit").onclick=()=>zoom("canvas-fit");el("suiteZoomValue").onchange=()=>{zoomChoice=Math.max(.05,Math.min(4,Number(el("suiteZoomValue").value)/100||1));fit()};
  el("suiteBackdrop").onchange=()=>{stage.dataset.backdrop=el("suiteBackdrop").value};stage.dataset.backdrop="midnight";
- function stopMotion(){for(const a of motionPreview)a?.cancel?.();motionPreview=[];el("suiteMotionStop").disabled=true}
- el("suiteMotionPreview").onclick=()=>{if(busy)return;stopMotion();for(const node of stage.children){const l=doc.layers.find(a=>a.id===node.dataset.layerId);if(l)motionPreview.push(...applyOverlayMotion(node,l,doc,true))}el("suiteMotionStop").disabled=!motionPreview.length};el("suiteMotionStop").onclick=stopMotion;
+
+ function stopMotion(){clearTimeout(alertTimer);testCanvas?.remove();testCanvas=null;stage.style.visibility="";for(const a of motionPreview)a?.cancel?.();motionPreview=[];el("suiteMotionStop").disabled=true}
+ el("suiteMotionPreview").onclick=()=>{
+  if(busy)return;
+  stopMotion();
+  if(doc.alert){
+   testCanvas=document.createElement("div");testCanvas.className="suiteArtboard";
+   stage.style.visibility="hidden";space.append(testCanvas);fit();
+   renderOverlayDocument(testCanvas,eventDesign(doc,alertSample(doc.alert.type)));
+   el("suiteMotionStop").disabled=false;note("Testing "+M.triggers[doc.alert.type][0]+" · "+doc.alert.seconds+"s");
+   alertTimer=setTimeout(()=>{
+    testCanvas.replaceChildren();
+    alertTimer=setTimeout(()=>{stopMotion();note("Test finished.")},450);
+   },doc.alert.seconds*1000);
+   return;
+  }
+  for(const node of stage.children){
+   const l=doc.layers.find(a=>a.id===node.dataset.layerId);
+   if(l)motionPreview.push(...applyOverlayMotion(node,l,doc,true));
+  }
+  el("suiteMotionStop").disabled=!motionPreview.length;
+ };
+ el("suiteMotionStop").onclick=stopMotion;
  const topFields=[...document.querySelectorAll("[data-suite-type]")],motionFields=[...document.querySelectorAll("[data-suite-motion]")],anchorButtons=[...document.querySelectorAll("[data-suite-anchor]")];
  function paintContext(){
+  paintFrames(current());
   const l=current(),isText=!!l&&(l.type==="text"||M.components.includes(l.type)&&(!selectedPart||M.textParts.includes(selectedPart))),v=selectedPart?partValue(l):l;
   for(const p of topFields){p.disabled=busy||!isText||l.locked;if(v)p.value=String(p.dataset.suiteType==="ink"&&l.type==="text"?l.fill:v[p.dataset.suiteType]??"")}
   el("suiteTypeMaterial").textContent=isText?(looks[v.material]?.[0]||"Original"):"Select text to edit typography";

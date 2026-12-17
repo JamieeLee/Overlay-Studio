@@ -6,6 +6,7 @@ function switchWorkspace(name){
  const source=name==="source";
  if(name==="test")name="design";if(source)name="connect";if(!["connect","design","overlays"].includes(name))return;
  activeWorkspace=name;
+ if(document.documentElement)el("openAlerts")?.setAttribute("aria-pressed",String(name==="design"));
  if(document.documentElement?.dataset)document.documentElement.dataset.suiteWorkspace=name;
  for(const panel of document.querySelectorAll("[data-panel]"))panel.hidden=panel.dataset.panel!==name;
  for(const btn of document.querySelectorAll("[data-workspace]")){const selected=btn.dataset.workspace===name;btn.setAttribute("aria-pressed",String(selected));if(selected)btn.setAttribute("aria-current","step");else btn.removeAttribute("aria-current")}

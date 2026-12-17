@@ -17,7 +17,7 @@ contextBridge.exposeInMainWorld('studioDesktop',Object.freeze({
  pick:(kind,start,name)=>call('pick',kind,start,name),
  defaultFolder:()=>call('default-folder'),
  copyMarquee:id=>call('copy-marquee',id),
- exportOverlay:(name,html,format,output)=>call('suite-export',name,html,format,output),
+ exportOverlay:(name,html,format,output,folder)=>call('suite-export',name,html,format,output,folder),
  dragOverlay:id=>ipcRenderer.send('studio:drag-overlay',id),
  revealOverlay:id=>call('reveal-overlay',id),
  read:id=>call('read',id),
