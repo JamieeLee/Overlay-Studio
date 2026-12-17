@@ -405,3 +405,5 @@ html[data-editor-chrome=shared][data-suite-workspace=overlays] #studioStatus #su
 .studio-desktop[data-editor-chrome=shared] :is(#edit,#generalOverlayPanel) .editorTypography .canvasHeader{height:28px;min-height:28px;padding:0;margin-block:0;white-space:nowrap}
 /* This older ID-specific toolbar rule otherwise adds 4px to each side. */
 .studio-desktop[data-editor-chrome=shared] #generalOverlayPanel #suiteTypeToolbar{margin:0}
+
+#generalOverlayPanel .editorViewport[data-fit=true]{overflow:hidden}

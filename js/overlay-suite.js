@@ -35,8 +35,10 @@
  function select(id,part=""){if(testCanvas)stopMotion();selected=id;selectedPart=partsOf(current()).includes(part)?part:"";paintSelection();paintLayers();paintInspector()}
  function fit(){
   if(mode!=="visual"||!well.clientWidth||!well.clientHeight)return;
+  well.dataset.fit=String(!zoomChoice);
+  if(!zoomChoice){well.scrollLeft=0;well.scrollTop=0}
   const g=StudioView.geometry(well.clientWidth,well.clientHeight,doc.width,doc.height,zoomChoice);
-  scale=g.scale;well.dataset.fit=String(!zoomChoice);el("suiteZoomReadout").textContent=zoomChoice?"":"Fit";if(document.activeElement!==el("suiteZoomValue"))el("suiteZoomValue").value=String(Math.round(scale*100));
+  scale=g.scale;el("suiteZoomReadout").textContent=zoomChoice?"":"Fit";if(document.activeElement!==el("suiteZoomValue"))el("suiteZoomValue").value=String(Math.round(scale*100));
   stage.style.width=doc.width+"px";stage.style.height=doc.height+"px";stage.style.transform="scale("+scale+")";
   space.style.width=g.w+"px";space.style.height=g.h+"px";
   if(testCanvas)Object.assign(testCanvas.style,{width:stage.style.width,height:stage.style.height,transform:stage.style.transform});

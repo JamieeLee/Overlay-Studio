@@ -17,10 +17,12 @@ app.whenReady().then(async()=>{
   const pick=(id,value)=>{el(id).value=value;el(id).dispatchEvent(new Event('change'))};
   document.documentElement.classList.add("studio-desktop");StudioView.mount();
   const rect=id=>el(id).getBoundingClientRect(),frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-  const verifyFit=()=>{
-   const w=rect("suiteCanvasWell"),a=rect("suiteCanvas");
+  const verifyFit=(phase="initial")=>{
+   const well=el("suiteCanvasWell"),w=rect("suiteCanvasWell"),a=rect("suiteCanvas");
+   const detail=phase+" viewport "+w.width+"×"+w.height+" client "+well.clientWidth+"×"+well.clientHeight+" artboard "+a.width+"×"+a.height;
    check(Math.abs(a.width/a.height-1920/1080)<.002,"Fit distorted design");
-   check(a.width<=w.width&&a.height<=w.height&&Math.min(w.width-a.width,w.height-a.height)<=10,"Unnecessary canvas inset");
+   check(a.width<=w.width&&a.height<=w.height&&Math.min(well.clientWidth-a.width,well.clientHeight-a.height)<=9,"Unnecessary canvas inset: "+detail);
+   check(getComputedStyle(well).overflow==="hidden","Fit exposed unnecessary scrollbars: "+detail);
    check(getComputedStyle(el("suiteCanvasWell")).backgroundImage.includes("radial-gradient"),"Viewport has no continuous backdrop");
    check(getComputedStyle(el("suiteCanvas")).backgroundImage==="none","Double preview backdrop");
   };
@@ -65,17 +67,17 @@ app.whenReady().then(async()=>{
   check(!el("alertType").value&&!el("alertType").querySelector('[value=ad]'),"Unexpected default event");
   pick("alertType","cheer");
   check(!el("alertStart")&&el("alertType").value==="cheer"&&el("designTemplate").hidden,"Missing inline event picker");
-  await frame();verifyFit();
+  await frame();verifyFit("alerts");
   check(fontWidth("suiteTopFont")===fontSize,"Collapsed alert font control");
   check(!el("alertLibrary").hidden&&!el("suiteVisual").hidden&&el("suiteCanvas").querySelectorAll(".suite-layer").length===4,"Missing shared alert editor");
   const panel=el("generalOverlayPanel");
   const oldWidth=rect("suiteCanvasWell").width;
-  panel.style.width="1000px";await frame();verifyFit();
+  panel.style.width="1000px";await frame();verifyFit("resized");
   check(rect("suiteCanvasWell").width<oldWidth,"Fit ignored resized editor");
   pick("suiteZoomValue","150");
   check(Math.abs(rect("suiteCanvas").width-2880)<2,"Explicit zoom did not preserve the requested scale");
-  el("suiteZoomFit").click();await frame();verifyFit();
-  panel.style.width="";await frame();verifyFit();
+  el("suiteZoomFit").click();await frame();verifyFit("refit after zoom");
+  panel.style.width="";await frame();verifyFit("restored");
   check(Math.abs(rect("suiteCanvasWell").width-oldWidth)<2,"Fit did not restore editor size");
   const quick=el("quickMessage").querySelector("input");
   quick.value="Thanks for {amount} bits";quick.dispatchEvent(new Event("input"));quick.dispatchEvent(new Event("change"));
