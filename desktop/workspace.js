@@ -223,6 +223,7 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
    case "import":if(activeWorkspace==="overlays")window.overlaySuite?.open();else el("linkSource").click();break;
    case "save":if(activeWorkspace==="overlays")el("suiteExport").click();else if(!el("saveProject").disabled)el("saveProject").click();break;
    case "discard":if(activeWorkspace==="overlays")el("suiteDiscard").click();else if(!el("discardProject").disabled)el("discardProject").click();break;
+   case "notifications":el("openAlerts").click();break;
    case "overlays":case "design":switchWorkspace(cmd);break;
    case "source":if(activeWorkspace==="overlays")window.overlaySuite?.showSaved();else openSettings("Source");break;
    case "connect":openSettings("OBS");break;

@@ -89,3 +89,24 @@ assert.equal(shown.at(-1),'clear');
  assert.deepEqual(played,Object.keys(M.triggers));
  console.log('Alert exports, sample fields, queue, OBS targeting, Twitch mocks, keyframes and media validation passed.');
 })().catch(e=>{console.error(e);process.exitCode=1});
+for(const type of Object.keys(M.triggers)){
+ let collection=M.create('alert-'+type);
+ for(const [look] of M.alertLooks){
+  collection.layers=M.alertPreset(type,look);
+  assert.equal(collection.layers.length===0,look==='clear');
+  if(look!=='clear'){
+   assert(collection.layers.some(l=>l.motion.frames.length||l.motion.entrance!=='none'));
+   assert(collection.layers.some(l=>l.text===M.triggers[type][3]));
+  }
+  const alt=type==='ad'?'raid':'ad';
+  const other=M.activate(collection,alt,7,'');
+  const restored=M.activate(other,type,6,'');
+  assert.deepEqual(restored.layers,collection.layers);
+  assert.equal(restored.sourceId,collection.sourceId);
+ }
+}
+for(const key of ['chatpulse','chatfrost','chatvolt']){
+ const chat=M.create(key);
+ assert.equal(chat.layers[0].type,'chatframe');assert(chat.layers[0].effects.length);
+ assert.deepEqual(M.normalize(chat),chat);
+}

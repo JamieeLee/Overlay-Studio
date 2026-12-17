@@ -15,7 +15,7 @@ Run the installer and open **Overlay Studio** from the Start menu. OBS Studio is
 ### Design Studio
 
 - Editable artboards, layers, text, shapes, images and grouped components.
-- 30 starter presets across live streams, stream screens, channel graphics and social media.
+- 33 starter presets across live streams, stream screens, channel graphics and social media.
 - Webcam and gameplay frames, chat frames, lower thirds, social cards, scoreboards, goal bars, banners and stream screens.
 - Independent component and part styling, installed and bundled fonts, material finishes and stackable decorative effects.
 - Positioning, snapping, resizing, image crop, motion and entrance/exit transitions.
@@ -41,12 +41,19 @@ To revise an existing design, select **Open HTML** and choose its saved HTML fil
 
 ## Alerts and motion (nightly)
 
-Choose **Alerts & ads** for a new Twitch alert, to attach an event to the open design, or to open the existing Ad Designer. Visual alerts share the Design Studio canvas, layers, materials and effects. Choose follow, subscription, resubscription message, gift, cheer, incoming raid or ad break. The ad-break alert is a timed graphic. Use Ad Designer for a synchronized countdown.
+Use **Design Studio** for stream overlays and channel graphics. Try **Template → Chat · Pulse**, **Chat · Frost**, or **Chat · Voltage** and choose **New**. These animate the frame around your chat source. The transparent area leaves the messages visible.
+
+Use **Alerts & Ads** for event graphics. The two workspaces keep separate edits, save targets and undo histories while Studio stays open.
+
+1. Choose an event, or use the dropdown beside **Alerts & Ads** to select **Ads**. The same canvas and inspector work for both. **Scrolling Ad Marquee** opens the original countdown editor with its separate pairing.
+2. Choose an animated preset or **Blank** in the left dock. A preset replaces this event's layers. Undo restores your previous design. **Copy from Design Studio** is available when the other workspace contains a visual design.
+3. Select a text layer and edit **Selected text**. Choose **Animate** to set keyframes, or customize materials and effects in the inspector. Click the preview to return to editing.
+4. Select **Test alert** or **Test ad** to preview. Use the **Event** dropdown to add events marked + or reopen existing ones. **Remove event** removes the current event and its layers without changing the other workspace. Save the collection to update the file in OBS.
 
 - Use `{user}`, `{channel}`, `{amount}` and `{message}` in text. Amount represents viewers, months, gifts, Bits or ad seconds according to the event. Only use the message field if you want viewer text shown on stream.
 - **Test alert** plays sample data locally. **Test in OBS** requires the OBS WebSocket connection. Save and drag the blank preview source into a private preview scene once to project unsaved drafts, or target the matching saved HTML. Tests broadcast design data to OBS browser sources and can appear on air. Use trusted sources. Copies of the same design share a test ID.
-- For live events, supply a public Twitch app Client ID, save HTML, then add it to OBS as a Browser source. **While off air**, choose **Interact** and double-click the source. The code is visible on the output. Sign in as the broadcaster at https://www.twitch.tv/activate. Press Escape to hide the prompt. Repeat if the login expires or new permissions are needed. Grants stay in OBS browser storage. A blank Client ID provides test mode only.
-- Choose another event in **Alerts & ads**, then **Add event** or **Copy current design**. Switch between configured events to edit each set of layers. **Save → HTML** stores the entire collection in one file. Use that file once as a local Browser source. Refresh it in OBS after updating the file. All configured alert types share one Twitch WebSocket and one local playback queue. Reauthorize if you add new permissions. The legacy Ad Designer marquee is independent.
+- For live events, select **Connect Twitch** and supply a public Twitch app Client ID, save HTML, then add it to OBS as a Browser source. **While off air**, choose **Interact** and double-click the source. The code is visible on the output. Sign in as the broadcaster at https://www.twitch.tv/activate. Press Escape to hide the prompt. Repeat if the login expires or new permissions are needed. Grants stay in OBS browser storage. A blank Client ID provides test mode only.
+- **Save → HTML** stores the entire collection in one file. Use that file once as a local Browser source. Refresh it in OBS after updating the file. All configured alert types share one Twitch WebSocket and one local playback queue. Reauthorize if you add new permissions. The legacy Ad Designer marquee is independent.
 - **Test all** plays the collection locally. For OBS, choose **Test in OBS → Playback → Test all in succession**. The saved source queues incoming triggers in arrival order, with room for 50 waiting events. A keyframed timeline or timed exit advances on completion. Static, entrance-only and continuously looping designs use the fallback duration. Keep the browser source loaded. Refreshing or unloading it clears the queue. Once set up, you can close Studio.
 - Choose a layer and open **Properties → Position & motion → Layer keyframes**. Set a time, offsets, scale, rotation and opacity. Set another time to animate between poses. Select a time to edit or delete it. Keyframes override motion presets on that layer and hold the final pose.
 
@@ -59,7 +66,7 @@ PNG, WebP and JPEG are stills. For silent animated exports, install FFmpeg on PA
 ## Set up an ad marquee
 
 1. Open **Settings → Connections & ad setup → Add to OBS** to create a marquee, or **Overlay file** to import one.
-2. Use **Alerts & ads → Ad Designer** to customize the message and appearance, then save the marquee.
+2. Use **Alerts & Ads → Scrolling Ad Marquee** to customize the message and appearance, then save the marquee.
 3. Add the saved HTML to OBS as a local Browser source.
 4. For automatic ad detection, follow the authorization instructions under **Settings → Connections & ad setup → Twitch** using a Twitch application client ID.
 5. Configure **OBS WebSocket** in the same settings area to enable live testing.

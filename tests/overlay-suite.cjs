@@ -65,7 +65,7 @@ g.zoom(.1);g.stage.onpointerdown(g.event(20,20));g.stage.onpointermove(g.event(2
 console.log("Pointer gestures: drag from part, click select, locked/unlocked, cancel, resize, pointer identity and zoom threshold passed.");
 
 // Catalog and effects preserve the existing editable document format.
-assert.equal(M.catalog.length,30);assert.equal(M.preset("brb").text,"BE RIGHT BACK");assert.equal(M.preset("ending").text,"THANKS FOR WATCHING");assert(M.shapes.includes("hexagon"));
+assert.equal(M.catalog.length,33);assert.equal(M.preset("brb").text,"BE RIGHT BACK");assert.equal(M.preset("ending").text,"THANKS FOR WATCHING");assert(M.shapes.includes("hexagon"));
 for(const p of M.catalog){assert.equal(M.preset(p.key).type,p.type);assert.equal(M.preset(p.key).name,p.name)}
 const fxDoc=M.create("blank");fxDoc.layers.push(M.layer("rectangle",{style:"carbon",effects:[{kind:"glow",color:"#ff22bb",intensity:75},{kind:"fire",speed:130}]}),M.preset("roundcam",{parts:{border:{effects:[{kind:"electric"}]},title:{effects:[{kind:"shadow"}]}}}));
 ctx.project=fxDoc;const fxHtml=vm.runInContext("exportVisualOverlay(project)",ctx);assert.deepEqual(M.decode(fxHtml),fxDoc);assert(fxHtml.includes("function applyOverlayEffects"));new vm.Script(fxHtml.split("<script>")[1].split("</script>")[0]);

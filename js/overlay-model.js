@@ -71,7 +71,7 @@ function createOverlayModel(){
  function activate(doc,type,seconds,client,copy=false){
   const all=doc.alert?alertDesigns(doc):[];
   const existing=all.find(a=>a.alert.type===type);
-  const layers=existing?.layers||(copy?doc.layers:create("alert-"+type).layers);
+  const layers=existing?.layers||(copy?doc.layers:alertPreset(type,"orbit",seconds,doc.width,doc.height));
   return normalize({...doc,layers,purpose:"stream",alert:{type,seconds,client},variants:all.filter(a=>a!==existing)});
  }
  function normalize(doc){
@@ -91,7 +91,7 @@ function createOverlayModel(){
     variants.push({alert:{...next,client:alert.client},layers:normalizeLayers(item.layers)});
    }
   }
-  return {version:1,sourceId:/^[a-z0-9-]{8,80}$/i.test(str(doc.sourceId))?doc.sourceId:id(),alert,variants,name:str(doc.name)||"Untitled overlay",width:clamp(doc.width,160,3840,1920),height:clamp(doc.height,90,2160,1080),purpose:["stream","channel","social"].includes(doc.purpose)?doc.purpose:"stream",output:output(doc.output),layers};
+  return {version:1,...(doc.collection===true?{collection:true}:{}),sourceId:/^[a-z0-9-]{8,80}$/i.test(str(doc.sourceId))?doc.sourceId:id(),alert,variants,name:str(doc.name)||"Untitled overlay",width:clamp(doc.width,160,3840,1920),height:clamp(doc.height,90,2160,1080),purpose:["stream","channel","social"].includes(doc.purpose)?doc.purpose:"stream",output:output(doc.output),layers};
  }
  function output(o={}){
   return {width:Math.round(clamp(o?.width,160,7680,1920)),height:Math.round(clamp(o?.height,90,4320,1080)),fit:o?.fit==="stretch"?"stretch":"fit"};
@@ -118,6 +118,9 @@ function createOverlayModel(){
   ["portraitcam","Frames","camera","Portrait webcam",{w:300,h:450,style:"glass"}],
   ["gameframe","Frames","camera","Gameplay frame",{w:1280,h:720,text:"",border:6,radius:10,style:"carbon"}],
   ["chatframe","Frames","chatframe","Chat frame",{}],
+  ["chatpulse","Frames","chatframe","Chat · Pulse",{text:"STREAM CHAT",style:"neon",stroke:"#32f1c4",accent:"#32f1c4",motion:{entrance:"zoom",transition:.4},effects:[{kind:"pulse",color:"#32f1c4",intensity:75}]}],
+  ["chatfrost","Frames","chatframe","Chat · Frost",{text:"LIVE CHAT",style:"ice",radius:34,border:10,motion:{entrance:"fade",transition:.7},effects:[{kind:"shimmer",color:"#93eaff",intensity:90,speed:65}]}],
+  ["chatvolt","Frames","chatframe","Chat · Voltage",{text:"CHAT",style:"carbon",accent:"#ffdb4f",radius:3,border:8,motion:{entrance:"fade",transition:.3},effects:[{kind:"electric",color:"#ffdb4f",intensity:80,speed:80}]}],
   ["lowerthird","Labels","lowerthird","Lower third",{}],
   ["social","Labels","social","Social handle",{}],
   ["banner","Labels","banner","Stream banner",{}],
@@ -154,6 +157,56 @@ function createOverlayModel(){
   for(const e of raw){if(!e||!effectKinds.includes(e.kind)||seen.has(e.kind))continue;seen.add(e.kind);out.push({kind:e.kind,color:color(e.color,e.kind==="fire"?"#ff762c":"#85f1d6"),intensity:clamp(e.intensity,0,100,60),speed:clamp(e.speed,10,200,100),enabled:e.enabled!==false});}
   return out;
  }
+ const alertLooks=[
+  ["orbit","Orbit","Zoom"],["signal","Signal","Slide in"],
+  ["ticket","Encore","Bounce"],["neon","Afterglow","Float"],
+  ["line","Broadcast","Sweep"],["clear","Blank","Start empty"]
+ ];
+ function alertPreset(type,key="orbit",seconds=6,width=1920,height=1080){
+  if(!Object.hasOwn(triggers,type)||!alertLooks.some(a=>a[0]===key))throw Error("Unknown event preset");
+  const layers=[],user=type==="ad"?"{channel}":"{user}",event=triggers[type][3];
+  const add=(kind,name,x,y,w,h,fill,props={})=>layers.push(layer(kind,{name,x,y,w,h,fill,...props}));
+  const box=(name,x,y,w,h,color,props={})=>add("rectangle",name,x,y,w,h,color,props);
+  const text=(name,value,x,y,w,h,size,fill,props={})=>add("text",name,x,y,w,h,fill,{size,text:value,weight:"900",...props});
+  const fx=(kind,color)=>[{kind,color,intensity:65,speed:90}];
+  const timeline=(start,overshoot,exit)=>({frames:[
+   {time:0,...start,opacity:0},{time:.08*seconds,...overshoot},{time:.14*seconds},
+   {time:.89*seconds},{time:seconds,...exit,opacity:0}
+  ]});
+  let motion={entrance:"zoom",transition:.35};
+  if(key==="orbit"){
+   box("Panel",490,393,940,294,"#171629",{radius:32,border:3,stroke:"#8475ff"});
+   box("Accent",540,447,9,186,"#72f5cf",{effects:fx("pulse","#72f5cf")});
+   text("Display name",user,565,433,825,106,70,"#72f5cf");
+   text("Event text",event,565,545,825,86,42,"#ffffff");
+  }else if(key==="signal"){
+   motion=timeline({x:-600},{x:22},{x:600});
+   box("Lower third",115,816,1010,166,"#0b1d34",{radius:4,border:2,stroke:"#40c8ff"});
+   add("diamond","Signal",80,848,100,100,"#40c8ff",{effects:fx("glow","#268af6")});
+   text("Display name",user,208,823,858,83,59,"#ffffff",{align:"left"});
+   text("Event text",event,208,906,870,58,36,"#71dbff",{align:"left"});
+  }else if(key==="ticket"){
+   motion=timeline({scale:35,y:190,angle:-9},{scale:108,y:-14,angle:3},{y:-190,scale:75});
+   add("ellipse","Sun",738,245,444,444,"#ffd05c",{effects:fx("glow","#f58b36")});
+   add("ring","Orbit",708,215,504,504,"#ffce59",{border:8,stroke:"#fff4c4"});
+   text("Display name",user,460,377,1000,130,78,"#431725");
+   box("Ribbon",460,554,1000,112,"#a42d46",{radius:56});
+   text("Event text",event,480,564,960,92,43,"#fff8df");
+  }else if(key==="neon"){
+   motion={entrance:"fade",transition:.5,kind:"float",seconds:3};
+   text("Display name",user,270,358,1380,173,104,"#ff91ea",{effects:fx("glow","#d936ef"),slant:"italic"});
+   box("Light bar",628,540,664,6,"#9af5ff",{effects:fx("pulse","#64eaff")});
+   text("Event text",event,360,572,1200,95,50,"#f4eaff");
+  }else if(key==="line"){
+   motion=timeline({y:-160},{y:10},{y:-165});
+   box("Top strip",0,0,1920,118,"#13151d",{radius:0});
+   box("Sweep",0,112,1920,6,"#ff6335",{radius:0,effects:fx("shimmer","#ffda81")});
+   text("Display name",user,70,13,679,82,52,"#ff9460",{align:"right"});
+   text("Event text",event,800,13,1070,82,43,"#ffffff",{align:"left"});
+  }
+  const k=Math.min(width/1920,height/1080);
+  return layers.map(l=>normalizeLayer({...l,x:(width-1920*k)/2+l.x*k,y:(height-1080*k)/2+l.y*k,w:l.w*k,h:l.h*k,size:l.size*k,motion}));
+ }
  function create(kind="blank"){
   const d={version:1,name:"Untitled overlay",width:1920,height:1080,layers:[]},add=(t,p)=>d.layers.push(layer(t,p));
   const bg=(fill="#131321")=>add("rectangle",{name:"Background",x:0,y:0,w:1920,h:1080,fill,radius:0,locked:true});
@@ -161,11 +214,7 @@ function createOverlayModel(){
   if(kind.startsWith("alert-")&&Object.hasOwn(triggers,kind.slice(6))){
    const type=kind.slice(6);
    d.alert=normalizeAlert({type});d.name=triggers[type][0];
-   const motion={entrance:"zoom",transition:.35};
-   add("rectangle",{name:"Alert panel",x:490,y:393,w:940,h:294,fill:"#171629",radius:32,border:3,stroke:"#8475ff",motion});
-   add("rectangle",{name:"Accent",x:540,y:447,w:9,h:186,fill:"#72f5cf",motion});
-   text(type==="ad"?"{channel}":"{user}",565,433,825,106,70,{name:"Display name",fill:"#72f5cf",motion});
-   text(triggers[type][3],565,545,825,86,42,{name:"Event text",motion});
+   d.layers=alertPreset(type);
   }else if(kind==="gaming"){
    d.layers.push(component("banner",{x:400,y:20,w:1120,h:76,text:"YOUR CHANNEL",style:"carbon",size:36}),component("camera",{x:1390,y:760,w:480,h:270}),component("social",{x:1390,y:1030,w:480,h:42,text:"@YourChannel",subtitle:"",size:25}));
    d.name="Gaming overlay";
@@ -183,7 +232,7 @@ function createOverlayModel(){
  function move(doc,id,delta){const i=doc.layers.findIndex(l=>l.id===id),j=i+delta;if(i<0||j<0||j>=doc.layers.length)return false;const [l]=doc.layers.splice(i,1);doc.layers.splice(j,0,l);return true}
  function encode(doc){return JSON.stringify(normalize(doc)).replace(/</g,"\\u003c")}
  function decode(html){const m=html.match(/<script type="application\/json" id="twitch-overlay-project">([\s\S]*?)<\/script>/);if(!m)return null;try{return normalize(JSON.parse(m[1]))}catch{return null}}
- return {triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
+ return {alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
 }
 const OverlayModel=createOverlayModel();
 if(typeof module!=="undefined"&&module.exports)module.exports=OverlayModel;

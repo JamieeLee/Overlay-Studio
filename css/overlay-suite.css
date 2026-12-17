@@ -244,3 +244,32 @@ html[data-suite-workspace=overlays] #adInstallShortcut{display:none!important}
 #keyframeEditor summary{cursor:pointer;font-size:12px;font-weight:600;padding:8px 0}
 #keyframeEditor .actions{gap:5px;flex-wrap:wrap}
 #suiteExportDialog{max-height:90vh;overflow:auto}
+
+/* The notifications tab reuses the visual workspace and inspector. */
+#workspaceNav #notificationMode{width:auto;max-width:175px;height:29px;margin:0;padding:3px 6px;font-size:12px}
+#workspaceNav #notificationMode[hidden]{display:none!important}
+#alertBar{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+#generalOverlayPanel #alertBar #alertSeconds{width:62px}
+#generalOverlayPanel #alertBar #alertType{width:185px}
+#alertStart{margin:auto;max-width:660px;padding:32px;text-align:center}
+#alertStart h2{font-size:23px;color:#f6f6fb}
+#alertStart p{color:#babacb;font-size:14px;margin:8px 0 20px}
+#startEvents{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#generalOverlayPanel #startEvents button{min-height:45px;padding:8px 15px;font-size:14px}
+#alertPresets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:5px}
+#generalOverlayPanel .alertLook{padding:4px;display:flex;flex-direction:column;align-items:center;gap:3px;overflow:hidden}
+#generalOverlayPanel .alertLook:hover{border-color:#85f1d6}
+.alertLook small{font-size:10px;color:#b3b6ca}
+.alertMini{position:relative;overflow:hidden;width:100%;height:42px;background:#101019;border-radius:3px;font-size:26px;line-height:42px;color:#85f1d6;container-type:inline-size}
+.alertMini>div{position:absolute;width:1920px;height:1080px;transform-origin:center;top:50%;left:50%;transform:translate(-50%,-50%) scale(.039);pointer-events:none}
+#alertList{display:grid;gap:3px;padding:5px}
+#generalOverlayPanel #alertList button{text-align:left;overflow:hidden;text-overflow:ellipsis}
+#alertList [aria-pressed=true]{border-color:#85f1d6;background:#183d40;color:#aaffeb}
+#eventFields{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}
+#generalOverlayPanel #eventFields button{padding:3px 6px;font:11px monospace;color:#85f1d6}
+#generalOverlayPanel #alertRemove{color:#ffc6bd}
+#quickMessage{padding:8px;background:#262735;border-bottom:1px solid #42445a}
+#generalOverlayPanel #copyDesign{white-space:normal;margin:0 5px 6px}
+#generalOverlayPanel #alertLibrary{flex:none}
+#generalOverlayPanel #alertList{max-height:145px;overflow:auto}
+#generalOverlayPanel .alertLook span{font-size:11px}
