@@ -61,10 +61,37 @@ function createOverlayModel(){
   }
   return [...unique.values()].sort((a,b)=>a.time-b.time);
  }
+ function alertDesigns(doc){
+  if(!doc.alert)return [doc];
+  const {variants,...current}=doc;
+  const designs=[current,...(variants||[]).map(v=>({...current,alert:{...v.alert,client:doc.alert.client},layers:v.layers}))];
+  const order=Object.keys(triggers);
+  return designs.sort((a,b)=>order.indexOf(a.alert.type)-order.indexOf(b.alert.type));
+ }
+ function activate(doc,type,seconds,client,copy=false){
+  const all=doc.alert?alertDesigns(doc):[];
+  const existing=all.find(a=>a.alert.type===type);
+  const layers=existing?.layers||(copy?doc.layers:create("alert-"+type).layers);
+  return normalize({...doc,layers,purpose:"stream",alert:{type,seconds,client},variants:all.filter(a=>a!==existing)});
+ }
  function normalize(doc){
   if(!doc||doc.version!==1||!Array.isArray(doc.layers)||doc.layers.length>100)throw Error("Unsupported overlay project");
-  const seen=new Set(),layers=doc.layers.map(a=>{const l=normalizeLayer(a);if(seen.has(l.id))l.id=id();seen.add(l.id);return l});
-  return {version:1,sourceId:/^[a-z0-9-]{8,80}$/i.test(str(doc.sourceId))?doc.sourceId:id(),alert:normalizeAlert(doc.alert),name:str(doc.name)||"Untitled overlay",width:clamp(doc.width,160,3840,1920),height:clamp(doc.height,90,2160,1080),purpose:["stream","channel","social"].includes(doc.purpose)?doc.purpose:"stream",output:output(doc.output),layers};
+  const normalizeLayers=items=>{
+   if(!Array.isArray(items)||items.length>100)throw Error("Unsupported alert layers");
+   const seen=new Set();
+   return items.map(a=>{const l=normalizeLayer(a);if(seen.has(l.id))l.id=id();seen.add(l.id);return l});
+  };
+  const layers=normalizeLayers(doc.layers),alert=normalizeAlert(doc.alert),variants=[];
+  if(alert&&Array.isArray(doc.variants)){
+   const types=new Set([alert.type]);
+   for(const item of doc.variants.slice(0,Object.keys(triggers).length-1)){
+    const next=normalizeAlert(item?.alert);
+    if(!next||types.has(next.type))continue;
+    types.add(next.type);
+    variants.push({alert:{...next,client:alert.client},layers:normalizeLayers(item.layers)});
+   }
+  }
+  return {version:1,sourceId:/^[a-z0-9-]{8,80}$/i.test(str(doc.sourceId))?doc.sourceId:id(),alert,variants,name:str(doc.name)||"Untitled overlay",width:clamp(doc.width,160,3840,1920),height:clamp(doc.height,90,2160,1080),purpose:["stream","channel","social"].includes(doc.purpose)?doc.purpose:"stream",output:output(doc.output),layers};
  }
  function output(o={}){
   return {width:Math.round(clamp(o?.width,160,7680,1920)),height:Math.round(clamp(o?.height,90,4320,1080)),fit:o?.fit==="stretch"?"stretch":"fit"};
@@ -156,7 +183,7 @@ function createOverlayModel(){
  function move(doc,id,delta){const i=doc.layers.findIndex(l=>l.id===id),j=i+delta;if(i<0||j<0||j>=doc.layers.length)return false;const [l]=doc.layers.splice(i,1);doc.layers.splice(j,0,l);return true}
  function encode(doc){return JSON.stringify(normalize(doc)).replace(/</g,"\\u003c")}
  function decode(html){const m=html.match(/<script type="application\/json" id="twitch-overlay-project">([\s\S]*?)<\/script>/);if(!m)return null;try{return normalize(JSON.parse(m[1]))}catch{return null}}
- return {triggers,normalizeAlert,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
+ return {triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
 }
 const OverlayModel=createOverlayModel();
 if(typeof module!=="undefined"&&module.exports)module.exports=OverlayModel;

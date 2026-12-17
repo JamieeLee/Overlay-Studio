@@ -5,7 +5,7 @@
  const M=OverlayModel,field=el("suiteCode"),preview=el("suitePreview"),status=el("suiteStatus"),stage=el("suiteCanvas"),well=el("suiteCanvasWell"),space=el("suiteCanvasSpace"),limit=2*1024*1024;
  const props=[...document.querySelectorAll("[data-suite-prop]")],alignButtons=[...document.querySelectorAll("[data-suite-align]")],addButtons=[...document.querySelectorAll("[data-suite-add]")];
  const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; media-src data:; form-action \'none\'; base-uri \'none\'; frame-src \'none\'; object-src \'none\'">';
- let alertTimer,testCanvas;
+ let alertTimer,testCanvas,cancelAlert;
  let doc=M.create(),mode="visual",selected=null,name="Overlay Studio.html",busy=false,newDraft=false,scale=1,drag=null,undo=[],redo=[],selectionBox=null,resizeBox=null;
  const snap=()=>JSON.stringify({mode,doc,raw:mode==="custom"?field.value:""});
  let baseline=snap(),savedFile=null,selectedPart="",inspectorTab="properties",zoomChoice=0,motionPreview=[];
@@ -23,8 +23,9 @@
  function actions(){
   el("suiteProjectOBS").disabled=busy||!doc.layers.length;
   el("folderOpen").disabled=busy;
+  el("suiteTestAll").hidden=!doc.variants.length;el("suiteTestAll").disabled=busy;
   el("editAlert").hidden=!doc.alert;
-  el("editAlert").textContent=doc.alert?M.triggers[doc.alert.type][0]+" · "+doc.alert.seconds+"s":"";
+  el("editAlert").textContent=doc.alert?M.triggers[doc.alert.type][0]+" · "+(1+doc.variants.length)+" events":"";
   el("suiteMotionPreview").textContent=doc.alert?"Test alert":"Preview motion";
   const obsFile=!!savedFile&&savedFile.purpose==="stream";el("suiteDragQuick").hidden=!obsFile;el("suiteRevealQuick").hidden=!savedFile;el("suiteRevealQuick").disabled=busy||!savedFile;el("suiteDragQuick").disabled=!obsFile||busy;el("suiteDragSaved").disabled=!obsFile||busy;el("suiteRevealSaved").disabled=!obsFile||busy; el("suiteInstallNote").textContent=obsFile?(savedFile.name+" · "+(savedFile.kind==="html"?"Browser source":isClip(savedFile.kind)?"Media source":"Image source")+(savedFile.width?" · "+savedFile.width+" × "+savedFile.height:"")+(dirty()?" · Unsaved changes are not in this file.":"")+". Drag into the OBS Sources panel."):"Design and save an overlay first, then drag the saved file into OBS.";
   el("suiteExport").dataset.ready=String(dirty()&&!busy);el("suiteDiscard").disabled=!dirty()||busy;el("suiteExport").disabled=busy||(mode==="custom"&&!field.value.trim());
@@ -287,20 +288,34 @@
  const outputDialog=el("suiteExportDialog"),purpose=el("suitePurpose"),res=el("suiteResolution"),ow=el("suiteOutputWidth"),oh=el("suiteOutputHeight"),of=el("suiteOutputFit");
  const alertDialog=el("alertsDialog"),trigger=el("alertType"),client=el("alertClient"),seconds=el("alertSeconds");
  for(const [key,[label]] of Object.entries(M.triggers))trigger.add(new Option(label,key));
+ const configured=()=>mode==="visual"&&doc.alert?M.alertDesigns(doc):[];
  trigger.onchange=()=>{
-  const scope=M.triggers[trigger.value][2];
-  el("alertScope").textContent=scope?"Live access requests "+scope+".":"Live raids require a signed-in broadcaster.";
+  const designs=configured(),match=designs.find(d=>d.alert.type===trigger.value);
+  seconds.value=match?.alert.seconds||6;
+  const types=new Set([...designs.map(d=>d.alert.type),trigger.value]);
+  const scopes=[...new Set([...types].map(type=>M.triggers[type][2]).filter(Boolean))];
+  el("alertScope").textContent=scopes.length?"Shared permissions · "+scopes.join(", "):"Live raids require a signed-in broadcaster.";
+  el("alertNew").hidden=!!match;el("alertNew").disabled=busy;
+  el("alertNew").textContent=designs.length?"Add event":"New alert";
+  el("alertApply").disabled=busy||mode!=="visual"||(!match&&!doc.layers.length);
+  el("alertApply").textContent=match?(match.alert.type===doc.alert.type?"Update alert":"Edit event"):designs.length?"Copy current design":"Use current design";
+  el("alertRemove").hidden=!match;el("alertRemove").disabled=busy;
  };
  el("openAlerts").onclick=el("editAlert").onclick=()=>{
-  trigger.value=doc.alert?.type||"follow";seconds.value=doc.alert?.seconds||6;
+  trigger.value=mode==="visual"&&doc.alert?doc.alert.type:"follow";
   client.value=doc.alert?.client??(imported?.client||el("client").value||"");
-  trigger.onchange();el("alertApply").disabled=busy||mode!=="visual"||!doc.layers.length;
-  el("alertApply").textContent=doc.alert?"Update alert":"Use current design";
-  el("alertRemove").hidden=!doc.alert||mode!=="visual";el("alertNew").disabled=busy;
-  alertDialog.showModal();
+  const list=el("alertList");list.replaceChildren();
+  for(const d of configured()){
+   const type=d.alert.type;
+   list.append(button(M.triggers[type][0],"alt",()=>{trigger.value=type;trigger.onchange();configureAlert(false)}));
+  }
+  trigger.onchange();alertDialog.showModal();
  };
  el("alertsClose").onclick=()=>alertDialog.close();
  alertDialog.querySelector("[data-workspace]").addEventListener("click",()=>alertDialog.close());
+ function focusEvent(){
+  selected=doc.layers.findLast(l=>!l.locked)?.id||null;selectedPart="";zoomChoice=0;
+ }
  function configureAlert(fresh){
   if(busy)return;
   const value=client.value.trim();
@@ -308,16 +323,30 @@
   seconds.required=true;seconds.step="any";
   if(!client.reportValidity()||!seconds.reportValidity())return;
   const alert=M.normalizeAlert({type:trigger.value,seconds:seconds.value,client:value});
-  if(fresh){
+  if(fresh&&!configured().length){
    if(!replaceAllowed())return;
    doc=M.create("alert-"+alert.type);doc.alert=alert;mode="visual";savedFile=null;
-   selected=doc.layers.at(-1).id;selectedPart="";undo=[];redo=[];zoomChoice=0;
-   name=doc.name+".html";baseline=snap();newDraft=true;paint("Alert ready. Edit text and motion, then test it.");
-  }else change(()=>{doc.alert=alert;doc.purpose="stream"},"Alert settings updated. Save HTML to update live behavior.");
+   focusEvent();undo=[];redo=[];name="Stream alerts.html";baseline=snap();newDraft=true;
+   paint("Alert ready. Add more events in Alerts & ads.");
+  }else change(()=>{
+   doc=M.activate(doc,alert.type,alert.seconds,alert.client,!fresh);
+   doc.name="Stream alerts";focusEvent();
+  },"Editing "+M.triggers[alert.type][0]+". Save HTML to update the entire collection.");
   alertDialog.close();switchWorkspace("overlays");
  }
  el("alertNew").onclick=()=>configureAlert(true);el("alertApply").onclick=()=>configureAlert(false);
- el("alertRemove").onclick=()=>{change(()=>{doc.alert=null},"Event removed. Check text placeholders before saving.");alertDialog.close();switchWorkspace("overlays")};
+ el("alertRemove").onclick=()=>{
+  const type=trigger.value;
+  if(!confirm("Remove "+M.triggers[type][0]+" from this alert collection?"))return;
+  change(()=>{
+   if(doc.alert.type===type){
+    const next=doc.variants[0];
+    if(next)doc=M.activate(doc,next.alert.type,next.alert.seconds,doc.alert.client);
+    else doc.alert=null;
+   }
+   doc.variants=doc.variants.filter(d=>d.alert.type!==type);focusEvent();
+  },"Event removed.");alertDialog.close();switchWorkspace("overlays");
+ };
 
  let projectFolder=null;
  try{projectFolder=JSON.parse(localStorage.getItem("studio.designFolder")||"null")}catch{}
@@ -386,6 +415,7 @@
   return id;
  }
  el("suiteProjectOBS").onclick=()=>{
+  el("batchLabel").hidden=!doc.variants.length;el("testBatch").value="one";
   result.textContent="";el("testReceiver").disabled=!localStorage.getItem(receiverKey);
   testSheet.showModal();
  };
@@ -406,11 +436,18 @@
   if(busy||mode!=="visual")return;
   try{
    const draft=M.normalize(doc);
+   const all=el("testBatch").value==="all"&&draft.variants.length>0;
+   if(!all)draft.variants=[];
    if(draft.alert)draft.alert.client="";
+   for(const v of draft.variants)v.alert.client="";
    if(new Blob([JSON.stringify(draft)]).size>2*1024*1024)throw Error("Reduce image sizes before testing.");
    result.textContent="Sending…";
-   await enqueueOBS(()=>obsEmit("OverlayStudioPreview",{design:draft},target));
-   result.textContent="Test sent for "+(draft.alert?.seconds||10)+" seconds. OBS does not confirm visibility.";
+   // A saved alert needs only a trigger. Unsaved previews carry the visual draft.
+   const savedTrigger=target===doc.sourceId&&draft.alert&&!dirty();
+   await enqueueOBS(()=>savedTrigger
+    ?obsEmit("OverlayStudioTrigger",{type:all?"all":draft.alert.type},target)
+    :obsEmit("OverlayStudioPreview",{design:draft,all},target));
+   result.textContent=(all?"Sequence sent.":"Test sent.")+" OBS does not confirm visibility.";
   }catch(e){result.textContent="OBS test failed: "+e.message}
  }
  const isClip=format=>["webm","mov","gif","mp4","mkv","avi","flv","ts"].includes(format);
@@ -445,21 +482,30 @@
  el("suiteZoomOut").onclick=()=>zoom("canvas-out");el("suiteZoomIn").onclick=()=>zoom("canvas-in");el("suiteZoomFit").onclick=()=>zoom("canvas-fit");el("suiteZoomValue").onchange=()=>{zoomChoice=Math.max(.05,Math.min(4,Number(el("suiteZoomValue").value)/100||1));fit()};
  el("suiteBackdrop").onchange=()=>{stage.dataset.backdrop=el("suiteBackdrop").value};stage.dataset.backdrop="midnight";
 
- function stopMotion(){clearTimeout(alertTimer);testCanvas?.remove();testCanvas=null;stage.style.visibility="";for(const a of motionPreview)a?.cancel?.();motionPreview=[];el("suiteMotionStop").disabled=true}
- el("suiteMotionPreview").onclick=()=>{
+ function stopMotion(){cancelAlert?.();cancelAlert=null;clearTimeout(alertTimer);testCanvas?.remove();testCanvas=null;stage.style.visibility="";for(const a of motionPreview)a?.cancel?.();motionPreview=[];el("suiteMotionStop").disabled=true}
+ function previewAlerts(designs){
   if(busy)return;
   stopMotion();
-  if(doc.alert){
-   testCanvas=document.createElement("div");testCanvas.className="suiteArtboard";
-   stage.style.visibility="hidden";space.append(testCanvas);fit();
-   renderOverlayDocument(testCanvas,eventDesign(doc,alertSample(doc.alert.type)));
-   el("suiteMotionStop").disabled=false;note("Testing "+M.triggers[doc.alert.type][0]+" · "+doc.alert.seconds+"s");
-   alertTimer=setTimeout(()=>{
+  testCanvas=document.createElement("div");testCanvas.className="suiteArtboard";testCanvas.dataset.backdrop=stage.dataset.backdrop;
+  stage.style.visibility="hidden";space.append(testCanvas);fit();
+  el("suiteMotionStop").disabled=false;
+  function play(i){
+   const d=designs[i];
+   if(!d){
     testCanvas.replaceChildren();
-    alertTimer=setTimeout(()=>{stopMotion();note("Test finished.")},450);
-   },doc.alert.seconds*1000);
-   return;
+    alertTimer=setTimeout(()=>{stopMotion();note("Test finished.")},450);return;
+   }
+   renderOverlayDocument(testCanvas,eventDesign(d,alertSample(d.alert.type)));
+   note("Testing "+(i+1)+" of "+designs.length+" · "+M.triggers[d.alert.type][0]);
+   cancelAlert=afterAlert(testCanvas,d,()=>play(i+1));
   }
+  play(0);
+ }
+ el("suiteTestAll").onclick=()=>previewAlerts(configured());
+ el("suiteMotionPreview").onclick=()=>{
+  if(busy)return;
+  if(doc.alert)return previewAlerts([doc]);
+  stopMotion();
   for(const node of stage.children){
    const l=doc.layers.find(a=>a.id===node.dataset.layerId);
    if(l)motionPreview.push(...applyOverlayMotion(node,l,doc,true));

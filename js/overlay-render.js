@@ -182,13 +182,14 @@ function exportVisualOverlay(doc){
  const engine=template.slice(begin,end);
  const presetSource="const looks="+JSON.stringify(looks)+";";
  const renderSource=applyOverlayEffects.toString()+"\n"+componentStyle.toString()+"\n"+renderStreamComponent.toString()+"\n"+renderOverlayLayer.toString()+"\n"+applyOverlayMotion.toString()+"\n"+renderOverlayDocument.toString();
- const helpers=[createOverlayModel,alertSample,eventDesign,runStudioOutput].map(fn=>fn.toString()).join("\n");
+ const helpers=[createOverlayModel,alertSample,eventDesign,afterAlert,runStudioOutput].map(fn=>fn.toString()).join("\n");
  const listener=doc.alert?listenForAlert.toString():"null";
  const runtime=helpers+"\n"+engine+"\n"+presetSource+"\n"+renderSource+"\n"+`const doc=JSON.parse(document.getElementById("twitch-overlay-project").textContent);
  const stage=document.getElementById("suite-output");
  stage.style.width=doc.width+"px";stage.style.height=doc.height+"px";
- runStudioOutput(stage,doc,createOverlayModel(),${listener});
- function fit(){const o=doc.output||{width:doc.width,height:doc.height,fit:"fit"}, ox=o.width/doc.width,oy=o.height/doc.height, a=o.fit==="stretch"?ox:Math.min(ox,oy),b=o.fit==="stretch"?oy:a;const sx=innerWidth/o.width,sy=innerHeight/o.height;stage.style.transform="translate("+((o.width-doc.width*a)/2*sx)+"px,"+((o.height-doc.height*b)/2*sy)+"px) scale("+(a*sx)+","+(b*sy)+") scale(var(--draft-x,1),var(--draft-y,1))"}
+ let visible=doc;
+ runStudioOutput(stage,doc,createOverlayModel(),${listener},design=>{visible=design;fit()});
+ function fit(){const doc=visible,o=doc.output||{width:doc.width,height:doc.height,fit:"fit"}, ox=o.width/doc.width,oy=o.height/doc.height, a=o.fit==="stretch"?ox:Math.min(ox,oy),b=o.fit==="stretch"?oy:a;const sx=innerWidth/o.width,sy=innerHeight/o.height;stage.style.transform="translate("+((o.width-doc.width*a)/2*sx)+"px,"+((o.height-doc.height*b)/2*sy)+"px) scale("+(a*sx)+","+(b*sy)+")"}
  addEventListener("resize",fit);fit();`;
  return '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Twitch Overlay</title><style>'+css+'\nhtml,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}#suite-output{position:absolute;left:0;top:0;overflow:hidden;transform-origin:top left}.suite-layer{margin:0}.suite-layer img{display:block}</style></head><body><div id="suite-output"></div><script type="application/json" id="twitch-overlay-project">'+data+'</script><script>'+runtime.replace(/<\/script/gi,"<\\/script")+'</script></body></html>';
 }
@@ -214,39 +215,69 @@ function eventDesign(project,event){
  });
  return {...project,layers};
 }
-function runStudioOutput(stage,project,model,listen){
+// Finite timelines own their end. Ambient loops never block the next notification.
+function afterAlert(stage,design,advance){
+ let active=true,timer;
+ const finish=()=>{if(active){active=false;clearTimeout(timer);advance()}};
+ const explicit=design.alert&&design.layers.some(l=>l.visible&&(
+  l.motion.frames.at(-1)?.time>0||(l.motion.hold>0&&l.motion.exit!=="none")
+ ));
+ const finite=(stage.getAnimations?.({subtree:true})||[]).filter(a=>{
+  const end=a.effect?.getComputedTiming().endTime;
+  return Number.isFinite(end)&&end>0&&a.playbackRate>0;
+ });
+ const end=Math.max(0,...finite.map(a=>a.effect.getComputedTiming().endTime/a.playbackRate));
+ if(explicit&&finite.length){
+  timer=setTimeout(finish,end+1500);
+  Promise.allSettled(finite.map(a=>a.finished)).then(finish);
+ }else timer=setTimeout(finish,Math.max(end,(design.alert?.seconds||10)*1000));
+ return ()=>{active=false;clearTimeout(timer)};
+}
+function runStudioOutput(stage,project,model,listen,fit=()=>{}){
  const still=document.documentElement.dataset.suiteStill;
+ const designs=model.alertDesigns(project);
  const queue=[];
- let timer,playing=false;
+ let playing=false;
  function render(design,event){
   stage.style.width=design.width+"px";stage.style.height=design.height+"px";
-  stage.style.setProperty("--draft-x",project.width/design.width);
-  stage.style.setProperty("--draft-y",project.height/design.height);
+  fit(design);
   renderOverlayDocument(stage,eventDesign(design,event));
  }
  function next(){
   playing=false;stage.replaceChildren();
   if(queue.length){
-   playing=true;render(project,queue.shift());
-   timer=setTimeout(next,project.alert.seconds*1000);
+   const {design,event}=queue.shift();
+   playing=true;render(design,event);
+   afterAlert(stage,design,next);
   }else if(!project.alert)render(project);
+ }
+ function enqueue(design,event){
+  if(!design||queue.length>=50)return;
+  queue.push({design,event});
+  if(!playing)next();
  }
  if(still){render(project,alertSample(project.alert?.type));return}
  if(!project.alert)render(project);
- else listen(project,model.triggers[project.alert.type],event=>{
-  if(!playing)clearTimeout(timer);
-  if(queue.length<50)queue.push(event);
-  if(!playing)next();
+ else listen(project,model.triggers,(event,type)=>enqueue(designs.find(d=>d.alert.type===type),event));
+ // Local automation and Twitch both route through the same in-memory FIFO.
+ addEventListener("OverlayStudioTrigger",e=>{
+  try{
+   const d=typeof e.detail==="string"?JSON.parse(e.detail):e.detail;
+   if(!project.alert||d?.target!==project.sourceId)return;
+   for(const design of designs){
+    const type=design.alert.type;
+    if(d.type==="all"||d.type===type)enqueue(design,d.event||alertSample(type));
+   }
+  }catch{console.warn("Invalid studio trigger")}
  });
  addEventListener("OverlayStudioPreview",e=>{
   try{
    const d=typeof e.detail==="string"?JSON.parse(e.detail):e.detail;
-   if(d?.target!==project.sourceId||!d.design||playing)return;
+   if(d?.target!==project.sourceId||!d.design)return;
    const design=model.normalize(d.design);
    if(design.sourceId!==project.sourceId&&project.layers.length)return;
-   clearTimeout(timer);
-   render(design,alertSample(design.alert?.type));
-   timer=setTimeout(next,(design.alert?.seconds||10)*1000);
+   const batch=d.all===true?model.alertDesigns(design):[design];
+   for(const item of batch)enqueue(item,alertSample(item.alert?.type));
   }catch{console.warn("Invalid studio preview")}
  });
 }

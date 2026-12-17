@@ -1,9 +1,11 @@
 // Serialized into alert browser sources only. The editor never handles Twitch grants.
-function listenForAlert(project,trigger,play){
- const {client,type}=project.alert;
+function listenForAlert(project,triggers,play){
+ const {client}=project.alert;
  if(!client||!("obsstudio" in window||/OBS-Studio/i.test(navigator.userAgent)))return;
- const [,eventType,scope]=trigger;
- const key="overlayStudio.alert."+project.sourceId+"."+client+"."+type;
+ const routes=new Map([project,...(project.variants||[])].map(({alert})=>[triggers[alert.type][1],alert.type]));
+ const scopes=[...new Set([...routes.values()].map(type=>triggers[type][2]).filter(Boolean))].sort();
+ const scope=scopes.join(" ");
+ const key="overlayStudio.alert."+project.sourceId+"."+client;
  let grant={},active,pending,watchdog,renew,retry,attempt=0,generation=0;
  const seen=new Set();
  const status=document.createElement("div");
@@ -79,7 +81,7 @@ function listenForAlert(project,trigger,play){
   }
   if(g!==generation)return;
   const u=r.data;
-  if(!r.ok||u.client_id!==client||!u.user_id||(scope&&!u.scopes?.includes(scope)))throw permanent("Missing Twitch authorization");
+  if(!r.ok||u.client_id!==client||!u.user_id||scopes.some(s=>!u.scopes?.includes(s)))throw permanent("Missing Twitch authorization");
   renew=setTimeout(()=>validate(g).catch(e=>failed(g,e)),3550000);
   return u.user_id;
  }
@@ -95,6 +97,8 @@ function listenForAlert(project,trigger,play){
     if(m.message_type==="session_welcome"){
      clearTimeout(timeout);
      if(!active){
+      // One session carries every configured subscription, including testable ad breaks.
+      await Promise.all([...routes].map(async ([eventType,type])=>{
       const condition=type==="raid"?{to_broadcaster_user_id:user}:{broadcaster_user_id:user};
       if(type==="follow")condition.moderator_user_id=user;
       const res=await fetch("https://api.twitch.tv/helix/eventsub/subscriptions",{
@@ -105,17 +109,19 @@ function listenForAlert(project,trigger,play){
       if(g!==generation)return;
       if([400,403].includes(res.status))throw permanent("Twitch refused this alert subscription");
       if(!res.ok)throw Error("Subscription failed");
+      }));
+      if(g!==generation)return;
      }
      close(active);active=socket;pending=null;attempt=0;
-     if(status.isConnected){report("Connected · "+trigger[0]);setTimeout(()=>{if(g===generation)report("")},3000)}
+     if(status.isConnected){report("Connected · "+routes.size+" event types");setTimeout(()=>{if(g===generation)report("")},3000)}
     }else if(m.message_type==="session_reconnect"&&!pending){
      const next=new URL(p.session.reconnect_url);
      if(next.protocol!=="wss:"||!next.hostname.endsWith(".twitch.tv"))throw Error("Invalid reconnect");
      connect(g,user,next.href);
     }else if(m.message_type==="revocation")throw permanent("Twitch permission revoked");
-    else if(m.message_type==="notification"&&m.subscription_type===eventType&&!seen.has(m.message_id)){
+    else if(m.message_type==="notification"&&routes.has(m.subscription_type)&&!seen.has(m.message_id)){
      seen.add(m.message_id);if(seen.size>512)seen.delete(seen.values().next().value);
-     play(p.event);
+     play(p.event,routes.get(m.subscription_type));
     }
    }catch(error){failed(g,error)}
   };
