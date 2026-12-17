@@ -458,3 +458,18 @@ html[data-editor-chrome=shared][data-suite-workspace=overlays] #studioStatus #su
  background-position:calc(var(--origin-x) + var(--guide-x,-50000px)) 0,0 calc(var(--origin-y) + var(--guide-y,-50000px));
  background-repeat:no-repeat;
 }
+
+#suiteLayers .suiteLayerName[draggable=true]{cursor:grab;user-select:none;white-space:nowrap}
+#suiteLayers .suiteLayerName[draggable=true]::before{
+ content:"";display:inline-block;width:8px;height:12px;margin-right:5px;vertical-align:middle;
+ background:radial-gradient(circle,currentColor 1px,transparent 1.3px) 0 0/4px 4px;opacity:.65;
+}
+#suiteLayers .suiteLayerName[draggable=true]:active{cursor:grabbing}
+#suiteLayers [data-sorting=true]{opacity:.52}
+#suiteLayers [data-insert]{position:relative}
+#suiteLayers [data-insert]::after{
+ content:"";position:absolute;z-index:1;pointer-events:none;left:1px;right:1px;height:3px;border-radius:3px;
+ background:#9eead6;box-shadow:0 0 3px #122b28;
+}
+#suiteLayers [data-insert=before]::after{top:-2px}
+#suiteLayers [data-insert=after]::after{bottom:-2px}

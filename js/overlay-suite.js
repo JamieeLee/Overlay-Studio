@@ -112,12 +112,71 @@
   selectionBox=null;paintSelection();fit();
  }
  function button(text,cls,handler,title){const b=document.createElement("button");b.type="button";b.className=cls;b.textContent=text;b.title=title||text;b.onclick=handler;return b}
+ const layerList=el("suiteLayers");
+ let sorting=null,marker=null;
+ function clearMarker(){
+  if(marker)delete marker.dataset.insert;
+  marker=null;
+ }
+ function endSort(){
+  clearMarker();
+  if(sorting)delete sorting.row.dataset.sorting;
+  sorting=null;
+ }
+ function layerSlot(y){
+  // The list is front first, while the document paints back to front.
+  // Only parents define insertion points. Expanded parts travel with their layer.
+  const rows=[...layerList.querySelectorAll(".suiteLayerRow")];
+  const next=rows.findIndex(row=>{
+   const box=row.getBoundingClientRect();
+   return y<box.top+box.height/2;
+  });
+  const slot=next<0?rows.length:next;
+  const from=rows.indexOf(sorting.row);
+  const to=slot>from?slot-1:slot;
+  return {delta:from-to,edge:rows[slot]||layerList.lastElementChild,side:next<0?"after":"before"};
+ }
+ function canSort(){
+  return sorting&&!busy&&!drag&&mode==="visual"&&layerList.contains(sorting.row)&&
+   doc.layers.includes(sorting.item)&&!sorting.item.locked;
+ }
+ layerList.ondragover=e=>{
+  if(!canSort())return;
+  e.preventDefault();e.dataTransfer.dropEffect="move";
+  const {edge,side,delta}=layerSlot(e.clientY);
+  clearMarker();
+  if(delta){marker=edge;marker.dataset.insert=side}
+ };
+ layerList.ondragleave=e=>{if(!layerList.contains(e.relatedTarget))clearMarker()};
+ layerList.ondrop=e=>{
+  if(!canSort())return;
+  e.preventDefault();
+  const {item}=sorting,{delta}=layerSlot(e.clientY);
+  endSort();
+  if(!delta)return;
+  change(()=>{
+   M.move(doc,item.id,delta);
+   selected=item.id;selectedPart="";
+  },"Layer order updated.");
+  layerList.querySelector('.suiteLayerRow[data-selected="true"]')?.scrollIntoView({block:"nearest"});
+ };
  function paintLayers(){
+  endSort();
   const l=current(),list=el("suiteLayers");list.replaceChildren();el("suiteLayerCount").textContent=doc.layers.length;
   for(const item of [...doc.layers].reverse()){
    const row=document.createElement("div");row.className="suiteLayerRow";row.dataset.selected=String(item.id===selected);row.dataset.visible=String(item.visible);row.setAttribute("role","listitem");
    const names={text:"T",rectangle:"▭",ellipse:"○",line:"―",triangle:"△",diamond:"◇",hexagon:"⬡",arrow:"➜",ring:"◉",camera:"▣",image:"▧",lowerthird:"▰",social:"@",scoreboard:"▥",goal:"▤",banner:"▱",chatframe:"▯",screen:"▣"};
    const nameButton=button(names[item.type]+"  "+item.name,"suiteLayerName",()=>select(item.id),item.name);
+   nameButton.draggable=!busy&&!item.locked;
+   nameButton.title=item.name+(item.locked?" · Locked":" · Drag to reorder");
+   nameButton.ondragstart=e=>{
+    if(busy||drag||item.locked||!e.dataTransfer){e.preventDefault();return}
+    endSort();sorting={item,row};
+    e.dataTransfer.effectAllowed="move";
+    e.dataTransfer.setData("application/x-overlay-studio-layer",item.id);
+    row.dataset.sorting="true";
+   };
+   nameButton.ondragend=endSort;
    const eye=button(item.visible?"◉":"○","suiteLayerToggle",()=>{if(busy)return;remember();item.visible=!item.visible;paint("Layer visibility changed.")},item.visible?"Hide layer":"Show layer");
    const lock=button(item.locked?"🔒":"◇","suiteLayerToggle",()=>{if(busy)return;remember();item.locked=!item.locked;paint("Layer lock changed.")},item.locked?"Unlock layer":"Lock layer");
    eye.disabled=lock.disabled=busy;nameButton.setAttribute("aria-pressed",String(item.id===selected));row.append(nameButton,eye,lock);list.append(row);

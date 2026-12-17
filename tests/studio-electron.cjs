@@ -26,6 +26,25 @@ app.whenReady().then(async()=>{
    for(const x of [w.left+2,w.right-2])for(const y of [w.top+2,w.bottom-2])
     check(el("suiteCanvas").contains(document.elementFromPoint(x,y)),"Canvas corner cannot receive input: "+detail);
   };
+  const reorderLayers=phase=>{
+   const list=el("suiteLayers"),names=()=>[...list.querySelectorAll(".suiteLayerName")];
+   const order=()=>[...el("suiteCanvas").querySelectorAll(".suite-layer")].map(n=>n.dataset.layerId);
+   const before=order(),last=before.at(-1);
+   const drop=(button,y,side)=>{
+    const dataTransfer=new DataTransfer();
+    const fire=(target,type)=>target.dispatchEvent(new DragEvent(type,{dataTransfer,clientY:y,bubbles:true,cancelable:true}));
+    check(button.draggable&&fire(button,"dragstart"),phase+" drag blocked");
+    check(!fire(list,"dragover")&&list.querySelector("[data-insert]")?.dataset.insert===side,phase+" missing drop guide");
+    fire(list,"drop");fire(button,"dragend");
+    check(!list.querySelector("[data-insert],[data-sorting]"),phase+" stale guide");
+   };
+   drop(names()[0],list.lastElementChild.getBoundingClientRect().bottom+1,"after");
+   check(order()[0]===last&&names().at(-1).getAttribute("aria-pressed")==="true",phase+" failed send to back");
+   el("suiteUndo").click();check(order().join()===before.join(),phase+" undo order");
+   el("suiteRedo").click();check(order()[0]===last,phase+" redo order");
+   drop(names().at(-1),list.firstElementChild.getBoundingClientRect().top-1,"before");
+   check(order().join()===before.join(),phase+" failed bring to front");
+  };
   const fontWidth=id=>el(id).getBoundingClientRect().width;
   switchWorkspace("overlays");
   await frame();verifyFit();
@@ -115,6 +134,7 @@ app.whenReady().then(async()=>{
   panel.style.width="";await frame();verifyFit("restored");
   check(Math.abs(rect("suiteCanvasWell").width-oldWidth)<2,"Fit did not restore editor size");
   check(el("suiteCanvas").textContent.includes("Overlay Studio"),"Missing branded sample");
+  reorderLayers("channel alert");
   const quick=el("layerText");
   quick.value="Thanks for {amount} bits";quick.dispatchEvent(new Event("input"));quick.dispatchEvent(new Event("change"));
   document.querySelector('[data-look="signal"]').click();
@@ -124,6 +144,7 @@ app.whenReady().then(async()=>{
   el("keyframeEditor").open=false;
   pick("notificationEditor","ads");pick("adTemplate","ad");
   await verifyTextEdge("Layered ad");
+  reorderLayers("layered ad");
   check(el("adTemplate").value==="ad"&&!el("alertBar").hidden&&fontWidth("suiteTopFont")>=185,"Ad editor not available");
   pick("adTemplate","scroll");check(!el("edit").hidden,"Scrolling marquee missing");
   pick("notificationEditor","alerts");check(el("alertType").value==="cheer","Failed to return to visual alerts");
@@ -164,6 +185,9 @@ app.whenReady().then(async()=>{
   check(OverlayModel.decode(files[1]).layers[0].id===first,"Inactive draft saved incorrectly");
   switchWorkspace("overlays");
   el("suiteTemplate").value="thumbnail";el("suiteNew").click();
+  const lockTop=()=>el("suiteLayers").querySelector(".suiteLayerRow .suiteLayerToggle:last-child").click();
+  lockTop();check(!el("suiteLayers").querySelector(".suiteLayerName").draggable,"Locked layer draggable");lockTop();
+  reorderLayers("thumbnail");
   const gridStyle=()=>getComputedStyle(el("suiteCanvas"),"::after");
   el("suiteGuides").click();await frame();
   check(el("suiteGuidePanel").matches(":popover-open")&&rect("suiteGuidePanel").right<=innerWidth,"Guides panel unavailable");
