@@ -23,6 +23,10 @@ function startLocalPreview(w,id,duration,startedAt=Date.now()){
  paintLocalPreview();
  if(localPreviewRun)localPreviewClock=setInterval(paintLocalPreview,250);
 }
+// Preview-only fallback. Never persist a demo name in a paired ad source.
+function previewChannel(c){
+ return displayChannel(c,{channel:val("channel")||"Overlay Studio"});
+}
 function openPreview(duration,id="popout"){
  const report=msg=>{el("previewState").textContent=msg};
  const c=config();duration=Math.min(300,Math.max(2,Number(duration)||c.seconds));
@@ -33,7 +37,7 @@ function openPreview(duration,id="popout"){
  if(!w){report("Pop-up blocked. Allow pop-ups for this page and try again.");if(activeWorkspace!=="design")switchWorkspace("design");return}
  try{
   const marker={duration,background:val("back")};
-  const ticket={id:"studio-local-preview",client:"preview",channel:displayChannel(c,{channel:val("channel")}),device:"",expires:0,interval:5};
+  const ticket={id:"studio-local-preview",client:"preview",channel:previewChannel(c),device:"",expires:0,interval:5};
   const html=render(ticket,c).replace("if(window.__studioPreview){",()=>"window.__studioPreview="+JSON.stringify(marker).replaceAll("<","\\u003c")+";\nif(window.__studioPreview){");
   w.document.open();w.document.write(html);w.document.close();w.focus();popupPreview=w;startLocalPreview(w,id,duration);
  }catch(e){w.close();report("Could not open preview: "+e.message);if(activeWorkspace!=="design")switchWorkspace("design")}

@@ -195,8 +195,9 @@ function exportVisualOverlay(doc){
 }
 
 function alertSample(type){
- return {user_name:"River",broadcaster_user_name:"YourChannel",message:{text:"Great stream!"},...({
-  raid:{from_broadcaster_user_name:"River",viewers:42},cheer:{bits:500},gift:{total:5},resub:{cumulative_months:12},ad:{duration_seconds:90}
+ const name="Overlay Studio";
+ return {user_name:name,broadcaster_user_name:name,message:{text:"Great stream!"},...({
+  raid:{from_broadcaster_user_name:name,viewers:42},cheer:{bits:500},gift:{total:5},resub:{cumulative_months:12},ad:{duration_seconds:90}
  })[type]};
 }
 function eventDesign(project,event){

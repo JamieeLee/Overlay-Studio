@@ -9,6 +9,11 @@ for(const name of ['overlay-model','source-bundle','presets','alert-runtime','ov
 for(const type of Object.keys(M.triggers)){
  const project=M.create('alert-'+type);ctx.project=project;
  assert.equal(project.alert.type,type);
+ const example=ctx.eventDesign(project,ctx.alertSample(type));
+ assert.equal(example.layers.find(l=>l.name==="Display name").text,"Overlay Studio");
+ assert.equal(project.layers.find(l=>l.name==="Display name").text,type==="ad"?"{channel}":"{user}");
+ const real=ctx.eventDesign(project,{user_name:"RealViewer",broadcaster_user_name:"RealChannel",from_broadcaster_user_name:type==="raid"?"RealRaider":undefined});
+ assert.equal(real.layers.find(l=>l.name==="Display name").text,type==="ad"?"RealChannel":type==="raid"?"RealRaider":"RealViewer");
  const html=vm.runInContext('exportVisualOverlay(project)',ctx);
  assert.deepEqual(M.decode(html),project);new vm.Script(html.split('<script>')[1].split('</script>')[0]);
  assert(!html.includes('channel:edit:'));assert(!html.includes('const ticket='));
@@ -32,9 +37,9 @@ Object.assign(ctx,{document:{documentElement:{dataset:{}}},addEventListener:(k,f
 const stage={style:{setProperty(){}},replaceChildren:()=>shown.push('clear')};
 ctx.runStudioOutput(stage,project,M,(_d,_trigger,fn)=>{live=fn});
 const send=target=>events.OverlayStudioPreview({detail:JSON.stringify({target,design:project})});
-send('other');assert.equal(shown.length,0);send(project.sourceId);assert.match(shown.at(-1),/^River 500/);
+send('other');assert.equal(shown.length,0);send(project.sourceId);assert.match(shown.at(-1),/^Overlay Studio 500/);
 live({user_name:'first'},'cheer');live({user_name:'second'},'cheer');
-assert.equal(timers.size,1);assert.match(shown.at(-1),/^River/);
+assert.equal(timers.size,1);assert.match(shown.at(-1),/^Overlay Studio/);
 const advance=()=>timers.get(clock)();
 advance();assert.match(shown.at(-1),/^first/);advance();assert.match(shown.at(-1),/^second/);advance();assert.equal(shown.at(-1),'clear');
 let collection=M.create('alert-follow');
@@ -97,6 +102,7 @@ for(const type of Object.keys(M.triggers)){
   if(look!=='clear'){
    assert(collection.layers.some(l=>l.motion.frames.length||l.motion.entrance!=='none'));
    assert(collection.layers.some(l=>l.text===M.triggers[type][3]));
+   assert.equal(ctx.eventDesign(collection,ctx.alertSample(type)).layers.find(l=>l.name==='Display name').text,'Overlay Studio');
   }
   const alt=type==='ad'?'raid':'ad';
   const other=M.activate(collection,alt,7,'');

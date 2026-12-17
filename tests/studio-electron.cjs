@@ -79,7 +79,8 @@ app.whenReady().then(async()=>{
   el("suiteZoomFit").click();await frame();verifyFit("refit after zoom");
   panel.style.width="";await frame();verifyFit("restored");
   check(Math.abs(rect("suiteCanvasWell").width-oldWidth)<2,"Fit did not restore editor size");
-  const quick=el("quickMessage").querySelector("input");
+  check(el("suiteCanvas").textContent.includes("Overlay Studio"),"Missing branded sample");
+  const quick=el("layerText");
   quick.value="Thanks for {amount} bits";quick.dispatchEvent(new Event("input"));quick.dispatchEvent(new Event("change"));
   document.querySelector('[data-look="signal"]').click();
   el("suiteMotionStop").click();
@@ -104,6 +105,14 @@ app.whenReady().then(async()=>{
   document.querySelector('[data-frame=time]').value="1";
   document.querySelector('[data-frame=x]').value="100";el("setFrame").click();
   check(el("frameTrack").children.length,"Keyframe not applied");
+  const time=el("motionTime");
+  check(!el("motionScrub").hidden,"Missing keyframe scrubber");
+  time.value=".5";time.dispatchEvent(new Event("input"));
+  check(el("motionReadout").textContent==="0.50 s","Wrong preview time");
+  const paused=el("suiteCanvasSpace").lastElementChild.getAnimations({subtree:true});
+  check(paused.some(a=>a.currentTime===500&&a.playState==="paused"),"Motion did not seek");
+  el("suiteMotionStop").click();
+  check(el("suiteCanvasSpace").children.length===1,"Preview was not removed");
   el("suiteMotionPreview").click();
   check(el("suiteCanvasSpace").querySelector(".suiteArtboard:last-child .suite-layer"),"Local test missing");
   el("suiteMotionStop").click();

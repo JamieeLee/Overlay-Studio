@@ -154,6 +154,10 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
  el("expandMaterials").onclick=()=>showDock("materials");
  el("themeTransfer").addEventListener("toggle",scheduleReflow);
  function setDockWidth(n){dockWidth=clamp(n,275,Math.max(275,Math.min(560,edit.clientWidth-220)));paintDock();persist()}
+ el("animateMessage").onclick=()=>{
+  showDock("properties");selectPropertyPage("transitions");
+  requestAnimationFrame(()=>el("enterEffect").focus());
+ };
  el("showProperties").onclick=()=>showDock("properties");el("showMaterials").onclick=()=>showDock("materials");el("showEffects").onclick=()=>showDock("effects");
  el("hideDock").onclick=()=>{collapsed=true;paintDock();persist();el("restoreDock").focus()};el("restoreDock").onclick=()=>{collapsed=false;paintDock();persist();el("hideDock").focus()};
  el("propertyPage").onchange=()=>selectPropertyPage(el("propertyPage").value);

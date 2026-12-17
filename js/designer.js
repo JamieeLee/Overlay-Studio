@@ -41,7 +41,7 @@ function playInlinePreview(c=config(),elapsed=0){
  stopInlinePreview();
  const area=el("stage"),canvas=el("previewCanvas"),text=el("sample");
  if(!fitInlineCanvas())return;
- const full=c.seconds,channel=displayChannel(c,{channel:val("channel")});
+ const full=c.seconds,channel=previewChannel(c);
  inlineGroup=createTickerGroup(canvas,text,c,channel,full,elapsed,false,()=>previewViewport(area.clientWidth,area.clientHeight)||{width:1920,height:1080});
  inlineStarted=Date.now()-elapsed*1000;
  // Repeat the actual test length, not an arbitrary accelerated preview.
@@ -188,7 +188,10 @@ el("font").addEventListener("change",()=>{el("font").value=validFontFamily(el("f
 el("cssExample").onclick=()=>{el("cssEnabled").checked=true;el("customCSS").value=".ticker { letter-spacing: 6px !important; }\n.ticker::before { filter: saturate(1.6); }";selectLook("");sample()};
 el("cssClear").onclick=()=>{el("customCSS").value="";el("cssEnabled").checked=false;sample()};
 function syncDisplayControls(c){
- if(!el("edit").hidden)el("adTemplate").value=c.motion;
+ if(!el("edit").hidden){
+  el("adTemplate").value=c.motion;
+  el("messageMotionLabel").textContent=c.motion==="static"?"Stationary message":"Scrolling marquee";
+ }
  el("direction").disabled=false;
  el("scrollDirectionRow").hidden=false;
  el("directionLabel").textContent=c.motion==="static"?"Text orientation":"Scroll direction";

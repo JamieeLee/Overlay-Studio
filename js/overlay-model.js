@@ -97,9 +97,9 @@ function createOverlayModel(){
   return {width:Math.round(clamp(o?.width,160,7680,1920)),height:Math.round(clamp(o?.height,90,4320,1080)),fit:o?.fit==="stretch"?"stretch":"fit"};
  }
  const library={
-  camera:{name:"Webcam frame",w:480,h:270,border:10,radius:16,text:"YOUR CHANNEL",subtitle:"",style:"neon"},
-  lowerthird:{name:"Lower third",w:760,h:160,text:"YOUR CHANNEL",subtitle:"FOLLOW FOR MORE",size:58,style:"glass",border:3,radius:16},
-  social:{name:"Social handle",w:540,h:100,text:"@YourChannel",subtitle:"FOLLOW ON TWITCH",size:38,style:"minimal",radius:14},
+  camera:{name:"Webcam frame",w:480,h:270,border:10,radius:16,text:"Overlay Studio",subtitle:"",style:"neon"},
+  lowerthird:{name:"Lower third",w:760,h:160,text:"Overlay Studio",subtitle:"FOLLOW FOR MORE",size:58,style:"glass",border:3,radius:16},
+  social:{name:"Social handle",w:540,h:100,text:"Overlay Studio",subtitle:"FOLLOW ON TWITCH",size:38,style:"minimal",radius:14},
   scoreboard:{name:"Scoreboard",w:900,h:150,text:"HOME",right:"AWAY",value:"0",rightValue:"0",subtitle:"MATCH 01",size:44,style:"carbon",radius:10},
   goal:{name:"Goal / progress",w:650,h:130,text:"SUBSCRIBER GOAL",value:"50",target:"100",progress:50,size:34,style:"neon",radius:14},
   banner:{name:"Stream banner",w:1120,h:105,text:"WELCOME TO THE STREAM",subtitle:"",size:42,style:"glass",radius:12},
@@ -134,13 +134,13 @@ function createOverlayModel(){
   ["schedule","Widgets","lowerthird","Schedule card",{w:640,h:190,text:"NEXT STREAM",subtitle:"FRIDAY · 7 PM",style:"glass"}],
   ["info","Widgets","lowerthird","Information panel",{w:720,h:170,text:"STREAM RULES",subtitle:"BE KIND · HAVE FUN",style:"minimal"}],
   ["channelpanel","Channel graphics","screen","Channel panel",{w:320,h:100,text:"ABOUT ME",subtitle:"WELCOME TO THE CHANNEL",size:30,style:"glass"}],
-  ["channelbanner","Channel graphics","screen","Channel banner",{w:1200,h:480,text:"YOUR CHANNEL",subtitle:"STREAMS · COMMUNITY · GAMES",size:90,style:"carbon"}],
+  ["channelbanner","Channel graphics","screen","Channel banner",{w:1200,h:480,text:"Overlay Studio",subtitle:"STREAMS · COMMUNITY · GAMES",size:90,style:"carbon"}],
   ["schedulegraphic","Channel graphics","screen","Schedule graphic",{w:1200,h:675,text:"STREAM SCHEDULE",subtitle:"MON · WED · FRI  |  7 PM",size:82,style:"ocean"}],
   ["socialsquare","Social media","screen","Square announcement",{w:1080,h:1080,text:"GOING LIVE",subtitle:"JOIN ME ON TWITCH",size:100,style:"neon"}],
   ["socialwide","Social media","screen","Wide announcement",{w:1200,h:675,text:"LIVE TONIGHT",subtitle:"JOIN ME ON TWITCH",size:90,style:"chrome"}],
   ["socialstory","Social media","screen","Vertical announcement",{w:1080,h:1920,text:"LIVE NOW",subtitle:"JOIN THE STREAM",size:110,style:"ocean"}],
-  ["socialheader","Social media","screen","Wide profile header",{w:1500,h:500,text:"YOUR CHANNEL",subtitle:"FOLLOW FOR STREAM UPDATES",size:95,style:"glass"}],
-  ["thumbnail","Social media","screen","Video thumbnail",{w:1280,h:720,text:"STREAM HIGHLIGHTS",subtitle:"YOUR CHANNEL",size:96,style:"carbon"}]
+  ["socialheader","Social media","screen","Wide profile header",{w:1500,h:500,text:"Overlay Studio",subtitle:"FOLLOW FOR STREAM UPDATES",size:95,style:"glass"}],
+  ["thumbnail","Social media","screen","Video thumbnail",{w:1280,h:720,text:"STREAM HIGHLIGHTS",subtitle:"Overlay Studio",size:96,style:"carbon"}]
  ].map(([key,category,type,name,props])=>({key,category:category==="Screens"?"Stream screens":["Frames","Labels","Widgets"].includes(category)?"Live stream":category,type,name,props,purpose:category==="Channel graphics"?"channel":category==="Social media"?"social":"stream"}));
  function preset(key,props={}){const p=catalog.find(x=>x.key===key);if(!p)throw Error("Unknown preset");return component(p.type,{...p.props,name:p.name,...props})}
  function normalizeMotion(m={}){
@@ -189,6 +189,7 @@ function createOverlayModel(){
    motion=timeline({scale:35,y:190,angle:-9},{scale:108,y:-14,angle:3},{y:-190,scale:75});
    add("ellipse","Sun",738,245,444,444,"#ffd05c",{effects:fx("glow","#f58b36")});
    add("ring","Orbit",708,215,504,504,"#ffce59",{border:8,stroke:"#fff4c4"});
+   box("Nameplate",480,382,960,120,"#ffd05c",{radius:60});
    text("Display name",user,460,377,1000,130,78,"#431725");
    box("Ribbon",460,554,1000,112,"#a42d46",{radius:56});
    text("Event text",event,480,564,960,92,43,"#fff8df");
@@ -216,12 +217,12 @@ function createOverlayModel(){
    d.alert=normalizeAlert({type});d.name=triggers[type][0];
    d.layers=alertPreset(type);
   }else if(kind==="gaming"){
-   d.layers.push(component("banner",{x:400,y:20,w:1120,h:76,text:"YOUR CHANNEL",style:"carbon",size:36}),component("camera",{x:1390,y:760,w:480,h:270}),component("social",{x:1390,y:1030,w:480,h:42,text:"@YourChannel",subtitle:"",size:25}));
+   d.layers.push(component("banner",{x:400,y:20,w:1120,h:76,text:"Overlay Studio",style:"carbon",size:36}),component("camera",{x:1390,y:760,w:480,h:270}),component("social",{x:1390,y:1030,w:480,h:42,text:"Overlay Studio",subtitle:"",size:25}));
    d.name="Gaming overlay";
   }else if(kind==="lower"){d.layers.push(component("lowerthird",{x:80,y:820}));d.name="Lower third"}
   else if(["starting","brb","ending"].includes(kind)){
    const title={starting:"STARTING SOON",brb:"BE RIGHT BACK",ending:"THANKS FOR WATCHING"}[kind];
-   d.layers.push(component("screen",{x:0,y:0,text:title,subtitle:kind==="ending"?"SEE YOU NEXT STREAM":"THE STREAM WILL RESUME SHORTLY"}));d.name=title;
+   d.layers.push(component("screen",{x:0,y:0,text:title,subtitle:catalog.find(item=>item.key===kind).props.subtitle}));d.name=title;
   }else if(catalog.some(p=>p.key===kind)){
    const p=catalog.find(p=>p.key===kind),l=preset(kind);d.purpose=p.purpose;if(p.purpose!=="stream"){d.width=l.w;d.height=l.h;d.output=output({width:l.w,height:l.h});}place(l,d.width,d.height,"center-middle");d.layers.push(l);d.name=l.name;
   }else if(library[kind]){

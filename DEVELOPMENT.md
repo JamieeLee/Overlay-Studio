@@ -2,6 +2,15 @@
 
 Overlay Studio is a Windows x64 Electron application. It uses its own application ID, application-data directory and update feeds.
 
+## Editor design
+
+Overlay Studio is a local-first motion graphics and typography studio for streamers. Creators design a scene, animate its layers, test it locally and use it in OBS. An alert adds an event trigger. An ad can add live break timing. Video editing and clip sequencing are outside this workflow.
+
+- Keep document actions, typography, canvas controls and the right inspector in consistent locations. Share control implementations where possible. Show event fields, countdown options and other specialized controls only when relevant.
+- Start with the selected object. Keep text editable, expose materials and effects in the inspector and make animation easy to preview without sending anything on air.
+- Use Overlay Studio for sample names. Preserve real event fields, custom text, existing projects and saved OBS targets. Never replace a creator's name with a sample on a live event.
+- Review changes in a stream screen, a viewer alert, a layered ad and a timed message. Check narrow and wide windows, dock changes, Fit, zoom, preview, stop, undo, save and reopen. Verify that the same action has the same meaning throughout.
+
 ## Branches
 
 - `nightly`: active development and automatic Windows installer artifact builds.
