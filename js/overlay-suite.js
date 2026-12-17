@@ -33,13 +33,19 @@
  }
  function remember(){undo.push(JSON.stringify(doc));if(undo.length>25)undo.shift();redo=[]}
  function select(id,part=""){if(testCanvas)stopMotion();selected=id;selectedPart=partsOf(current()).includes(part)?part:"";paintSelection();paintLayers();paintInspector()}
+ let originX=0,originY=0,exactFrame=false;
  function fit(){
-  if(mode!=="visual"||!well.clientWidth||!well.clientHeight)return;
+  if(space.hidden||mode!=="visual"||!well.clientWidth||!well.clientHeight)return;
   well.dataset.fit=String(!zoomChoice);
   if(!zoomChoice){well.scrollLeft=0;well.scrollTop=0}
-  const g=StudioView.geometry(well.clientWidth,well.clientHeight,doc.width,doc.height,zoomChoice);
-  scale=g.scale;el("suiteZoomReadout").textContent=zoomChoice?"":"Fit";if(document.activeElement!==el("suiteZoomValue"))el("suiteZoomValue").value=String(Math.round(scale*100));
-  stage.style.width=doc.width+"px";stage.style.height=doc.height+"px";stage.style.transform="scale("+scale+")";
+  const g=StudioView.geometry(well.clientWidth,well.clientHeight,doc.width,doc.height,zoomChoice,false,exactFrame);
+  originX=g.x;originY=g.y;
+  space.style.setProperty("--origin-x",originX+"px");
+  space.style.setProperty("--origin-y",originY+"px");
+  el("suiteZoomOutput").setAttribute("aria-pressed",String(exactFrame));
+  well.dataset.output=String(exactFrame);
+  scale=g.scale;el("suiteZoomReadout").textContent=zoomChoice?"":exactFrame?"Output":"Fit";if(document.activeElement!==el("suiteZoomValue"))el("suiteZoomValue").value=String(Math.round(scale*100));
+  stage.style.width=g.w/scale+"px";stage.style.height=g.h/scale+"px";stage.style.transform="scale("+scale+")";
   space.style.width=g.w+"px";space.style.height=g.h+"px";
   if(testCanvas)Object.assign(testCanvas.style,{width:stage.style.width,height:stage.style.height,transform:stage.style.transform});
   if(selectionBox)selectionGeometry();
@@ -117,7 +123,7 @@
  function discard(){if(busy)return;restoreSnapshot(baseline);newDraft=false;paint("Edits discarded. Original files were not modified.")}
  function newOverlay(kind=el("suiteTemplate").value){
   if(typeof kind!=="string")kind=el("suiteTemplate").value;if(!replaceAllowed())return;
-  savedFile=null;selectedPart="";zoomChoice=0;mode="visual";doc=M.create(kind);selected=[...doc.layers].reverse().find(l=>!l.locked)?.id||null;undo=[];redo=[];name=(doc.name==="Untitled overlay"?"Overlay Studio":doc.name)+".html";baseline=snap();newDraft=true;paint("New design · Save when ready.");
+  savedFile=null;selectedPart="";exactFrame=false;zoomChoice=0;mode="visual";doc=M.create(kind);selected=[...doc.layers].reverse().find(l=>!l.locked)?.id||null;undo=[];redo=[];name=(doc.name==="Untitled overlay"?"Overlay Studio":doc.name)+".html";baseline=snap();newDraft=true;paint("New design · Save when ready.");
  }
  function add(type,extra={}){
   if(busy||(notifications&&!doc.alert)||doc.layers.length>=100)return;
@@ -232,8 +238,8 @@
   busy=true;actions();try{const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error("Could not read image"));r.readAsDataURL(f)});const im=new Image();im.src=data;await im.decode();const s=Math.min(1,doc.width*.6/im.naturalWidth,doc.height*.6/im.naturalHeight);busy=false;const w=Math.max(8,Math.round(im.naturalWidth*s)),h=Math.max(8,Math.round(im.naturalHeight*s));add("image",{name:f.name,source:data,w,h,...(point?{x:Math.round(point.x-w/2),y:Math.round(point.y-h/2)}:{})})}catch(e){note(e.message)}finally{busy=false;actions()}
  }
  el("suiteImageFile").onchange=e=>{const f=e.target.files?.[0];e.target.value="";void importImage(f)};
- well.ondragover=e=>{if([...e.dataTransfer.types].includes("Files")){e.preventDefault();e.dataTransfer.dropEffect="copy";well.classList.add("suiteFileHover")}};
- well.ondragleave=()=>well.classList.remove("suiteFileHover");well.ondrop=e=>{if(!e.dataTransfer.files.length)return;e.preventDefault();well.classList.remove("suiteFileHover");const r=stage.getBoundingClientRect();void importImage(e.dataTransfer.files[0],{x:(e.clientX-r.left)/scale,y:(e.clientY-r.top)/scale})};
+ well.ondragover=e=>{if(!space.hidden&&[...e.dataTransfer.types].includes("Files")){e.preventDefault();e.dataTransfer.dropEffect="copy";well.classList.add("suiteFileHover")}};
+ well.ondragleave=()=>well.classList.remove("suiteFileHover");well.ondrop=e=>{if(space.hidden||!e.dataTransfer.files.length)return;e.preventDefault();well.classList.remove("suiteFileHover");const r=stage.getBoundingClientRect();void importImage(e.dataTransfer.files[0],{x:(e.clientX-r.left)/scale-originX,y:(e.clientY-r.top)/scale-originY})};
  el("suiteUp").onclick=()=>{const l=current();if(l&&!l.locked)change(()=>M.move(doc,l.id,1))};
  el("suiteDown").onclick=()=>{const l=current();if(l&&!l.locked)change(()=>M.move(doc,l.id,-1))};
  el("suiteDelete").onclick=()=>{const l=current();if(l&&!l.locked){if(selectedPart)change(()=>setPart(l,"visible",false),"Element hidden.");else change(()=>{doc.layers=doc.layers.filter(a=>a.id!==selected);selected=null;selectedPart=""},"Layer deleted.")}};
@@ -296,7 +302,7 @@
  const trigger=el("alertType"),client=el("alertClient"),seconds=el("alertSeconds"),editor=el("notificationEditor"),template=el("adTemplate");
  let notifications=false,other=null;
  function capture(){
-  return {doc,mode,selected,name,newDraft,undo,redo,baseline,savedFile,selectedPart,inspectorTab,zoomChoice,
+  return {doc,mode,selected,name,newDraft,undo,redo,baseline,savedFile,selectedPart,inspectorTab,exactFrame,zoomChoice,
    raw:field.value,group:el("suitePropertyPage").value,status:status.textContent,dirty:dirty()};
  }
  function switchDocument(on){
@@ -306,11 +312,11 @@
    const previous=capture(),next=other;
    stopMotion();notifications=on;
    if(next){
-    ({doc,mode,selected,name,newDraft,undo,redo,baseline,savedFile,selectedPart,inspectorTab,zoomChoice}=next);
+    ({doc,mode,selected,name,newDraft,undo,redo,baseline,savedFile,selectedPart,inspectorTab,exactFrame,zoomChoice}=next);
     field.value=next.raw;el("suitePropertyPage").value=next.group;
    }else{
     doc=M.normalize({...M.create(),collection:true,name:"Stream alerts"});mode="visual";selected=null;name="Stream alerts.html";
-    newDraft=false;undo=[];redo=[];savedFile=null;selectedPart="";inspectorTab="properties";zoomChoice=0;
+    newDraft=false;undo=[];redo=[];savedFile=null;selectedPart="";inspectorTab="properties";exactFrame=false;zoomChoice=0;
     field.value="";el("suitePropertyPage").value="overview";baseline=snap();
    }
    other=previous;paint(next?.status||"Select an event to begin.");
@@ -670,8 +676,9 @@
  el("suiteAddToOBS").onclick=()=>window.studioWorkspace?.openSettings("Source");el("suiteInstallDesign").onclick=()=>switchWorkspace("overlays");
  el("statusTwitch").onclick=()=>{switchWorkspace("connect");selectSetupPage("Twitch")};
  const twitchState=el("navTwitchState"),syncTwitch=()=>{el("statusTwitch").textContent="Twitch · "+twitchState.textContent};syncTwitch();if(typeof MutationObserver==="function")new MutationObserver(syncTwitch).observe(twitchState,{childList:true,characterData:true,subtree:true});
- function zoom(cmd){if(cmd==="canvas-fit"||cmd==="canvas-fit-exact")zoomChoice=0;else if(cmd==="canvas-actual")zoomChoice=1;else zoomChoice=Math.max(.05,Math.min(4,(zoomChoice||scale)+(cmd==="canvas-in"?.05:-.05)));fit()}
- el("suiteZoomOut").onclick=()=>zoom("canvas-out");el("suiteZoomIn").onclick=()=>zoom("canvas-in");el("suiteZoomFit").onclick=()=>zoom("canvas-fit");el("suiteZoomValue").onchange=()=>{zoomChoice=Math.max(.05,Math.min(4,Number(el("suiteZoomValue").value)/100||1));fit()};
+ el("suiteZoomOutput").onclick=()=>zoom("canvas-fit-exact");
+ function zoom(cmd){exactFrame=cmd==="canvas-fit-exact";if(cmd==="canvas-fit"||cmd==="canvas-fit-exact")zoomChoice=0;else if(cmd==="canvas-actual")zoomChoice=1;else zoomChoice=Math.max(.05,Math.min(4,(zoomChoice||scale)+(cmd==="canvas-in"?.05:-.05)));fit()}
+ el("suiteZoomOut").onclick=()=>zoom("canvas-out");el("suiteZoomIn").onclick=()=>zoom("canvas-in");el("suiteZoomFit").onclick=()=>zoom("canvas-fit");el("suiteZoomValue").onchange=()=>{exactFrame=false;zoomChoice=Math.max(.05,Math.min(4,Number(el("suiteZoomValue").value)/100||1));fit()};
  el("suiteBackdrop").onchange=()=>{stage.dataset.backdrop=well.dataset.backdrop=el("suiteBackdrop").value};stage.dataset.backdrop=well.dataset.backdrop="midnight";
 
  function stopMotion(){

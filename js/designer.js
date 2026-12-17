@@ -89,7 +89,7 @@ function sample(){
  const c=config(),area=el("stage");
  syncVars();
  area.style.background=val("back");
- if(document.documentElement)el("canvasWell").style.background=val("back");
+ if(document.documentElement)el("stage").parentElement.style.background=val("back");
  if(inlineShowcase){if(!el("edit").hidden)paintInlineShowcase(true);else stopInlinePreview()}
  else{previewCSS(c);el("sampleDim").style.background="rgba(0,0,0,"+c.dimOpacity+")";if(!el("edit").hidden)playInlinePreview(c);else stopInlinePreview()}
  el("paddingPx").disabled=el("paddingRange").disabled=c.position==="center";

@@ -1,11 +1,15 @@
 // Presentation geometry and shared editor chrome. These preferences never alter output files.
 const StudioView=(()=>{
- const margin=4;
- function geometry(width,height,artWidth,artHeight,zoom=0,adaptive=false,padding=margin){
-  const vw=Math.max(1,width-2*padding),vh=Math.max(1,height-2*padding);
+ const margin=0;
+ function geometry(width,height,artWidth,artHeight,zoom=0,adaptive=false,exact=false){
+  const vw=Math.max(1,width),vh=Math.max(1,height);
   const fit=adaptive?vw/artWidth:Math.min(vw/artWidth,vh/artHeight);
   const scale=zoom||fit,logicalHeight=adaptive?vh/fit:artHeight;
-  return {fit,scale,w:artWidth*scale,h:logicalHeight*scale};
+  // The editable surface extends past the centered output when the dock aspect differs.
+  // Keep one uniform transform for layers, handles and pointer coordinates.
+  const fill=!zoom&&!exact;
+  const w=fill?vw:artWidth*scale,h=fill?vh:logicalHeight*scale;
+  return {fit,scale,w,h,x:(w/scale-artWidth)/2,y:(h/scale-logicalHeight)/2};
  }
  const dockKey="studio.editor.dock.v1",listeners=new Set();
  function readDock(){
@@ -27,6 +31,7 @@ const StudioView=(()=>{
   for(const fn of listeners)fn(dock);
  }
  function subscribe(fn){listeners.add(fn)}
+ let showCanvas=()=>{};
  function mount(){
   const root=document.documentElement;
   if(!root||root.dataset.editorChrome==="shared")return;
@@ -38,7 +43,28 @@ const StudioView=(()=>{
   live.prepend(header);header.hidden=false;header.append(el("restoreDock"));
   el("studioStatus").prepend(el("suiteStatus"));
   document.querySelector("main").append(el("suiteFontDialog"));
+  const viewport=el("suiteCanvasWell"),center=viewport.parentElement,footer=viewport.nextElementSibling;
+  const slot=el("canvasWell"),ticker=el("stage"),layers=el("suiteCanvasSpace");
+  // Reuse the viewport, including its resize observers. Keep inactive content mounted.
+  showCanvas=name=>{
+   const ad=name==="design";
+   if(ad===(viewport.parentElement===slot))return;
+   viewport.classList.toggle("canvasWell",ad);
+   viewport.scrollLeft=viewport.scrollTop=0;
+   layers.hidden=ad;
+   if(ad){
+    slot.append(viewport);
+    viewport.append(ticker);
+    viewport.style.background=el("back").value;
+   }else{
+    slot.append(ticker);
+    center.insertBefore(viewport,footer);
+    viewport.style.background="";
+    delete viewport.dataset.pannable;
+   }
+  };
   root.dataset.editorChrome="shared";
+  showCanvas(activeWorkspace);
  }
- return {geometry,mount,margin,getDock:()=>({...dock}),setDock,subscribe};
+ return {geometry,mount,showCanvas:name=>showCanvas(name),margin,getDock:()=>({...dock}),setDock,subscribe};
 })();

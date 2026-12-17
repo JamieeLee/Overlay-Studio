@@ -188,10 +188,10 @@ html[data-suite-workspace=overlays] #adInstallShortcut{display:none!important}
 #generalOverlayPanel .suiteTypeToolbar input[type=color]{width:35px}
 #suiteTypeMaterial{font-weight:600;font-size:11px;color:#cbc9dc}
 #generalOverlayPanel .suiteCanvasWell{padding:12px;background:#11121e}
-#generalOverlayPanel #suiteCanvas[data-backdrop=midnight]{background:radial-gradient(ellipse at 40% 70%,#252446,#0a0c17)}
-#generalOverlayPanel #suiteCanvas[data-backdrop=daylight]{background:#eeeeec}
-#generalOverlayPanel #suiteCanvas[data-backdrop=black]{background:#000}
-#generalOverlayPanel #suiteCanvasSpace{box-shadow:none;outline:1px solid #424354}
+#generalOverlayPanel .suiteArtboard[data-backdrop=midnight]{background:radial-gradient(ellipse at 40% 70%,#252446,#0a0c17)}
+#generalOverlayPanel .suiteArtboard[data-backdrop=daylight]{background:#eeeeec}
+#generalOverlayPanel .suiteArtboard[data-backdrop=black]{background:#000}
+#generalOverlayPanel #suiteCanvasSpace{box-shadow:none;outline:none}
 #generalOverlayPanel .suiteCanvasActions{display:flex;gap:4px;align-items:center}
 #generalOverlayPanel .suiteCanvasActions button{min-height:23px;padding:2px 7px;font-size:11px}
 #generalOverlayPanel .suiteCanvasActions label{flex-direction:row;align-items:center;gap:3px}
@@ -364,15 +364,13 @@ html[data-editor-chrome=shared][data-suite-workspace=overlays] #studioStatus #su
 }
 /* The viewport is the whole canvas surface. The outline is the true output
    rectangle, so a 16:9 design is never stretched to fit a different window. */
-#generalOverlayPanel .editorViewport{padding:4px;background:var(--editor-backdrop)}
-.editorViewport[data-backdrop=midnight]{--editor-backdrop:radial-gradient(ellipse at 40% 70%,#252446,#0a0c17)}
-.editorViewport[data-backdrop=daylight]{--editor-backdrop:#eeeeec}
-.editorViewport[data-backdrop=forest]{--editor-backdrop:#5d7057}
-.editorViewport[data-backdrop=neutral]{--editor-backdrop:#777}
-.editorViewport[data-backdrop=black]{--editor-backdrop:#000}
-.editorViewport[data-backdrop=transparent]{--editor-backdrop:repeating-conic-gradient(#30313b 0 25%,#252630 0 50%) 0/32px 32px}
-#generalOverlayPanel #suiteCanvasSpace{outline:1px solid #77798a66}
-#generalOverlayPanel .editorViewport[data-fit=true] .suiteArtboard{background:transparent!important}
+.studio-desktop[data-editor-chrome=shared] #edit #canvasWell{display:contents}
+#generalOverlayPanel .editorViewport{padding:0;background:#151621}
+#suiteCanvasSpace>.suiteArtboard>:is(.suite-layer,.suiteSelection){
+ margin-left:var(--origin-x,0px);
+ margin-top:var(--origin-y,0px);
+}
+#generalOverlayPanel .editorViewport[data-output=true] #suiteCanvasSpace{outline:1px solid #77798a66}
 #generalOverlayPanel .suiteArtboard[data-backdrop=forest]{background:#5d7057}
 #generalOverlayPanel .suiteArtboard[data-backdrop=neutral]{background:#777}
 #generalOverlayPanel .editorViewport[data-fit=false]{background:#151621}

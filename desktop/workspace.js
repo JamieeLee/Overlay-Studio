@@ -9,12 +9,12 @@ function selectSetupPage(name){
 // Adaptive Fit uses the entire available surface at a uniform scale.
 // Exact mode preserves the OBS artboard's native aspect ratio.
 function canvasGeometry(width,height,zoom=0,exact=false){
- return StudioView.geometry(width,height,1920,1080,zoom,!exact,0);
+ return StudioView.geometry(width,height,1920,1080,zoom,!exact,exact);
 }
 function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(value)))}
 (()=>{
  const native=window.studioDesktop;if(!native?.preferences)return;
- const root=document.documentElement,edit=el("edit"),well=el("canvasWell"),stage=el("stage");
+ const root=document.documentElement,edit=el("edit"),well=el("suiteCanvasWell"),stage=el("stage");
  StudioView.mount();
  const key="jamie.overlay.layout.v2";let saved={};try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{}}catch{}
  let {width:dockWidth,hidden:collapsed}=StudioView.getDock(),dock=saved.dock==="materials"?"materials":"properties";
@@ -165,8 +165,8 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
  el("dockHandle").addEventListener("pointermove",e=>{if(split)setDockWidth(split.width+split.x-e.clientX)});
  for(const event of ["pointerup","pointercancel","lostpointercapture"])el("dockHandle").addEventListener(event,()=>{split=null});
  el("dockHandle").addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();setDockWidth(dockWidth+(e.key==="ArrowLeft"?20:-20))}});
- well.addEventListener("pointerdown",e=>{if(e.button!==0||well.dataset.pannable!=="true")return;drag={x:e.clientX,y:e.clientY,px:panX,py:panY};well.setPointerCapture(e.pointerId);e.preventDefault()});
- well.addEventListener("pointermove",e=>{if(drag){panX=drag.px+e.clientX-drag.x;panY=drag.py+e.clientY-drag.y;layoutCanvas()}});
+ well.addEventListener("pointerdown",e=>{if(edit.hidden||e.button!==0||well.dataset.pannable!=="true")return;drag={x:e.clientX,y:e.clientY,px:panX,py:panY};well.setPointerCapture(e.pointerId);e.preventDefault()});
+ well.addEventListener("pointermove",e=>{if(!edit.hidden&&drag){panX=drag.px+e.clientX-drag.x;panY=drag.py+e.clientY-drag.y;layoutCanvas()}});
  for(const event of ["pointerup","pointercancel","lostpointercapture"])well.addEventListener(event,()=>{drag=null});
  for(const [id,cmd] of [["canvasFit","canvas-fit"],["canvasZoomIn","canvas-in"],["canvasZoomOut","canvas-out"]])el(id).onclick=()=>setZoom(cmd);
  function prefTab(name){el("preferencesDialog").dataset.page=name;for(const k of ["Interface","Performance","Connections","Updates","About"]){el("prefs"+k).hidden=k!==name;el("pref"+k).setAttribute("aria-pressed",String(k===name))}if(name==="Performance")refreshGraphics()}

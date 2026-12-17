@@ -20,15 +20,41 @@ app.whenReady().then(async()=>{
   const verifyFit=(phase="initial")=>{
    const well=el("suiteCanvasWell"),w=rect("suiteCanvasWell"),a=rect("suiteCanvas");
    const detail=phase+" viewport "+w.width+"×"+w.height+" client "+well.clientWidth+"×"+well.clientHeight+" artboard "+a.width+"×"+a.height;
-   check(Math.abs(a.width/a.height-1920/1080)<.002,"Fit distorted design");
-   check(a.width<=w.width&&a.height<=w.height&&Math.min(well.clientWidth-a.width,well.clientHeight-a.height)<=9,"Unnecessary canvas inset: "+detail);
-   check(getComputedStyle(well).overflow==="hidden","Fit exposed unnecessary scrollbars: "+detail);
-   check(getComputedStyle(el("suiteCanvasWell")).backgroundImage.includes("radial-gradient"),"Viewport has no continuous backdrop");
-   check(getComputedStyle(el("suiteCanvas")).backgroundImage==="none","Double preview backdrop");
+   for(const side of ["left","top","right","bottom"])check(Math.abs(a[side]-w[side])<1,"Inset "+side+": "+detail);
+   check(getComputedStyle(well).overflow==="hidden","Fit exposed scrollbars: "+detail);
+   check(getComputedStyle(el("suiteCanvasSpace")).outlineStyle==="none","Inset frame visible");
+   for(const x of [w.left+2,w.right-2])for(const y of [w.top+2,w.bottom-2])
+    check(el("suiteCanvas").contains(document.elementFromPoint(x,y)),"Canvas corner cannot receive input: "+detail);
   };
   const fontWidth=id=>el(id).getBoundingClientRect().width;
   switchWorkspace("overlays");
   await frame();verifyFit();
+  const viewport=el("suiteCanvasWell");
+  const verifyTextEdge=async phase=>{
+   viewport.style.flex="0 0 240px";await frame();verifyFit(phase);
+   document.querySelector('[data-suite-add="text"]').click();
+   const setPosition=(axis,n)=>{
+    const input=document.querySelector('[data-suite-prop="'+axis+'"]');
+    input.value=String(n);input.dispatchEvent(new Event("change"));
+   };
+   setPosition("y",256);setPosition("x",-80);
+   const bounds=rect("suiteCanvas"),scale=bounds.height/1080;
+   const inset=(bounds.width-1920*scale)/2;
+   const hitText=x=>{
+    const node=[...el("suiteCanvas").querySelectorAll(".suite-layer")].at(-1),r=node.getBoundingClientRect();
+    check(Math.abs(r.left-x)<1&&Math.abs(r.top-bounds.top-256*scale)<1,"Incorrect text coordinates");
+    check(node.contains(document.elementFromPoint(x+2,r.top+r.height/2)),"Text clipped inside the workspace");
+    check(Math.abs(el("suiteCanvas").querySelector(".suiteSelection").getBoundingClientRect().left-x)<1,"Detached selection");
+   };
+   check(inset>80*scale,"Expected a wide viewport");
+   hitText(bounds.left+inset-80*scale);
+   setPosition("x",-Math.round(inset/scale));hitText(bounds.left);
+   el("suiteZoomOutput").click();await frame();
+   check(Math.abs(rect("suiteCanvas").width/rect("suiteCanvas").height-16/9)<.002,"Output aspect changed");
+   for(let i=0;i<4;i++)el("suiteUndo").click();
+   viewport.style.flex="";el("suiteZoomFit").click();await frame();verifyFit("after output");
+  };
+  await verifyTextEdge("Design Studio");
   const fontSize=fontWidth("suiteTopFont"),fontTop=rect("suiteTopFont").top,typeTop=rect("suiteTypeToolbar").top,toolbarTop=el("generalOverlayPanel").querySelector(".editorToolbar").getBoundingClientRect();
   const dockTop=rect("suiteVisual").top;
   const initialWidth=rect("suiteCanvasWell").width;
@@ -49,6 +75,7 @@ app.whenReady().then(async()=>{
   el("openAlerts").click();
   check(!el("edit").hidden&&el("notificationEditor").value==="ads","Ad Designer should open immediately");
   await frame();
+  check(el("stage").parentElement===viewport,"Ad preview did not reuse the editor viewport");
   check(Math.abs(fontWidth("font")-fontSize)<2,"Marquee font size differs");
   check(el("saveProject").parentElement===el("marqueeToolbar"),"Marquee save control stayed in navigation");
   const geometry=JSON.stringify({visual:{fontTop,typeTop,toolbarTop:toolbarTop.top,toolbarHeight:toolbarTop.height,dockTop},marquee:{fontTop:rect("font").top,typeTop:el("edit").querySelector(".editorTypography").getBoundingClientRect().top,toolbarTop:rect("marqueeToolbar").top,toolbarHeight:rect("marqueeToolbar").height,dockTop:rect("live").top}});console.log("Editor geometry",geometry);
@@ -65,6 +92,10 @@ app.whenReady().then(async()=>{
   check(config().motion==="scroll"&&el("message").value==="Back in {remaining}","Marquee lost message");
   pick("notificationEditor","alerts");
   check(!el("alertType").value&&!el("alertType").querySelector('[value=ad]'),"Unexpected default event");
+  pick("alertType","follow");
+  check(el("alertType").value==="follow","Follower alert missing");
+  await verifyTextEdge("Follower alert");
+  el("suiteUndo").click();
   pick("alertType","cheer");
   check(!el("alertStart")&&el("alertType").value==="cheer"&&el("designTemplate").hidden,"Missing inline event picker");
   await frame();verifyFit("alerts");
@@ -86,7 +117,9 @@ app.whenReady().then(async()=>{
   el("suiteMotionStop").click();
   check(quick.value==="Thanks for {amount} bits","Preset erased edited text");
   el("animateLayer").click();check(el("keyframeEditor").open,"Keyframe editor did not open");
+  el("keyframeEditor").close();
   pick("notificationEditor","ads");pick("adTemplate","ad");
+  await verifyTextEdge("Layered ad");
   check(el("adTemplate").value==="ad"&&!el("alertBar").hidden&&fontWidth("suiteTopFont")>=185,"Ad editor not available");
   pick("adTemplate","scroll");check(!el("edit").hidden,"Scrolling marquee missing");
   pick("notificationEditor","alerts");check(el("alertType").value==="cheer","Failed to return to visual alerts");
