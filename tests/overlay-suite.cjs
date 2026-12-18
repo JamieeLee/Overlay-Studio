@@ -65,7 +65,7 @@ const pointerBlock=pointerSource.slice(pointerSource.indexOf("function snapBound
 const gesture=new Function("M","textLayer","step","targets",`
  const extras=new Set();
  const pointLayer=null,current=()=>doc.layers[0];const selectionBox={getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})};
- const l=textLayer||M.component("camera",{x:100,y:100}),node={dataset:{layerId:l.id},style:{}},stage={style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}},dataset:{},children:[node],setPointerCapture(id){this.captured=id}};
+ const l=textLayer||M.component("camera",{x:100,y:100}),node={dataset:{layerId:l.id},style:{}},stage={style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}},dataset:{},children:[node],querySelectorAll(){return this.children},setPointerCapture(id){this.captured=id}};
  let doc={...M.create("blank"),layers:[l,...(targets||[])]},alignToggle={checked:!!targets},selected=l.id,selectedPart="title",drag=null,busy=false,mode="visual",scale=.5,undo=[],redo=[];
  const partsOf=l=>M.partMap[l?.type]||[],el=()=>({checked:!!step,value:String(step)}),select=(id,p="")=>{selected=id;selectedPart=p},paint=()=>{},paintSelection=()=>{},selectionGeometry=()=>{};
  ${pointerBlock}

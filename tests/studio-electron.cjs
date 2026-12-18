@@ -562,6 +562,12 @@ app.whenReady().then(async()=>{
   proof.width=320;proof.height=180;
   proof.layers=[OverlayModel.layer("arrow",{x:40,y:40,w:240,h:100,fill:"#ffffff",effects:[{kind:"glow",intensity:95,color:"#00ff00"}]})];
   const glowProof=exportVisualOverlay(proof);
+  const groupTest=document.createElement("div");
+  const pair=[30,80].map(x=>OverlayModel.layer("rectangle",{x,group:"shared",effects:[{kind:"glow"}]}));
+  renderOverlayDocument(groupTest,{...proof,layers:pair},true);
+  check(groupTest.querySelectorAll("[data-effect-group] .suite-layer").length===2&&groupTest.querySelectorAll("filter").length===1,"Shared group filter");
+  renderOverlayDocument(groupTest,{...proof,layers:[pair[0],OverlayModel.layer("text"),pair[1]]},true);
+  check(groupTest.children.length===3&&!groupTest.querySelector("[data-effect-group]"),"Group reordered interleaved layer");
   proof.layers=[OverlayModel.layer("text",{x:0,y:35,w:320,h:110,text:"I",size:66,fill:"#ffffff",effects:[{kind:"fire",intensity:95,color:"#ff4500"}]})];
   const fireProof=exportVisualOverlay(proof);
   return [files[0],files[2],exportVisualOverlay(sampleDoc),combined,mediaHtml,glowProof,fireProof];

@@ -94,7 +94,7 @@ Read [handoff](HANDOFF.md), [QA](QA.md) and [architecture](ARCHITECTURE.md) befo
 | File operations | Native Open and Import, project Save, Save As and Export, repeated cancellation, drop support, SVG converted to pixels | Repeated Windows shell operations, slow folders, focus after What's New |
 | Selection | Transparent hit areas, resize and stretch, rotation grip and Shift snapping, viewport lock | Multi-monitor scaling and rotated groups in both workspaces |
 | Background | Shared charcoal, light, checkerboard, original theme and custom color, grid opacity | Contrast against real artwork |
-| Effects | Rendered alpha for six effects, placement control, selection propagation, scrubbing and export | Group union compositing and complex part masks need separate evaluation |
+| Effects | Rendered alpha for six effects, placement control, selection propagation, scrubbing and export | Check contiguous group silhouettes, interleaved stacks and complex part masks |
 | Animation | Layer presets, timeline playback, pose navigation, lane seeking, record, scrub and retime | Test real streamer designs and frame timing |
 | OBS | Quick test, Live sync, Endless hold, Stop, settings and remembered target type | Real OBS session, scene changes, connection loss and large saved clips |
 | Existing workflows | Thumbnail, visual overlays, alerts, linked ads, updater, pairing and quick drag | Recheck after every cross-editor change |

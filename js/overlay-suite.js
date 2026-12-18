@@ -302,7 +302,7 @@
      }
      const pos=offset==null?l.points[index]:l.handles[index].slice(offset);
      g.style.left=pos[0]/100+"%";g.style.top=pos[1]/100+"%";
-     const node=[...stage.children].find(n=>n.dataset.layerId===l.id);
+     const node=[...stage.querySelectorAll(".suite-layer")].find(n=>n.dataset.layerId===l.id);
      const next=renderOverlayLayer(eventDesign(doc,alertSample(doc.alert?.type)).layers[doc.layers.indexOf(l)],true);
      next.dataset.locked="false";node.replaceWith(next);
     };
@@ -331,11 +331,11 @@
   paint();
  }
  function paintSelection(){
-  for(const node of stage.children){
+  for(const node of stage.querySelectorAll(".suite-layer")){
    if(extras.has(node.dataset.layerId))node.dataset.secondary="true";else delete node.dataset.secondary;
   }
   selectionBox?.remove();selectionBox=null;for(const n of stage.querySelectorAll("[data-part-selected]"))delete n.dataset.partSelected;const l=current();if(!l||!l.visible)return;
-  if(selectedPart){const node=[...stage.children].find(n=>n.dataset.layerId===l.id);for(const n of node?.querySelectorAll("[data-suite-part]")||[])if(n.dataset.suitePart===selectedPart)n.dataset.partSelected="true";return}
+  if(selectedPart){const node=[...stage.querySelectorAll(".suite-layer")].find(n=>n.dataset.layerId===l.id);for(const n of node?.querySelectorAll("[data-suite-part]")||[])if(n.dataset.suitePart===selectedPart)n.dataset.partSelected="true";return}
   selectionBox=document.createElement("div");selectionBox.className="suiteSelection";
   if(!selection().some(t=>t.locked)&&!busy&&!stage.dataset.dragging){
    if(pointLayer===l.id&&!extras.size&&l.points?.length>=2){
@@ -357,7 +357,7 @@
  function paintCanvas(){
   cancelDrawing();
   stopMotion();renderOverlayDocument(stage,eventDesign(doc,alertSample(doc.alert?.type)),true);
-  for(const node of stage.children){const l=doc.layers.find(a=>a.id===node.dataset.layerId);if(l)node.dataset.locked=String(l.locked)}
+  for(const node of stage.querySelectorAll(".suite-layer")){const l=doc.layers.find(a=>a.id===node.dataset.layerId);if(l)node.dataset.locked=String(l.locked)}
   selectionBox=null;paintSelection();fit();
  }
  function button(text,cls,handler,title){const b=document.createElement("button");b.type="button";b.className=cls;b.textContent=text;b.title=title||text;b.onclick=handler;return b}
@@ -1104,7 +1104,7 @@
   const peers=doc.layers.filter(t=>extras.has(t.id)).map(t=>({item:t,x:t.x,y:t.y}));
   if(peers.some(p=>p.item.locked))return;
   stage.setPointerCapture(e.pointerId);
-  const items=peers.length&&resize?selection().map(item=>({item,start:{...item},node:[...stage.children].find(n=>n.dataset.layerId===item.id)})):null;
+  const items=peers.length&&resize?selection().map(item=>({item,start:{...item},node:[...stage.querySelectorAll(".suite-layer")].find(n=>n.dataset.layerId===item.id)})):null;
   drag={peers,items,bounds:items&&selectionBounds(selection()),id,side,cx:bounds&&bounds.left+bounds.width/2,cy:bounds&&bounds.top+bounds.height/2,pointerId:e.pointerId,resize:!!resize,clickPart,previous,x:e.clientX,y:e.clientY,original:{...l},before:M.snapshot(doc),moved:false};
  };
  stage.onpointermove=e=>{
@@ -1164,12 +1164,12 @@
      for(const p of drag.peers)p.item[axis]=p[axis]+delta;
     }
     for(const p of drag.peers){
-     const peer=[...stage.children].find(n=>n.dataset.layerId===p.item.id);
+     const peer=[...stage.querySelectorAll(".suite-layer")].find(n=>n.dataset.layerId===p.item.id);
      if(peer)Object.assign(peer.style,{left:p.item.x+"px",top:p.item.y+"px"});
     }
    }
   }
-  const node=[...stage.children].find(n=>n.dataset.layerId===l.id);if(node){
+  const node=[...stage.querySelectorAll(".suite-layer")].find(n=>n.dataset.layerId===l.id);if(node){
    Object.assign(node.style,{left:l.x+"px",top:l.y+"px",width:l.w+"px",height:l.h+"px",transform:"rotate("+l.rotation+"deg)"});
    if(l.type==="text"&&node.firstElementChild)node.firstElementChild.style.scale=l.stretchX/100+" "+l.stretchY/100;
   }
@@ -1742,7 +1742,7 @@
   item.motion=M.normalizeMotion({kind:"static"});
   item.x+=pose.x;item.y+=pose.y;item.rotation+=pose.angle;item.opacity*=pose.opacity/100;
   previewSurface();renderOverlayDocument(testCanvas,preview,true);
-  const node=[...testCanvas.children].find(a=>a.dataset.layerId===l.id);
+  const node=[...testCanvas.querySelectorAll(".suite-layer")].find(a=>a.dataset.layerId===l.id);
   node.style.scale=String(pose.scale/100);node.style.outline=2/scale+"px solid #85f1d6";
   testCanvas.dataset.record="true";testCanvas.style.cursor="move";testCanvas.onclick=null;
   testCanvas.onpointerdown=e=>{
@@ -2243,7 +2243,7 @@
   if(busy)return;
   if(doc.alert)return previewAlerts([doc]);
   stopMotion();
-  for(const node of stage.children){
+  for(const node of stage.querySelectorAll(".suite-layer")){
    const l=doc.layers.find(a=>a.id===node.dataset.layerId);
    if(l)motionPreview.push(...applyOverlayMotion(node,l,doc,true));
   }

@@ -265,7 +265,18 @@ function renderOverlayLayer(layer,editing=false){
    const tag=document.createElement("span");tag.className="suite-camera-label";tag.textContent="CAMERA · TRANSPARENT";node.append(tag);
   }
  }
- if(layer.parts&&typeof node.querySelectorAll==="function"){for(const n of node.querySelectorAll("[data-suite-part]")){const p=layer.parts[n.dataset.suitePart];if(p?.effects?.length)applyOverlayEffects(n,{...layer,...p},p.effects)}}
+ if(layer.parts&&typeof node.querySelectorAll==="function"){
+  for(const n of node.querySelectorAll("[data-suite-part]")){
+   const p=layer.parts[n.dataset.suitePart];if(!p?.effects?.length)continue;
+   let target=n;
+   if(n.style.mask){
+    target=document.createElement("div");
+    Object.assign(target.style,{position:"absolute",inset:"0"});
+    n.replaceWith(target);target.append(n);
+   }
+   applyOverlayEffects(target,{...layer,...p},p.effects);
+  }
+ }
  // Clip on an inner surface so the outer silhouette filter can extend past it.
  if((node.style.clipPath||["image","video"].includes(layer.type))&&layer.effects?.some(e=>e.enabled&&e.intensity)){
   const face=document.createElement("div");
@@ -310,7 +321,33 @@ function applyOverlayMotion(node,l,doc,preview=false){
 }
 function renderOverlayDocument(stage,doc,editing=false){
  stage.stopTickers?.();
- const nodes=doc.layers.map(l=>renderOverlayLayer(l,editing));stage.replaceChildren(...nodes);
+ // Composite a shared stack once on consecutive group members. Interleaved
+ // layers keep their z-order and per-member filters instead of being moved.
+ const nodes=[],stack=[];
+ for(let start=0;start<doc.layers.length;){
+  const first=doc.layers[start];
+  let end=start+1;
+  if(first.group&&first.effects?.some(f=>f.enabled&&f.intensity)){
+   const key=JSON.stringify(first.effects);
+   while(end<doc.layers.length&&doc.layers[end].group===first.group&&JSON.stringify(doc.layers[end].effects)===key)end++;
+  }
+  if(end===start+1){
+   const node=renderOverlayLayer(first,editing);nodes.push(node);stack.push(node);
+  }else{
+   const group=document.createElement("div");
+   group.dataset.effectGroup=first.group;
+   Object.assign(group.style,{position:"absolute",left:"0",top:"0",width:doc.width+"px",height:doc.height+"px",pointerEvents:"none"});
+   for(const l of doc.layers.slice(start,end)){
+    const node=renderOverlayLayer({...l,effects:[]},editing);
+    if(editing)node.style.pointerEvents="auto";
+    nodes.push(node);group.append(node);
+   }
+   applyOverlayEffects(group,{w:doc.width,h:doc.height},first.effects);
+   stack.push(group);
+  }
+  start=end;
+ }
+ stage.replaceChildren(...stack);
  const groups=[],layouts=[];
  const started=Date.now(),full=doc.breakLength||doc.alert?.seconds||90,elapsed=doc.breakElapsed||0;
  const still=document.documentElement?.dataset?.suiteStill;
