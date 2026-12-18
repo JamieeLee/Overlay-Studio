@@ -61,8 +61,8 @@ console.log("Visual templates, layer ordering, validation, embedded project roun
 
 // Exercise the actual canvas gesture handlers without a native window.
 const pointerSource=read("js/overlay-suite.js");
-const pointerBlock=pointerSource.slice(pointerSource.indexOf("function snapBounds("),pointerSource.indexOf(' document.addEventListener("keydown"'));
-const gesture=new Function("M","textLayer","step","targets",`
+const pointerBlock=pointerSource.slice(pointerSource.indexOf("function artwork("),pointerSource.indexOf(' document.addEventListener("keydown"'));
+const gesture=new Function("M","textLayer","step","targets","textFrames=new Map()",`
  const extras=new Set();
  const pointLayer=null,current=()=>doc.layers[0];const selectionBox={getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})};
  const l=textLayer||M.component("camera",{x:100,y:100}),node={dataset:{layerId:l.id},style:{}},stage={style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}},dataset:{},children:[node],querySelectorAll(){return this.children},setPointerCapture(id){this.captured=id}};
@@ -122,6 +122,22 @@ s=await runUpdate("cancel",fresh(false,false));assert.equal(s.installs,1);assert
 assert(!setup.includes('id="notificationMode"')&&!setup.includes('id="alertStart"'));
 assert(setup.includes('id="notificationEditor"')&&setup.includes('id="alertType"'));
 
+// An off-center, stretched title spans x=-50..350 with its pivot at 150.
+{
+ const layer=M.layer("text",{x:0,y:0,w:200,h:100});
+ const t=gesture(M,layer,0,null,new Map([[layer.id,{x:-.25,y:0,w:2,h:1}]]));
+ const move=(side,x,y,xx,yy)=>{
+  t.stage.onpointerdown(t.event(x,y,"",1,side));
+  t.stage.onpointermove(t.event(xx,yy));t.stage.onpointerup(t.event(xx,yy));
+ };
+ move("e",0,0,50,0);
+ assert.equal(layer.w,250);assert.equal(layer.x-layer.w*.25,-50);
+ const center=layer.x+layer.w*.75;
+ move("rotate",50,0,100,50);
+ assert.equal(layer.rotation,90);
+ assert.equal(layer.x+layer.w/2,center);
+ assert.equal(layer.y+layer.h/2+layer.w*.25,50);
+}
 const textGesture=gesture(M,M.layer("text",{x:0,y:0,w:200,h:100}));
 function grip(side,x,y,xx,yy){
  const t=textGesture;

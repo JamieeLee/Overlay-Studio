@@ -151,7 +151,7 @@
   if(selectionBox)selectionGeometry();
  }
  function selectionGeometry(){
-  const l=extras.size?selectionBounds(selection()):current();if(!l||!selectionBox)return;
+  const l=extras.size?selectionBounds(selection()):pointLayer?current():artwork(current());if(!l||!selectionBox)return;
   Object.assign(selectionBox.style,{left:l.x+"px",top:l.y+"px",width:l.w+"px",height:l.h+"px",transform:"rotate("+l.rotation+"deg)",borderWidth:(1.5/scale)+"px"});
   selectionBox.style.setProperty("--unit",1/scale+"px");
   const turn=selectionBox.querySelector('[data-side="rotate"]');
@@ -354,10 +354,16 @@
   }
   stage.append(selectionBox);selectionGeometry();
  }
+ const textFrames=new Map();
  function paintCanvas(){
   cancelDrawing();
   stopMotion();renderOverlayDocument(stage,eventDesign(doc,alertSample(doc.alert?.type)),true);
-  for(const node of stage.querySelectorAll(".suite-layer")){const l=doc.layers.find(a=>a.id===node.dataset.layerId);if(l)node.dataset.locked=String(l.locked)}
+  textFrames.clear();
+  for(const node of stage.querySelectorAll(".suite-layer")){
+   const l=doc.layers.find(a=>a.id===node.dataset.layerId);
+   if(l)node.dataset.locked=String(l.locked);
+   if(node.textBounds)textFrames.set(node.dataset.layerId,node.textBounds);
+  }
   selectionBox=null;paintSelection();fit();
  }
  function button(text,cls,handler,title){const b=document.createElement("button");b.type="button";b.className=cls;b.textContent=text;b.title=title||text;b.onclick=handler;return b}
@@ -521,15 +527,15 @@
  async function chooseArtwork(media=false,replace=null){
   if(busy||picking)return;
   if(!window.studioDesktop?.openArtwork){
-   replacement=replace;el(media?"suiteImageFile":"suiteFile").click();return;
+   replacement=replace;el("suiteImageFile").multiple=media&&!replace;el(media?"suiteImageFile":"suiteFile").click();return;
   }
   picking=true;
   try{
-   const item=await window.studioDesktop.openArtwork(media,projectFolder?.id);
+   const item=await window.studioDesktop.openArtwork(media,projectFolder?.id,media&&!replace);
    if(!item)return;
-   const file=new File([item.bytes],item.name,{type:item.type});
-   if(media)await importMedia(file,null,replace);
-   else await importFile(file,item.id);
+   const files=[item].flat().map(a=>new File([a.bytes],a.name,{type:a.type}));
+   if(media)await importMedia(files,null,replace);
+   else await importFile(files[0],item.id);
   }catch(error){note("Could not open file. "+error.message)}
   finally{picking=false}
  }
@@ -550,12 +556,13 @@
   busy=true;actions();note("Reading HTML…");
   try{
    const html=await file.text();if(!html.trim())throw Error("File is empty.");
+   if(/^const ticket=/m.test(html)&&/^const CONFIG=/m.test(html))throw Error("Open linked marquees from Ads to preserve pairing.");
    const project=html.includes("<!-- twitch-overlay-custom -->")?null:M.decode(html);
    if(!project&&file.size>smallLimit)throw Error("Custom HTML is limited to 2 MiB.");
    const target=!!(project?.alert||project?.collection);
    if((target===notifications?dirty():other?.dirty)&&!confirm("Replace the unsaved "+(target?"alert collection":"design")+"?"))return;
    stopDesign();busy=false;switchWorkspace(target?"notifications":"overlays");busy=true;
-   layerView=freshView();
+   layerView=freshView();extras.clear();selectedPart="";pointLayer=null;
    if(project){waitingForViewer=false;mode="visual";doc=project;field.value="";selected=null;if(target)focusEvent();note("Visual overlay opened. All editable layers restored.")}
    else{mode="custom";doc=M.create();field.value=html;selected=null;note("Custom HTML opened. Export a new copy to preserve the original.")}
    savedFile=project&&openedId?{id:openedId,name:file.name,kind:"html",purpose:doc.purpose}:null;baseline=snap();newDraft=false;undo=[];redo=[];name=project?file.name:file.name.replace(/\.html?$/i,"-edited.html");
@@ -759,65 +766,97 @@
  let replacement=null;
  el("suiteImport").onclick=el("suiteAddImage").onclick=()=>chooseArtwork(true);
  el("replaceMedia").onclick=()=>chooseArtwork(true,current());
- async function importMedia(f,point,replace){
-  if(!f||busy||mode!=="visual"||(notifications&&!doc.alert))return;
+ async function importMedia(input,point,replace){
+  if(!input||busy||mode!=="visual"||(notifications&&!doc.alert))return;
   if(replace&&(replace.locked||!doc.layers.includes(replace)))return;
+  const files=[input].flat();
+  if(!files.length)return;
+  if(files.length+(replace?0:doc.layers.length)>100)return note("Import would exceed 100 layers.");
+  if(files.reduce((total,f)=>total+f.size,0)>limit)return note("Import up to 32 MiB at a time.");
+  busy=true;actions();
+  const layers=[];
+  try{
+   for(const f of files){
+    const offset=layers.length*18;
+    const at=point?{x:point.x+offset,y:point.y+offset}:files.length>1?{x:doc.width/2+offset,y:doc.height/2+offset}:null;
+    const layer=await readMedia(f,at,replace);
+    if(!layer)return note("Import cancelled. No layers changed.");
+    layers.push(layer);
+   }
+   const candidate={...doc,layers:replace?doc.layers.map(t=>t===replace?layers[0]:t):[...doc.layers,...layers]};
+   if(new Blob([exportVisualOverlay(candidate)]).size>limit)throw Error("Import would exceed the 32 MiB project limit. Use smaller assets.");
+   busy=false;
+   change(()=>{
+    doc.layers=candidate.layers;
+    if(!replace){selected=layers.at(-1).id;selectedPart="";extras=new Set(layers.slice(0,-1).map(l=>l.id))}
+   },replace?"Media replaced. Placement and motion retained.":layers.length===1?"Media layer added.":layers.length+" media layers added.");
+  }catch(e){note("Import stopped. No layers changed. "+e.message)}finally{busy=false;actions()}
+ }
+ async function readMedia(f,point,replace){
   const video=/^video\/(webm|mp4)$/.test(f.type);
   const still=/^image\/(png|jpeg|webp|avif|bmp|svg\+xml)$/.test(f.type);
   if((!video&&!still&&f.type!=="image/gif")||f.size>(video?M.videoBytes:still?32000000:1000000)){
-   note("Use WebM or MP4 up to 16 MiB, GIF up to 1 MB or a still image up to 32 MB.");return;
+   throw Error(f.name+" — use WebM or MP4 up to 16 MiB, GIF up to 1 MB or a still image up to 32 MB.");
   }
   const optimize=still&&(f.size>1000000||["image/avif","image/bmp","image/svg+xml"].includes(f.type));
   if(optimize&&!confirm("Create an optimized still copy for this project? Large images will be resized and animations will be flattened. Your original file stays unchanged."))return;
-  busy=true;actions();
-  try{
-   let source=await new Promise((resolve,reject)=>{
-    const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error("Could not read media"));r.readAsDataURL(f);
+  let source=await new Promise((resolve,reject)=>{
+   const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error("Could not read media"));r.readAsDataURL(f);
+  });
+  let width,height;
+  if(video){
+   const v=document.createElement("video");v.muted=true;v.preload="auto";
+   await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error("Video load timed out.")),10000);
+    v.onloadeddata=()=>{clearTimeout(timer);resolve()};
+    v.onerror=()=>{clearTimeout(timer);reject(Error("Cannot decode this clip. Try VP9 WebM."))};
+    v.src=source;
    });
-   let width,height;
-   if(video){
-    const v=document.createElement("video");v.muted=true;v.preload="auto";
-    await new Promise((resolve,reject)=>{
-     const timer=setTimeout(()=>reject(Error("Video load timed out.")),10000);
-     v.onloadeddata=()=>{clearTimeout(timer);resolve()};
-     v.onerror=()=>{clearTimeout(timer);reject(Error("Cannot decode this clip. Try VP9 WebM."))};
-     v.src=source;
-    });
-    width=v.videoWidth;height=v.videoHeight;
-    if(!width||!height)throw Error("Choose a clip with a video track.");
-   }else{
-    const img=new Image();img.src=source;await img.decode();width=img.naturalWidth;height=img.naturalHeight;
-    if(optimize){
-     const temp=document.createElement("canvas");
-     let factor=Math.min(1,3840/width,3840/height);
-     for(let i=0;i<6;i++,factor*=.75){
-      temp.width=Math.max(1,Math.round(width*factor));temp.height=Math.max(1,Math.round(height*factor));
-      temp.getContext("2d").drawImage(img,0,0,temp.width,temp.height);
-      source=stillSource(temp);if(source)break;
-     }
-     if(!source)throw Error("Use a smaller image.");
+   width=v.videoWidth;height=v.videoHeight;
+   if(!width||!height)throw Error("Choose a clip with a video track.");
+  }else{
+   const img=new Image();img.src=source;await img.decode();width=img.naturalWidth;height=img.naturalHeight;
+   if(optimize){
+    const temp=document.createElement("canvas");
+    let factor=Math.min(1,3840/width,3840/height);
+    for(let i=0;i<6;i++,factor*=.75){
+     temp.width=Math.max(1,Math.round(width*factor));temp.height=Math.max(1,Math.round(height*factor));
+     temp.getContext("2d").drawImage(img,0,0,temp.width,temp.height);
+     source=stillSource(temp);if(source)break;
     }
+    if(!source)throw Error("Use a smaller image.");
    }
-   const factor=Math.min(1,doc.width*.6/width,doc.height*.6/height);
-   const w=Math.max(8,Math.round(width*factor)),h=Math.max(8,Math.round(height*factor));
-   const type=video?"video":"image",props={name:f.name,source,w,h};
-   if(point)Object.assign(props,{x:Math.round(point.x-w/2),y:Math.round(point.y-h/2)});
-   const updated=replace?M.layer(type,{...replace,type,source}):M.layer(type,props);
-   const candidate={...doc,layers:replace?doc.layers.map(t=>t===replace?updated:t):[...doc.layers,updated]};
-   if(new Blob([exportVisualOverlay(candidate)]).size>limit)throw Error("This file would exceed the 32 MiB project limit. Use a smaller asset.");
-   busy=false;
-   if(replace)change(()=>{doc.layers=candidate.layers},"Media replaced. Placement and motion retained.");
-   else add(type,props);
-  }catch(e){note(e.message)}finally{busy=false;actions()}
+  }
+  const factor=Math.min(1,doc.width*.6/width,doc.height*.6/height);
+  const w=Math.max(8,Math.round(width*factor)),h=Math.max(8,Math.round(height*factor));
+  const type=video?"video":"image",props={name:f.name,source,w,h};
+  if(point)Object.assign(props,{x:Math.round(point.x-w/2),y:Math.round(point.y-h/2)});
+  if(!point)Object.assign(props,{x:Math.round(doc.width*.16),y:Math.round(doc.height*.16)});
+  return replace?M.layer(type,{...replace,type,source}):M.layer(type,props);
  }
- el("suiteImageFile").onchange=e=>{const f=e.target.files?.[0];e.target.value="";const target=replacement;replacement=null;return importMedia(f,null,target)};
+ el("suiteImageFile").onchange=e=>{
+  const files=Array.from(e.target.files||[]);e.target.value="";
+  const target=replacement;replacement=null;
+  return importMedia(files,null,target);
+ };
  document.addEventListener("paste",e=>{
   if(!navigable()||isMessage()||typing(e.target)||document.querySelector("dialog[open]"))return;
   const image=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith("image/"));
   if(image){e.preventDefault();void importMedia(image)}
  });
  well.ondragover=e=>{if(!isMessage()&&!space.hidden&&[...e.dataTransfer.types].includes("Files")){e.preventDefault();e.dataTransfer.dropEffect="copy";well.classList.add("suiteFileHover")}};
- well.ondragleave=()=>well.classList.remove("suiteFileHover");well.ondrop=e=>{if(isMessage()||space.hidden||!e.dataTransfer.files.length)return;e.preventDefault();well.classList.remove("suiteFileHover");const r=stage.getBoundingClientRect();void importMedia(e.dataTransfer.files[0],{x:(e.clientX-r.left)/scale-originX,y:(e.clientY-r.top)/scale-originY})};
+ well.ondragleave=()=>well.classList.remove("suiteFileHover");
+ well.ondrop=e=>{
+  if(isMessage()||space.hidden||!e.dataTransfer.files.length)return;
+  e.preventDefault();well.classList.remove("suiteFileHover");
+  const files=Array.from(e.dataTransfer.files);
+  if(files.some(f=>/\.html?$/i.test(f.name))){
+   if(files.length!==1)return note("Drop one HTML project separately from media.");
+   return importFile(files[0]);
+  }
+  const r=stage.getBoundingClientRect();
+  return importMedia(files,{x:(e.clientX-r.left)/scale-originX,y:(e.clientY-r.top)/scale-originY});
+ };
  function moveSelection(direction,edge=false){
   const chosen=new Set(selection());
   if(busy||!chosen.size||[...chosen].some(l=>l.locked))return;
@@ -1008,7 +1047,18 @@
  }
  el("suiteUndo").onclick=()=>stepHistory(true);el("suiteRedo").onclick=()=>stepHistory(false);
  // Use the projected bounds of rotated layers, in document coordinates.
+ // Text layout remains editable. Its visible center may differ from the
+ // frame center, particularly for aligned text and asymmetric paths.
+ function artwork(l){
+  const b=l?.type==="text"&&textFrames.get(l.id);
+  if(!b)return l;
+  const a=l.rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  const u=(b.x+b.w/2-.5)*l.w,v=(b.y+b.h/2-.5)*l.h;
+  const w=b.w*l.w,h=b.h*l.h;
+  return {x:l.x+(l.w-w)/2+u*c-v*s,y:l.y+(l.h-h)/2+u*s+v*c,w,h,rotation:l.rotation};
+ }
  function snapBounds(l){
+  l=artwork(l);
   const angle=(l.rotation||0)*Math.PI/180,c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle));
   const x=l.x+l.w/2,y=l.y+l.h/2,w=(l.w*c+l.h*s)/2,h=(l.h*c+l.w*s)/2;
   return {x:[x-w,x,x+w],y:[y-h,y,y+h]};
@@ -1076,7 +1126,7 @@
  // clipped polygon. Modifier clicks still reach overlapping layers.
  function selectedHit(e){
   if(!selectionBox||e.ctrlKey||e.shiftKey||e.metaKey||pointLayer||selectedPart||current()?.locked)return false;
-  const l=extras.size?selectionBounds(selection()):current();
+  const l=extras.size?selectionBounds(selection()):artwork(current());
   if(!l)return false;
   const r=selectionBox.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
   const a=(l.rotation||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
@@ -1127,6 +1177,8 @@
    const step=e.shiftKey?15:1;
    const value=Math.round((o.rotation+angle(e.clientX,e.clientY)-angle(drag.x,drag.y))/step)*step;
    l.rotation=((value+900)%360)-180;
+   const old=artwork(o),now=artwork({...o,rotation:l.rotation});
+   l.x=o.x+old.x-now.x;l.y=o.y+old.y-now.y;
   }else if(drag.resize){
    const a=o.rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
    const u=side.includes("w")?-1:side.includes("e")?1:0,v=side.includes("n")?-1:side.includes("s")?1:0;
@@ -1138,16 +1190,21 @@
     const edge=start+(dir>0?size:0);
     return bound(size+dir*(round(edge+delta)-edge));
    };
-   l.w=dimension(o.x,o.w,u,dx*c+dy*s);
-   l.h=dimension(o.y,o.h,v,dy*c-dx*s);
+   const frame=artwork(o);
+   const width=dimension(frame.x,frame.w,u,dx*c+dy*s);
+   const height=dimension(frame.y,frame.h,v,dy*c-dx*s);
+   l.w=u?bound(Math.round(o.w*width/frame.w)):o.w;
+   l.h=v?bound(Math.round(o.h*height/frame.h)):o.h;
    if(u&&v&&(l.type==="text"?!e.shiftKey:e.shiftKey)){
-    const ratio=(l.w*o.w+l.h*o.h)/(o.w*o.w+o.h*o.h);
+    const ratio=(width*frame.w+height*frame.h)/(frame.w*frame.w+frame.h*frame.h);
     const factor=Math.max(8/Math.min(o.w,o.h),Math.min(7680/Math.max(o.w,o.h),ratio));
     l.w=Math.round(o.w*factor);l.h=Math.round(o.h*factor);
    }
    // Move the center in rotated local axes so the opposite grip stays fixed.
-   const mx=u*(l.w-o.w)/2,my=v*(l.h-o.h)/2;
-   l.x=o.x+(o.w-l.w)/2+mx*c-my*s;l.y=o.y+(o.h-l.h)/2+mx*s+my*c;
+   const next=artwork({...o,w:l.w,h:l.h});
+   const mx=u*(next.w-frame.w)/2,my=v*(next.h-frame.h)/2;
+   l.x=o.x+frame.x-next.x+(frame.w-next.w)/2+mx*c-my*s;
+   l.y=o.y+frame.y-next.y+(frame.h-next.h)/2+mx*s+my*c;
    if(l.type==="text"){
     const pct=n=>Math.max(1,Math.min(10000,Math.round(n*100)/100));
     l.stretchX=pct(o.stretchX*l.w/o.w);l.stretchY=pct(o.stretchY*l.h/o.h);
@@ -1796,7 +1853,9 @@
   const s=liveDesign;if(!s)return;
   liveDesign=null;clearInterval(s.timer);
   syncStop.hidden=true;
-  syncButton.textContent="Live sync";syncButton.setAttribute("aria-pressed","false");
+  syncButton.textContent="Live sync";syncButton.title="Send edits continuously to OBS";
+  el("designEndless").title="Keep the current version on screen";
+  syncButton.setAttribute("aria-pressed","false");
   el("designEndless").setAttribute("aria-pressed","false");
   el("designSettings").disabled=false;
   el("suiteProjectOBS").hidden=false;
@@ -1806,14 +1865,19 @@
  }
  function syncLabel(s){
   syncButton.setAttribute("aria-pressed",String(s.sync));
-  syncButton.textContent=s.retry?"Retrying…":"Live sync";
+  syncButton.textContent=s.retry?"Retrying…":s.sync?"Live sync":"Resume sync";
+  syncStop.title="Stop OBS preview and restore saved artwork";
+  el("designEndless").title=s.sync?"Live edits are enabled. Click to stop the preview.":"Holding the current artwork. Click to stop the preview.";
   el("designEndless").setAttribute("aria-pressed","true");
   syncButton.title=s.sync?"Pause edits and keep the current OBS preview":"Resume live edits in OBS";
  }
  syncStop.onclick=stopDesign;
  syncButton.onclick=()=>{
   if(!liveDesign)return quickTest("sync");
-  liveDesign.sync=!liveDesign.sync;syncLabel(liveDesign);tickDesign(liveDesign);
+  const s=liveDesign;
+  s.sync=!s.sync;
+  if(!s.sync)s.held=M.snapshot(previewDoc());
+  syncLabel(s);tickDesign(s);
  };
  el("designEndless").onclick=()=>liveDesign?stopDesign():quickTest("hold");
  function previewDoc(){
@@ -1825,7 +1889,7 @@
   if(mode!=="visual"||notifications||doc.sourceId!==s.source||activeWorkspace!=="overlays"){stopDesign();return}
   const state=s.sync?M.snapshot(previewDoc()):s.held;
   const changed=!s.sent||!M.sameSnapshot(s.sent,state);
-  if(!changed&&Date.now()-s.last<5000)return;
+  if(!changed&&!s.retry&&Date.now()-s.last<5000)return;
   s.pending=true;
   try{
    const packet={session:s.id};
@@ -1844,9 +1908,11 @@
    }
    await enqueueOBS(()=>s===liveDesign&&obsEmit("OverlayStudioLive",packet,s.target));
    if(s!==liveDesign)return;
+   if(!s.sent)localStorage.setItem(targetKey(),s.target===s.source?"matching":"receiver");
    if(packet.design){s.full=Date.now();s.revision=packet.revision}
-   if(!s.sent||s.retry)note("OBS preview sent. Check the selected browser source for visibility.");
-   s.sent=state;s.held=state;s.last=Date.now();s.retry=0;syncLabel(s);
+   if(!s.sent||s.retry)note((s.retry?"OBS connection restored. ":"")+(s.sync?"Live edits sent. ":"Endless preview sent. ")+"Check the selected browser source for visibility.");
+   // A request started before Pause must not replace the pose frozen by the user.
+   s.sent=state;s.last=Date.now();s.retry=0;syncLabel(s);
   }catch(e){
    if(s!==liveDesign)return;
    s.retry=Date.now()+3000;syncLabel(s);note("OBS preview retrying in 3 seconds. "+e.message);
@@ -1873,6 +1939,7 @@
  function quickTest(play){
   const target=localStorage.getItem(targetKey());
   if(!target||target==="receiver"&&!localStorage.getItem(receiverKey))return settings(play);
+  if(liveDesign)return;
   choice.value=play;el("testBatch").value="one";
   return sendDraft(target==="receiver"?receiverId():doc.sourceId);
  }
@@ -1899,9 +1966,9 @@
  el("testReceiver").onclick=()=>sendDraft(receiverId());
  el("testMatching").onclick=()=>sendDraft(doc.sourceId);
  async function sendDraft(target){
-  if(busy||mode!=="visual")return;
+  if(busy||mode!=="visual"||liveDesign)return;
   try{
-   localStorage.setItem(targetKey(),target===doc.sourceId?"matching":"receiver");
+   const key=targetKey(),preference=target===doc.sourceId?"matching":"receiver";
    if(!notifications&&!doc.alert&&choice.value!=="once")return startDesign(target);
    const draft=M.normalize(doc);
    const all=el("testBatch").value==="all"&&draft.variants.length>0;
@@ -1919,6 +1986,7 @@
    await enqueueOBS(()=>savedTrigger
     ?obsEmit("OverlayStudioTrigger",{type:all?"all":draft.alert?.type||"replay"},target)
     :obsEmit("OverlayStudioPreview",{design:draft,all},target));
+   localStorage.setItem(key,preference);
    result.textContent=(all?"Sequence sent.":"Test sent.")+" OBS does not confirm visibility.";
    if(testSheet.open)testSheet.close();
    note(result.textContent);

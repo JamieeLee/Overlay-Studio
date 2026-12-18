@@ -32,6 +32,20 @@ const html=(w)=>'<script type="application/json" id="twitch-overlay-project">'+J
   dialog.showOpenDialog=async()=>{throw Error('dialog closed')};
   await assert.rejects(open(false),/dialog closed/);
  }
+ const images=path.join(dir,"images");await fs.mkdir(images);
+ const assets=["1.png","2.png"].map(n=>path.join(images,n));
+ for(const file of assets)await fs.writeFile(file,"sample");
+ dialog.showOpenDialog=async(_,options)=>{
+  assert(options.properties.includes("multiSelections"));
+  return {filePaths:assets};
+ };
+ assert.deepEqual((await open(true,null,true)).map(a=>a.name),["1.png","2.png"]);
+ dialog.showOpenDialog=async(_,options)=>{
+  assert(!options.properties.includes("multiSelections"));
+  assert.equal(options.defaultPath,dir);
+  return {canceled:true};
+ };
+ assert.equal(await open(false),null);
  console.log('Native picker re-entry, cancellation and recovery passed.');
  const entry=(await store.list(folder.id)).find(e=>e.name==='Large.html');
  await assert.rejects(store.read(entry.id),/oversized/);

@@ -320,6 +320,21 @@ app.whenReady().then(async()=>{
    el("designSyncStop").click();await settle();
    el("suiteProjectOBS").click();await settle();
    check(!el("projectTestDialog").open&&packets.at(-1).event==="OverlayStudioPreview","One-click test failed");
+   let release,attempt=0;
+   window.obsEmit=async(event,data,target)=>{
+    packets.push({event,data,target});
+    if(++attempt===1)throw Error("Simulated disconnect");
+    if(attempt===2)await new Promise(r=>release=r);
+   };
+   el("designSyncToggle").click();await settle();
+   check(el("designSyncToggle").textContent==="Retrying…","Missing reconnect indicator");
+   for(let i=0;i<12&&!release;i++)await settle();
+   check(release&&packets.at(-1).data.design,"Full preview missing on reconnect");
+   const first=packets.at(-1).data.design.layers.at(-1).locked;
+   lockTop();el("designSyncToggle").click();lockTop();
+   release();await settle();
+   check(attempt===3&&packets.at(-1).data.design.layers.at(-1).locked!==first,"In-flight update overwrote paused pose");
+   el("designSyncStop").click();await settle();
    window.obsEmit=emit;
    console.log("Editor geometry verified OBS Live sync, Endless hold, resume and stop");
   }
@@ -483,12 +498,30 @@ app.whenReady().then(async()=>{
   check(!window.overlaySuite.dirty(),"Redo to saved video left pending edits");
   await el("suiteFile").onchange({target:{files:[new File([mediaHtml],"media.html",{type:"text/html"})]}});
   check(canvas.querySelector("video").src===video.src,"Large movie lost on reopen");
+  {
+   const emit=window.obsEmit,packets=[];
+   window.obsEmit=async(event,data,target)=>packets.push({event,data,target});
+   el("designSyncToggle").click();await new Promise(r=>setTimeout(r,450));
+   const movieLayer=packets[0]?.data.design?.layers.find(l=>l.type==="video");
+   check(movieLayer?.savedMedia&&!movieLayer.source,"Live sync retransmitted saved clip");
+   el("designSyncStop").click();await new Promise(r=>setTimeout(r,200));
+   window.obsEmit=emit;
+  }
   console.log("Editor geometry verified 3 MiB WebM import, save, history and reopen");
   const sampleDoc=OverlayModel.create("blank");
   sampleDoc.layers.push(OverlayModel.layer("video",{x:0,y:0,w:1920,h:1080,source:video.src,imageFit:"fill"}));
   const swatch=document.createElement("canvas");swatch.width=swatch.height=100;
   swatch.getContext("2d").fillRect(0,0,100,100);
   const photo=new File([await new Promise(r=>swatch.toBlob(r))],"source.png",{type:"image/png"});
+  {
+   const before=canvas.querySelectorAll("img").length;
+   await el("suiteImageFile").onchange({target:{files:[photo,new File(["bad"],"bad.png",{type:"image/png"})]}});
+   check(canvas.querySelectorAll("img").length===before,"Partial import on invalid batch");
+   await el("suiteImageFile").onchange({target:{files:[photo,photo]}});
+   check(canvas.querySelectorAll("img").length===before+2,"Batch media import");
+   el("suiteUndo").click();
+   check(canvas.querySelectorAll("img").length===before,"Batch undo");
+  }
   await el("suiteImageFile").onchange({target:{files:[photo]}});
   await el("retouchImage").onclick();
   const bitmap=el("retouchCanvas"),pixels=bitmap.getContext("2d");
@@ -562,6 +595,25 @@ app.whenReady().then(async()=>{
   check(!el("motionScrub").hidden&&el("layerTimeline").querySelectorAll(".poseMark").length===3,"Animate preset");
   el("suiteMotionStop").click();
   console.log("Editor geometry verified repeated picker cancellation, SVG import, locked view, arrow drag, rotation, effects and keyframes");
+  {
+   const title=OverlayModel.create("blank");
+   title.layers=[OverlayModel.layer("text",{x:304,y:48,w:1264,h:272,text:"Welcome To The",font:"Trebuchet MS",size:64,weight:"700",arc:79,stretchX:351.12,stretchY:247.27,material:"aurora",effects:[{kind:"glow"}]})];
+   const file=new File([exportVisualOverlay(title)],"title.html",{type:"text/html"});
+   await viewport.ondrop({dataTransfer:{files:[file]},preventDefault(){}});await frame();
+   const letters=[...canvas.querySelectorAll(".suiteArc>span")];
+   check(letters.length===14,"Drop project with curved title");
+   canvas.setPointerCapture=()=>{};
+   for(const type of ["pointerdown","pointerup"])letters[0].dispatchEvent(new PointerEvent(type,{button:0,pointerId:1,bubbles:true}));
+   canvas.setPointerCapture=capture;
+   const bounds=box(),r=layer().getBoundingClientRect();
+   check(bounds.width>r.width,"Curved title kept its smaller layout frame");
+   for(const letter of letters){
+    const b=letter.getBoundingClientRect();
+    check(b.left>=bounds.left-1&&b.right<=bounds.right+1&&b.top>=bounds.top-1&&b.bottom<=bounds.bottom+1,"Letter missed by text handles");
+   }
+   check(+layer().querySelector("filter").getAttribute("width")>=bounds.width/visualScale(),"Filter clips title");
+   console.log("Editor geometry verified transformed title bounds, filter and project drop");
+  }
   const proof=OverlayModel.create("blank");
   proof.width=320;proof.height=180;
   proof.layers=[OverlayModel.layer("arrow",{x:40,y:40,w:240,h:100,fill:"#ffffff",effects:[{kind:"glow",intensity:95,color:"#00ff00"}]})];

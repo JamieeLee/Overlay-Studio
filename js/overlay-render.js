@@ -348,6 +348,41 @@ function renderOverlayDocument(stage,doc,editing=false){
   start=end;
  }
  stage.replaceChildren(...stack);
+ // Measure in layer axes before starting motion. Batch writes and reads so
+ // an entire scene needs one layout, independent of the number of letters.
+ const labels=[];
+ doc.layers.forEach((l,i)=>{
+  if(l.type!=="text"||!l.visible||l.marquee||!l.text)return;
+  const node=nodes[i],filter=node.querySelector?.("filter");
+  if(!editing&&!filter)return;
+  labels.push({node,l,filter,transform:node.style.transform});
+  node.style.transform="none";
+ });
+ for(const {node,l} of labels){
+  const frame=node.getBoundingClientRect(),face=node.firstElementChild;
+  if(!frame.width||!frame.height||!face)continue;
+  const curved=face.matches(".suiteArc,.suitePathText");
+  const tight=curved||l.stretchX!==100||l.stretchY!==100;
+  let x=tight?Infinity:0,y=x,right=tight?-Infinity:1,bottom=right;
+  for(const part of curved?face.children:[face]){
+   const r=part.getBoundingClientRect();
+   if(!r.width||!r.height)continue;
+   x=Math.min(x,(r.left-frame.left)/frame.width);
+   y=Math.min(y,(r.top-frame.top)/frame.height);
+   right=Math.max(right,(r.right-frame.left)/frame.width);
+   bottom=Math.max(bottom,(r.bottom-frame.top)/frame.height);
+  }
+  if(right>x&&bottom>y)node.textBounds={x,y,w:right-x,h:bottom-y};
+ }
+ for(const {node,l,filter,transform} of labels){
+  node.style.transform=transform;
+  const b=node.textBounds;
+  if(!b||!filter)continue;
+  const left=Math.min(0,b.x*l.w),top=Math.min(0,b.y*l.h);
+  filter.setAttribute("x",left-85);filter.setAttribute("y",top-85);
+  filter.setAttribute("width",Math.max(l.w,(b.x+b.w)*l.w)-left+170);
+  filter.setAttribute("height",Math.max(l.h,(b.y+b.h)*l.h)-top+170);
+ }
  const groups=[],layouts=[];
  const started=Date.now(),full=doc.breakLength||doc.alert?.seconds||90,elapsed=doc.breakElapsed||0;
  const still=document.documentElement?.dataset?.suiteStill;

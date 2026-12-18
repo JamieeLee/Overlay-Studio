@@ -38,7 +38,7 @@ Run the installer and open **Overlay Studio** from the Start menu. OBS Studio is
 1. Open **Design Studio** and select a template or start with a blank artboard.
 2. Choose **New design** to start with a preset's intended dimensions, or **Insert object** to add a component to your current artboard.
 3. Select objects or individual parts and customize them using **Properties**, **Materials** and **Effects**. Arrange, resize, reorder, hide or lock layers as needed.
-4. Use **Save** for editable HTML, **Save As** for a separate copy and **Export** to choose the output format and resolution. **Open design** reopens HTML. **Import media** adds artwork to the current canvas.
+4. Use **Save** for editable HTML, **Save As** for a separate copy and **Export** to choose the output format and resolution. **Open design** reopens HTML. **Import media** adds artwork to the current canvas. Choose several files or drop them together to add separate layers with one undo step. Select up to 32 MiB per batch in the desktop picker. Drop a single HTML design separately to open it. Linked marquees still open from Ads.
 5. For OBS, use **Drag to OBS** on a saved stream design, or add the file manually as a Browser source (HTML) or Image source (PNG/WebP). Match the Browser source dimensions to the selected export resolution.
 
 To revise an existing design, select **Open HTML** and choose its saved HTML file. Confirm replacement only when you intend to update that file. Preserve an HTML copy even when exporting still images.

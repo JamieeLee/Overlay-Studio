@@ -214,29 +214,36 @@ function register(){
   }
   throw Error('Too many copies. Rename or move an existing copy and retry.');
  });
- let picking=false,lastFolder;
+ let picking=false,lastFolder,mediaFolder;
  const types={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',svg:'image/svg+xml',webp:'image/webp',gif:'image/gif',avif:'image/avif',bmp:'image/bmp',mp4:'video/mp4',webm:'video/webm'};
  function rememberDesign(file){
   const id=randomUUID();savedSuiteFiles.set(id,file);
   if(savedSuiteFiles.size>64)savedSuiteFiles.delete(savedSuiteFiles.keys().next().value);
   return id;
  }
- handler('suite-open',async(media,folderId)=>{
+ handler('suite-open',async(media,folderId,multiple=false)=>{
   if(picking)return null;
   picking=true;
   try{
-   const folder=lastFolder||(folderId?store.get(folderId,'directory').path:app.getPath('documents'));
-   const chosen=await dialog.showOpenDialog(win,{title:media?'Import media':'Open design',defaultPath:folder,properties:['openFile'],
+   const folder=(media&&mediaFolder)||(folderId&&store.get(folderId,'directory').path)||lastFolder||app.getPath('documents');
+   const chosen=await dialog.showOpenDialog(win,{title:media?'Import media':'Open design',defaultPath:folder,properties:media&&multiple?['openFile','multiSelections']:['openFile'],
     filters:[{name:media?'Artwork and video':'Overlay Studio HTML',extensions:media?Object.keys(types):['html','htm']}]});
-   const file=chosen.filePaths?.[0];if(chosen.canceled||!file)return null;
-   const ext=path.extname(file).slice(1).toLowerCase();
-   if(media?!Object.hasOwn(types,ext):!['html','htm'].includes(ext))throw Error('Unsupported file type.');
-   const stat=await store.stat(file);
-   if(!stat.isFile()||stat.size>visualLimit)throw Error('Choose a file up to 32 MiB.');
-   const bytes=await fs.readFile(file);
-   if(!media&&isMarquee(bytes.toString('utf8')))throw Error('Open linked marquees from Ads to preserve pairing.');
-   lastFolder=path.dirname(file);
-   return {name:path.basename(file),type:media?types[ext]:'text/html',bytes:new Uint8Array(bytes),id:media?null:rememberDesign(file)};
+   if(chosen.canceled||!chosen.filePaths?.length)return null;
+   const paths=media&&multiple?chosen.filePaths:chosen.filePaths.slice(0,1);
+   if(paths.length>100)throw Error('Select up to 100 files.');
+   const items=[];
+   let total=0;
+   for(const file of paths){
+    const ext=path.extname(file).slice(1).toLowerCase();
+    if(media?!Object.hasOwn(types,ext):!['html','htm'].includes(ext))throw Error('Unsupported file type.');
+    const stat=await store.stat(file);
+    if(!stat.isFile()||(total+=stat.size)>visualLimit)throw Error('Choose up to 32 MiB at a time.');
+    const bytes=await fs.readFile(file);
+    if(!media&&isMarquee(bytes.toString('utf8')))throw Error('Open linked marquees from Ads to preserve pairing.');
+    items.push({name:path.basename(file),type:media?types[ext]:'text/html',bytes:new Uint8Array(bytes),id:media?null:rememberDesign(file)});
+   }
+   if(media)mediaFolder=path.dirname(paths[0]);else lastFolder=path.dirname(paths[0]);
+   return items.length===1?items[0]:items;
   }finally{picking=false}
  });
  handler('suite-export',async(name,html,format='html',outputSize=null,folderId=null,existingId=null)=>{

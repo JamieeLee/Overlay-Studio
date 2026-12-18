@@ -427,7 +427,9 @@ html[data-editor-chrome=shared][data-suite-workspace=overlays] #studioStatus #su
 .suiteArcTools{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 #generalOverlayPanel .suiteArcTools button[aria-pressed=true]{background:#9eead6;color:#12232a}
 /* Curved lettering can extend outside its original straight text box. */
-#suiteCanvas .suite-edit-layer>.suiteArc{pointer-events:auto}
+/* Let lettering outside the original layout frame receive the first click. */
+#suiteCanvas .suite-edit-layer>:is(.ticker,.suiteArc,.suitePathText),
+#suiteCanvas .suite-edit-layer>:is(.suiteArc,.suitePathText)>span{pointer-events:auto}
 #suiteGuides[data-active=true]::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#9eead6;margin-right:6px;vertical-align:middle}
 :is(#generalOverlayPanel,#edit) #suiteGuidePanel{
  position:fixed;inset:auto;margin:0;width:min(260px,95vw);max-height:90vh;overflow:auto;box-sizing:border-box;

@@ -1,5 +1,7 @@
 # Nightly handoff
 
+This pass covers transformed text bounds, batch imports, separate media and design folders, and pausing Live sync during reconnect. Physical input, high DPI, native dialogs and live OBS remain open in QA.md.
+
 The 1.3.0 release candidate carries the application code from Nightly 48. The maintainer approved promotion to Dev and Main before completing manual QA. Identify the current build from the successful GitHub Actions run for the exact nightly HEAD. Failed and cancelled builds are unavailable.
 
 1. Read AGENTS.md, DEVELOPMENT.md, ARCHITECTURE.md and QA.md. Check git status, current branch and latest workflow before editing.

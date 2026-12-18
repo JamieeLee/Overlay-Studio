@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Curved, stretched and path text now use measured lettering for selection, snapping, resizing and rotation. Text effects have room beyond the layout frame.
+- Select or drop multiple media files to add them together. Undo removes the batch in one step. Drop one HTML design to open it. Import media and Open design remember separate folders during the session.
+- Pausing Live sync holds the current artwork even with an OBS request in flight. Failed previews leave the previous target preference intact.
+
 ## 1.3.0 — 2026-12-18
 
 ### Fixes
