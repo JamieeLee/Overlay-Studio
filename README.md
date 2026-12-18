@@ -41,7 +41,7 @@ To revise an existing design, select **Open HTML** and choose its saved HTML fil
 
 ## Working on the canvas (nightly)
 
-Design Studio, alerts, layered ads and timed ad messages share the same viewport controls. Zoom under the pointer with the wheel. Drag empty space to move the view. Over artwork, choose **Pan**, hold Space while dragging, or drag with the middle mouse button. Press **Esc** to leave Pan and **Fit** to recenter. Zoom and pan leave layer positions and OBS output unchanged.
+Design Studio, alerts, layered ads and timed ad messages share the same viewport controls. Zoom under the pointer with the wheel. Zooming out stops at **Fit**, including after a window, dock or canvas resize. In Fit, scrolling messages travel across the full workspace. Choose **Output frame** to check the exact entry and exit points at the OBS aspect ratio. Drag empty space to move the view. Over artwork, choose **Pan**, hold Space while dragging, or drag with the middle mouse button. Press **Esc** to leave Pan and **Fit** to recenter. Zoom and pan leave layer positions and OBS output unchanged.
 
 Choose **Canvas** above the artwork to set its size in pixels. Pick a preset or type a width and height. You can keep layers centered or leave their coordinates alone. **Match export size to canvas** updates the output dimensions as well. Every event in a collection shares the canvas. For a standalone timed message this setting changes the preview only. Use matching Browser source dimensions in OBS.
 
@@ -50,7 +50,7 @@ For a thumbnail, choose **Design Studio → Thumbnail**. Edit the 1280 × 720 la
 | Action | Shortcut |
 | --- | --- |
 | Zoom in or out | + or − |
-| Fit the project / actual size | 0 / 1 |
+| Fit the project / actual size (at least Fit) | 0 / 1 |
 | Show all visible layers / focus the selected layer | 2 / 3 |
 | Extend or toggle a selection | Shift+click in Layers or on the canvas |
 | Select all visible unlocked layers | Ctrl+A |

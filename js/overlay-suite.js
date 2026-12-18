@@ -102,10 +102,14 @@
  function fit(){
   if((!isMessage()&&mode!=="visual")||!well.clientWidth||!well.clientHeight)return;
   const ad=isMessage(),target=ad?el("stage"):stage,art=ad?adSize:doc;
-  const {zoomChoice,exactFrame,viewX,viewY}=camera();
+  const view=camera();
+  const g=StudioView.geometry(well.clientWidth,well.clientHeight,art.width,art.height,view.zoomChoice,false,view.exactFrame);
+  // Re-evaluate manual views on dock changes, window resize and document restore.
+  if(view.zoomChoice && view.zoomChoice<g.fit)resetView();
+  if(view.zoomChoice>g.ceiling)view.zoomChoice=g.ceiling;
+  const {zoomChoice,exactFrame,viewX,viewY}=view;
   well.dataset.fit=String(!zoomChoice);
   well.scrollLeft=well.scrollTop=0;
-  const g=StudioView.geometry(well.clientWidth,well.clientHeight,art.width,art.height,zoomChoice,false,exactFrame);
   originX=g.x+viewX;originY=g.y+viewY;
   space.style.setProperty("--origin-x",originX+"px");
   space.style.setProperty("--origin-y",originY+"px");
@@ -113,13 +117,21 @@
   well.dataset.output=String(exactFrame);
   scale=g.scale;paintGrid();canvasLabel();
   el("suiteZoomReadout").textContent=zoomChoice?"":exactFrame?"Output":"Fit";
-  el("sharedZoomSlider").value=Math.round(scale*100);
-  if(document.activeElement!==el("suiteZoomValue"))el("suiteZoomValue").value=String(Math.round(scale*100));
+  const percent=Math.max(1,Math.round(scale*100));
+  for(const control of [el("sharedZoomSlider"),el("suiteZoomValue")]){
+   control.min=String(Math.max(1,Math.round(g.fit*100)));
+   control.max=String(g.ceiling*100);
+   if(control.type==="range"||document.activeElement!==control)control.value=String(percent);
+  }
+  el("suiteZoomOut").disabled=scale<=g.fit;
+  el("suiteZoomIn").disabled=scale>=g.ceiling;
   target.style.width=g.w/scale+"px";target.style.height=g.h/scale+"px";target.style.transform="scale("+scale+")";
   space.style.width=g.w+"px";space.style.height=g.h+"px";
   if(ad){
    target.dataset.artWidth=art.width;target.dataset.artHeight=art.height;
-   Object.assign(el("previewCanvas").style,{left:originX+"px",top:originY+"px"});
+   target.dataset.extendX=String(Math.max(0,g.x));
+   target.dataset.extendY=String(Math.max(0,g.y));
+   target.dataset.originX=originX;target.dataset.originY=originY;
    fitInlineCanvas();
    return;
   }
@@ -1270,7 +1282,11 @@
  el("suiteZoomOutput").onclick=()=>zoom("canvas-fit-exact");
  function zoomAt(next,x=0,y=0){
   if(drag||pan||busy||!Number.isFinite(next))return;
-  const value=Math.min(4,Math.max(.05,next));
+  const art=isMessage()?adSize:doc;
+  const {fit:minimum,scale:value}=StudioView.geometry(well.clientWidth,well.clientHeight,art.width,art.height,next);
+  if(value<=minimum+1e-9){
+   resetView(camera().exactFrame);fit();return;
+  }
   // Keep the document point under the pointer fixed relative to the viewport center.
   camera().viewX+=x*(1/value-1/scale);camera().viewY+=y*(1/value-1/scale);
   camera().exactFrame=false;camera().zoomChoice=value;fit();
@@ -1292,13 +1308,18 @@
   if(cmd==="canvas-actual")return zoomAt(1);
   if(cmd==="canvas-in"||cmd==="canvas-out")zoomAt(scale+(cmd==="canvas-in"?.05:-.05));
  }
- el("sharedZoomSlider").oninput=e=>zoomAt(+e.target.value/100);
+ // The first whole-percent tick represents the exact fractional Fit scale.
+ function zoomPercent(control){
+  if(control.value==="")return;
+  zoomAt(+control.value<=+control.min?0:+control.value/100);
+ }
+ el("sharedZoomSlider").oninput=e=>zoomPercent(e.target);
  el("suiteZoomOut").onclick=()=>zoom("canvas-out");
  el("suiteZoomIn").onclick=()=>zoom("canvas-in");
  el("suiteZoomFit").onclick=()=>zoom("canvas-fit");
  el("suiteZoomValue").onchange=e=>{
-  zoomAt(Number(e.target.value)/100||scale);
-  e.target.value=String(Math.round(scale*100));
+  zoomPercent(e.target);
+  e.target.value=String(Math.max(1,Math.round(scale*100)));
  };
  well.addEventListener("wheel",e=>{
   if(!navigable()||!e.deltaY)return;

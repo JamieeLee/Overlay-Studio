@@ -19,8 +19,12 @@ app.whenReady().then(async()=>{
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   el("suiteGrid").checked=true;el("suiteGrid").onchange();
   el("suiteBackdrop").value="black";el("suiteBackdrop").onchange();
-  el("suiteZoomValue").value="5";el("suiteZoomValue").dispatchEvent(new Event("change"));
+  el("suiteCanvasSize").click();el("artWidth").value="7680";el("artHeight").value="4320";el("canvasApply").click();
+  el("suiteCanvasWell").style.maxHeight="216px";
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  el("suiteZoomValue").value="1";el("suiteZoomValue").dispatchEvent(new Event("change"));
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  if(Math.abs(new DOMMatrix(getComputedStyle(el("suiteCanvas")).transform).a-.05)>.0001)throw Error("8K Fit floor");
   const r=el("suiteCanvasWell").getBoundingClientRect();
   return {x:Math.round(r.left+r.width/2-32),y:Math.round(r.top+r.height/2-32),width:64,height:64};
  })()`);
@@ -28,7 +32,7 @@ app.whenReady().then(async()=>{
  let bright=0,dark=0;
  for(let i=0;i<grid.length;i+=4){if(grid[i]>13)bright++;if(grid[i]<6)dark++}
  assert(bright>50&&dark>200,"5% grid not painted: "+bright+" bright, "+dark+" dark");
- await wc.executeJavaScript(`el("suiteGrid").click();el("suiteBackdrop").value="midnight";el("suiteBackdrop").onchange();el("suiteZoomFit").click();`);
+ await wc.executeJavaScript(`el("suiteCanvasWell").style.maxHeight="";el("suiteUndo").click();el("suiteGrid").click();el("suiteBackdrop").value="midnight";el("suiteBackdrop").onchange();el("suiteZoomFit").click();`);
  console.log("Editor geometry verified grid pixels at minimum zoom");
  const [html,thumbnail,clip,combined]=await wc.executeJavaScript(`(async()=>{
   const check=(ok,msg)=>{if(!ok)throw Error(msg)};
@@ -53,12 +57,21 @@ app.whenReady().then(async()=>{
     const r=node.getBoundingClientRect();
     return [(x-r.left)/visualScale(),(y-r.top)/visualScale()];
    };
-   const before=point(),start=visualScale();
+   el("suiteZoomFit").click();const before=point(),start=visualScale();
    const wheel=deltaY=>el("suiteCanvas").dispatchEvent(new WheelEvent("wheel",{clientX:x,clientY:y,deltaY,bubbles:true,cancelable:true}));
-   check(!wheel(100)&&visualScale()<start,phase+" wheel did not zoom out");
-   verifyFit(phase+" zoomed out");
+   check(!wheel(100)&&visualScale()===start,phase+" wheel below Fit");
+   wheel(-100);check(visualScale()>start,phase+" wheel did not zoom in");
+   verifyFit(phase+" zoomed in");
    check(point().every((v,i)=>Math.abs(v-before[i])<.5),phase+" zoom anchor moved");
-   wheel(-100);check(Math.abs(start-visualScale())<.001,phase+" wheel did not reverse");
+   wheel(100);check(Math.abs(start-visualScale())<.001,phase+" wheel did not reverse");
+   for(const change of [
+    ()=>{el("suiteZoomIn").click();el("suiteZoomOut").click()},
+    ()=>{el("suiteZoomIn").click();window.overlaySuite.zoom("canvas-out")},
+    ()=>pick("suiteZoomValue","1"),
+    ()=>{const slider=el("sharedZoomSlider");slider.value=slider.min;slider.dispatchEvent(new Event("input"))}
+   ]){
+    change();check(Math.abs(visualScale()-start)<.0001&&el("suiteZoomOut").disabled,phase+" did not stop at Fit");
+   }
    el("suiteZoomFit").click();
   };
   const reorderLayers=phase=>{
@@ -136,13 +149,36 @@ app.whenReady().then(async()=>{
   await frame();
   check(el("stage").parentElement===el("suiteCanvasSpace")&&viewport.contains(el("stage")),"Ad preview did not reuse the editor viewport");
   check(el("edit").contains(el("sharedZoom"))&&el("edit").contains(el("suiteGuides")),"Missing shared controls");
+  const live=el("liveOBSTest"),originalLive=live.checked;
+  live.checked=true;
+  viewport.style.maxHeight="240px";await frame();
+  const verifyPass=async exact=>{
+   el(exact?"suiteZoomOutput":"suiteZoomFit").click();await frame();
+   const edge=rect(exact?"stage":"suiteCanvasWell"),surface=rect("previewCanvas");
+   check(Math.abs(surface.left-edge.left)<1&&Math.abs(surface.right-edge.right)<1,"Ticker clipped inside visible area "+JSON.stringify({surface,edge}));
+   for(let pass=0;pass<2;pass++){
+    playInlinePreview({...config(),motion:"scroll",direction:"rtl",position:"center",seconds:50});
+    const anim=el("sample").getAnimations().find(a=>a.animationName==="crossScreen");
+    check(anim&&anim.effect.getTiming().duration===50000,"Missing full speed pass");
+    anim.pause();
+    const at=t=>{anim.currentTime=t;return rect("sample")};
+    check(at(0).left>=edge.right,"Ticker started inside preview");
+    const entering=at(2500);
+    check(entering.left<edge.right&&entering.left>edge.right-edge.width*.2&&entering.right>edge.right,"Ticker did not enter at right edge");
+    check(at(50000).right<=edge.left,"Ticker did not clear left edge");
+   }
+  };
+  await verifyPass(false);await verifyPass(true);live.checked=originalLive;playInlinePreview();
   el("sharedZoomSlider").value="50";el("sharedZoomSlider").dispatchEvent(new Event("input"));
   check(+el("suiteZoomValue").value===50&&Math.abs(rect("previewCanvas").width-960)<1,"Ad slider scaling");
   el("stage").dispatchEvent(new WheelEvent("wheel",{deltaY:100,bubbles:true,cancelable:true}));
   check(+el("suiteZoomValue").value<50,"Ad wheel zoom");
+  pick("suiteZoomValue","23");viewport.style.maxHeight="";await frame();
+  const adFloor=Math.min(viewport.clientWidth/1920,viewport.clientHeight/1080);
+  check(Math.abs(new DOMMatrix(getComputedStyle(el("stage")).transform).a-adFloor)<.001,"Ad resize floor");
   el("suiteZoomFit").click();
   el("suiteCanvasSize").click();pick("canvasPreset","1280x720");el("canvasApply").click();
-  check(el("previewCanvas").style.width==="1280px","Marquee size ignored");
+  el("suiteZoomOutput").click();check(el("previewCanvas").style.width==="1280px","Marquee size ignored");
   el("suiteCanvasSize").click();pick("canvasPreset","1920x1080");el("canvasApply").click();
   check(Math.abs(fontWidth("font")-fontSize)<2,"Marquee font size differs");
   check(el("saveProject").parentElement===el("marqueeToolbar"),"Marquee save control stayed in navigation");
@@ -241,7 +277,7 @@ app.whenReady().then(async()=>{
   for(const b of document.querySelectorAll(".suiteLayerActions button"))check(b.scrollWidth<=b.clientWidth,"Clipped "+b.textContent);
   const lockTop=()=>el("suiteLayers").querySelector(".suiteLayerRow .suiteLayerToggle:last-child").click();
   lockTop();check(!el("suiteLayers").querySelector(".suiteLayerName").draggable,"Locked layer draggable");lockTop();
-  reorderLayers("thumbnail");
+  checkWheel("thumbnail");reorderLayers("thumbnail");
   const gridStyle=()=>getComputedStyle(el("suiteCanvas"),"::after");
   el("suiteGuides").click();await frame();
   check(el("suiteGuidePanel").matches(":popover-open")&&rect("suiteGuidePanel").right<=innerWidth,"Guides panel unavailable");
@@ -277,7 +313,7 @@ app.whenReady().then(async()=>{
   el("suiteZoomOut").click();verifyFit("minus button");
   viewport.focus();press("2");
   const outer=rect("suiteCanvasWell"),rotated=layer().getBoundingClientRect();
-  check(rotated.left>=outer.left&&rotated.right<=outer.right&&rotated.top>=outer.top&&rotated.bottom<=outer.bottom,"Rotated corners clipped");
+  check(Math.abs(visualScale()-Math.min(outer.width/1920,outer.height/1080))<.001&&el("suiteZoomOut").disabled,"Oversized selection bypassed Fit");
   const beforePan=rotated.left;
   // Synthetic events lack a hardware pointer, so emulate capture for this gesture only.
   viewport.setPointerCapture=()=>{};

@@ -4,16 +4,17 @@ const StudioView=(()=>{
  function geometry(width,height,artWidth,artHeight,zoom=0,adaptive=false,exact=false){
   const vw=Math.max(1,width),vh=Math.max(1,height);
   const fit=adaptive?vw/artWidth:Math.min(vw/artWidth,vh/artHeight);
-  const scale=zoom||fit,logicalHeight=adaptive?vh/fit:artHeight;
+  const ceiling=Math.max(4,Math.ceil(fit*2));
+  const scale=Math.max(fit,Math.min(ceiling,zoom)),logicalHeight=adaptive?vh/fit:artHeight;
   // The editable surface extends past the centered output when the dock aspect differs.
   // Keep one uniform transform for layers, handles and pointer coordinates.
   const fill=!exact&&(!adaptive||!zoom);
   const w=fill?vw:artWidth*scale,h=fill?vh:logicalHeight*scale;
-  return {fit,scale,w,h,x:(w/scale-artWidth)/2,y:(h/scale-logicalHeight)/2};
+  return {fit,ceiling,scale,w,h,x:(w/scale-artWidth)/2,y:(h/scale-logicalHeight)/2};
  }
  function wheelScale(value,event,height){
   const pixels=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?height:1);
-  return Math.min(4,Math.max(.05,value*Math.exp(-Math.min(240,Math.max(-240,pixels))*.0015)));
+  return value*Math.exp(-Math.min(240,Math.max(-240,pixels))*.0015);
  }
  const dockKey="studio.editor.dock.v1",listeners=new Set();
  function readDock(){

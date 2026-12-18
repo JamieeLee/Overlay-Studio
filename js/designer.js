@@ -18,15 +18,26 @@ function previewViewport(w,h){
  return {width:1920,height:h/scale,scale};
 }
 function inlineViewport(area){
- return area.dataset?.artWidth?{width:+area.dataset.artWidth,height:+area.dataset.artHeight,scale:1}:previewViewport(area.clientWidth,area.clientHeight);
+ const d=area.dataset;
+ if(!d?.artWidth)return previewViewport(area.clientWidth,area.clientHeight);
+ // In Fit the travel axis spans the whole visible surface. Keep the orthogonal
+ // placement and stationary messages anchored to the nominal OBS frame.
+ const moving=d.travel;
+ const x=moving==="x"?Number(d.extendX)||0:0,y=moving==="y"?Number(d.extendY)||0:0;
+ return {width:+d.artWidth+2*x,height:+d.artHeight+2*y,left:+d.originX-x,top:+d.originY-y,scale:1};
 }
 function fitInlineCanvas(){
  const area=el("stage"),canvas=el("previewCanvas");
  const viewport=inlineViewport(area);
  if(!viewport)return null;
+ const changed=canvas.style.width!==viewport.width+"px"||canvas.style.height!==viewport.height+"px";
+ if(area.dataset?.artWidth){
+  canvas.style.left=viewport.left+"px";canvas.style.top=viewport.top+"px";
+ }
  canvas.style.width=viewport.width+"px";
  canvas.style.height=viewport.height+"px";
  canvas.style.transform=area.dataset?.artWidth?"none":"translate(-50%,-50%) scale("+viewport.scale+")";
+ if(changed)inlineGroup?.layout();
  return viewport;
 }
 function resizeInlinePreview(){
@@ -44,6 +55,7 @@ function stopInlinePreview(){
 function playInlinePreview(c=config(),elapsed=0){
  stopInlinePreview();
  const area=el("stage"),canvas=el("previewCanvas"),text=el("sample");
+ if(area.dataset)area.dataset.travel=c.motion==="static"?"none":["up","down"].includes(c.direction)?"y":"x";
  if(!fitInlineCanvas())return;
  const full=c.seconds,channel=previewChannel(c);
  inlineGroup=createTickerGroup(canvas,text,c,channel,full,elapsed,false,()=>inlineViewport(area)||{width:1920,height:1080});

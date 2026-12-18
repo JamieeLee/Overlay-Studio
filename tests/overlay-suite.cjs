@@ -1,6 +1,22 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const read=p=>fs.readFileSync(path.join(__dirname,"..",p),"utf8");
 const M=require("../js/overlay-model.js");
+const view=vm.runInNewContext(read("js/editor-view.js")+";StudioView");
+for(const [aw,ah] of [[1920,1080],[1280,720],[1080,1920],[7680,4320],[160,90],[1001,701]]){
+ for(const [w,h] of [[1440,900],[920,214],[360,640],[3180,1620],[201,103]]){
+  const minimum=Math.min(w/aw,h/ah);
+  const fit=view.geometry(w,h,aw,ah);
+  assert.equal(fit.scale,minimum);
+  for(const request of [0,.001,minimum,view.wheelScale(minimum,{deltaY:120,deltaMode:1},h)]){
+   const g=view.geometry(w,h,aw,ah,request);
+   assert.equal(g.scale,minimum);assert.equal(g.w,w);assert.equal(g.h,h);
+   const exact=view.geometry(w,h,aw,ah,request,false,true);
+   assert.equal(exact.scale,minimum);assert(exact.w<=w+1e-6&&exact.h<=h+1e-6);
+  }
+  assert(view.geometry(w,h,aw,ah,minimum*1.1).scale>minimum);
+ }
+}
+console.log("Canvas Fit floor passed for 30 combinations of viewport and document dimensions.");
 const keys=["blank","camera","gaming","starting","brb","ending","lower","scoreboard","goal","chatframe","social","banner"];
 for(const key of keys){const d=M.create(key);assert.equal(d.width,1920);assert.equal(d.height,1080);assert.equal(new Set(d.layers.map(l=>l.id)).size,d.layers.length);assert.deepEqual(M.normalize(d),d)}
 assert.equal(M.create("camera").layers.find(l=>l.type==="camera").border,10);
