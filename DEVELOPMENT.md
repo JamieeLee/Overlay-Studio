@@ -28,6 +28,10 @@ Use this matrix when changing an editor interaction. A passing source test alone
 | Interface | Shared button states, typography, inspector and update signal. Electron checks width, layer actions, pending update styling and history. | Check focus, contrast, wrapping and hit areas across interface scales. |
 | Platforms | Windows x64 nightly installer and integrity manifest through Actions. | Linux packaging and Meld integration remain future work. |
 
+### Open editor bugs
+
+- [ ] **Scrolling marquee enters too far inside the editor preview.** In Alerts & Ads → Ads → Scrolling marquee, a right-to-left pass starts at the far right edge in OBS but first appears partway across the editor. The editor already exits fully off the left edge. Compare a 1920 × 1080 canvas with Live Sync on, centered placement and a 50-second pass. Verify the text enters from beyond the right edge of the output frame and clears the left edge on every pass in both Fit and Output frame views. Preserve the existing OBS playback.
+
 ## Branches
 
 - `nightly`: active development and automatic Windows installer artifact builds.
