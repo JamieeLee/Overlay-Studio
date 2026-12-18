@@ -12,6 +12,12 @@ const StudioView=(()=>{
   const w=fill?vw:artWidth*scale,h=fill?vh:logicalHeight*scale;
   return {fit,ceiling,scale,w,h,x:(w/scale-artWidth)/2,y:(h/scale-logicalHeight)/2};
  }
+ // Extend only the travel axis, and only when it spans the entire document.
+ function travelBounds(view,axis,l){
+  const x=axis==="x"&&!l.rotation&&!l.x&&l.w===view.width?view.extendX:0;
+  const y=axis==="y"&&!l.rotation&&!l.y&&l.h===view.height?view.extendY:0;
+  return {left:l.x-x,top:l.y-y,width:l.w+2*x,height:l.h+2*y};
+ }
  function wheelScale(value,event,height){
   const pixels=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?height:1);
   return value*Math.exp(-Math.min(240,Math.max(-240,pixels))*.0015);
@@ -82,5 +88,5 @@ const StudioView=(()=>{
   root.dataset.editorChrome="shared";
   showCanvas(activeWorkspace);
  }
- return {geometry,wheelScale,mount,showCanvas:name=>showCanvas(name),margin,getDock:()=>({...dock}),setDock,subscribe};
+ return {geometry,travelBounds,wheelScale,mount,showCanvas:name=>showCanvas(name),margin,getDock:()=>({...dock}),setDock,subscribe};
 })();

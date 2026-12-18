@@ -272,7 +272,7 @@ function applyOverlayMotion(node,l,doc,preview=false){
 function renderOverlayDocument(stage,doc,editing=false){
  stage.stopTickers?.();
  const nodes=doc.layers.map(l=>renderOverlayLayer(l,editing));stage.replaceChildren(...nodes);
- const groups=[];
+ const groups=[],layouts=[];
  const started=Date.now(),full=doc.breakLength||doc.alert?.seconds||90,elapsed=doc.breakElapsed||0;
  const still=document.documentElement?.dataset?.suiteStill;
  doc.layers.forEach((l,i)=>{
@@ -282,14 +282,23 @@ function renderOverlayDocument(stage,doc,editing=false){
    fx:{...(m.fx||looks[l.material]?.[2]),font:l.font,slant:l.slant}};
   if(editing||still==="true")Object.assign(c,{motion:"static",enterEffect:"none",exitEffect:"none"});
   surface.append(line);
-  const group=createTickerGroup(surface,line,c,m.channelDisplay||doc.breakChannel||"Overlay Studio",full,elapsed,!doc.alert,()=>({width:l.w,height:l.h}));
+  let bounds={width:l.w,height:l.h};
+  const resize=()=>{
+   if(!stage.tickerBounds||c.motion==="static")return;
+   bounds=stage.tickerBounds(["up","down"].includes(c.direction)?"y":"x",l);
+   for(const key of ["left","top","width","height"])surface.style[key]=bounds[key]+"px";
+  };
+  resize();
+  const group=createTickerGroup(surface,line,c,m.channelDisplay||doc.breakChannel||"Overlay Studio",full,elapsed,!doc.alert,()=>bounds);
+  if(stage.tickerBounds)layouts.push(()=>{resize();group.layout()});
   group.ink(full-elapsed);groups.push(group);
  });
  let timer;
  if(groups.length&&!editing&&!still&&doc.alert)timer=setInterval(()=>{
   for(const g of groups)g.ink(full-elapsed-(Date.now()-started)/1000);
  },1000);
- stage.stopTickers=()=>{if(timer)clearInterval(timer);for(const g of groups)g.dispose();stage.stopTickers=null};
+ if(layouts.length)stage.reflowTickers=()=>layouts.forEach(fn=>fn());
+ stage.stopTickers=()=>{stage.reflowTickers=null;if(timer)clearInterval(timer);for(const g of groups)g.dispose();stage.stopTickers=null};
  if(!editing&&document.documentElement?.dataset.suiteStill!=="true")nodes.forEach((node,i)=>applyOverlayMotion(node,doc.layers[i],doc));
 }
 function exportVisualOverlay(doc){

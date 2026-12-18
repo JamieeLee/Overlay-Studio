@@ -22,9 +22,9 @@ function inlineViewport(area){
  if(!d?.artWidth)return previewViewport(area.clientWidth,area.clientHeight);
  // In Fit the travel axis spans the whole visible surface. Keep the orthogonal
  // placement and stationary messages anchored to the nominal OBS frame.
- const moving=d.travel;
- const x=moving==="x"?Number(d.extendX)||0:0,y=moving==="y"?Number(d.extendY)||0:0;
- return {width:+d.artWidth+2*x,height:+d.artHeight+2*y,left:+d.originX-x,top:+d.originY-y,scale:1};
+ const width=+d.artWidth,height=+d.artHeight;
+ const box=StudioView.travelBounds({width,height,extendX:+d.extendX||0,extendY:+d.extendY||0},d.travel,{x:0,y:0,w:width,h:height});
+ return {...box,left:+d.originX+box.left,top:+d.originY+box.top,scale:1};
 }
 function fitInlineCanvas(){
  const area=el("stage"),canvas=el("previewCanvas");

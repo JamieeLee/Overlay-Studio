@@ -558,3 +558,10 @@ html body :is(button,a.action):not(.inlineLink):not(:disabled):not([aria-disable
 #retouch .artTools label{display:flex;align-items:center;gap:5px}
 #retouch .artTools :is(input,select){width:auto;margin:0}
 #retouchCanvas{display:block;margin:auto;max-width:100%;max-height:60vh;cursor:crosshair;touch-action:none;background:conic-gradient(#282839 25%,#414159 0 50%,#282839 0 75%,#414159 0) 0 0/18px 18px}
+#assetTabs{margin:4px;gap:3px}
+#generalOverlayPanel #assetTabs button{padding:4px;font-size:11px;min-width:0}
+#groupBranches{max-height:65vh;overflow:auto}
+#groupBranches details{border-left:2px solid #666380;padding:5px 0 5px 14px}
+#groupBranches summary{cursor:pointer;padding:6px 0;overflow-wrap:anywhere}
+#groupBranches button{display:block;max-width:100%;margin:4px 0;overflow-wrap:anywhere;white-space:normal}
+#groupTree h2{font-size:16px}

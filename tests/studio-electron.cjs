@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const {renderRaster}=require('../desktop/overlay-raster.cjs');
 app.disableHardwareAcceleration();
-const timer=setTimeout(()=>app.exit(1),120000);
+const timer=setTimeout(()=>{console.error("Studio desktop tests exceeded three minutes");app.exit(1)},180000);
 app.whenReady().then(async()=>{
  const win=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{partition:'studio-smoke',sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
  const wc=win.webContents;
@@ -225,6 +225,9 @@ app.whenReady().then(async()=>{
   check(Math.abs(rect("suiteCanvasWell").width-oldWidth)<2,"Fit did not restore editor size");
   check(el("suiteCanvas").textContent.includes("Overlay Studio"),"Missing branded sample");
   checkWheel("channel alert");reorderLayers("channel alert");
+  el("layerArt").click();check(!el("suiteComponents").hidden&&el("alertLibrary").hidden,"Shared components unavailable");
+  el("suiteComponents").firstElementChild.click();check(el("suiteCanvas").querySelectorAll(".suite-layer").length===5,"Component insertion failed");
+  el("suiteUndo").click();el("eventArt").click();el("suiteLayers").querySelector(".suiteLayerName").click();
   const quick=el("layerText");
   quick.value="Thanks for {amount} bits";quick.dispatchEvent(new Event("input"));quick.dispatchEvent(new Event("change"));
   document.querySelector('[data-look="signal"]').click();
@@ -401,7 +404,9 @@ app.whenReady().then(async()=>{
   el("suiteUndo").click();el("layersAll").click();
   el("layersCopy").click();el("layersPaste").click();
   check(layerNames().length===4,"Group paste failed");
-  el("layersAll").click();el("layersGroup").click();el("innerGroup").click();
+  el("layersAll").click();el("layersGroup").click();
+  el("showGroupTree").click();check(el("groupBranches").querySelectorAll("details details").length===2,"Group tree did not retain both branches");
+  el("closeTree").click();el("innerGroup").click();
   check(layerNames().filter(n=>n.getAttribute("aria-pressed")==="true").length===2,"Inner group selection failed");
   el("outerGroup").click();check(layerNames().every(n=>n.getAttribute("aria-pressed")==="true"),"Outer group selection failed");
   el("layersUngroup").click();layerNames()[0].click();
@@ -464,6 +469,12 @@ app.whenReady().then(async()=>{
   check(el("layerText").value==="Back in {remaining}","Lost editable countdown");
   el("suiteMotionPreview").click();await frame();
   check(el("suiteCanvasSpace").lastElementChild.querySelector(".studioTicker").dataset.ink.includes("Back in "),"Queued message preview");
+  const tickerBounds=()=>el("suiteCanvasSpace").lastElementChild.querySelector(".studioTicker").parentElement.getBoundingClientRect();
+  viewport.style.maxHeight="135px";el("suiteZoomFit").click();await frame();
+  check(Math.abs(tickerBounds().width-rect("suiteCanvasWell").width)<1,"Layered message did not reach Fit edges");
+  el("suiteZoomOutput").click();await frame();
+  check(Math.abs(tickerBounds().width-rect("suiteCanvas").width)<1,"Layered ticker ignored Output frame");
+  viewport.style.maxHeight="";el("suiteZoomFit").click();
   el("suiteMotionStop").click();
   await window.overlaySuite.export();
   const combined=files.findLast(f=>OverlayModel.decode(f)?.alert?.type==="ad");

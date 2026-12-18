@@ -210,3 +210,21 @@ console.log("Layer guides, rotated edges, frame centers, hidden layers and Alt b
  assert.deepEqual(M.layer("path",{points:[[1,1]],handles:{0:[0,0,0,Infinity],1:["evil"]}}).handles,{0:[0,0,0,0]});
  console.log("Nested groups, cubic geometry, path text, mask data and color adjustment validation passed.");
 }
+
+for(const [w,h] of [[2200,1040],[1760,830],[990,990],[777,310],[360,620]]){
+ for(const [width,height] of [[1920,1080],[1080,1920],[1280,720],[701,551]]){
+  for(const exact of [false,true])for(const axis of ["none","x","y"]){
+   const {scale,x,y}=view.geometry(w,h,width,height,0,false,exact);
+   const viewport={width,height,extendX:Math.max(x,0),extendY:Math.max(y,0)};
+   const l={x:0,y:0,w:width,h:height};
+   const box=view.travelBounds(viewport,axis,l);
+   assert(Math.abs(box.width*scale-(!exact&&axis==="x"?w:width*scale))<.0001);
+   assert(Math.abs(box.height*scale-(!exact&&axis==="y"?h:height*scale))<.0001);
+   assert(Math.abs(box.left+box.width/2-width/2)<.0001);
+   assert(Math.abs(box.top+box.height/2-height/2)<.0001);
+   assert.equal(view.travelBounds(viewport,axis,{...l,rotation:10}).width,width);
+   assert.equal(view.travelBounds(viewport,axis,{...l,w:120}).width,120);
+  }
+ }
+}
+console.log("120 shared preview bounds covering timed layers and linked messages passed.");

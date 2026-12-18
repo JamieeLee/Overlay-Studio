@@ -56,7 +56,8 @@ For a thumbnail, choose **Design Studio → Thumbnail**. Edit the 1280 × 720 la
 | Select all visible unlocked layers | Ctrl+A |
 | Group / ungroup | Ctrl+G / Ctrl+Shift+G |
 | Focus one group member | Ctrl+click |
-| Copy / paste layers within Studio | Ctrl+C / Ctrl+V |
+| Cut / copy / paste layers within Studio | Ctrl+X / Ctrl+C / Ctrl+V |
+| Send selection to back / bring to front | Shift+[ / Shift+] |
 | Duplicate / delete selected layers | Ctrl+D / Delete |
 | Move forward / backward in the stack | ] / [ |
 | Nudge by one or ten pixels | Arrow / Shift+Arrow |
@@ -67,11 +68,14 @@ Use **Output frame** to check which parts of a rotated or oversized layer fall i
 
 ### Layers, drawing and reuse
 
-- Open **Layers → Arrange** to group, copy, align or distribute selected layers. Drag a selection to move it. Drag a corner to scale it or the top handle to rotate it. The inspector edits the active member. A group links selection and movement across saves. Each member keeps its original stacking order.
+- Open **Layers → Arrange** to group, copy, align or distribute selected layers. Drag a selection to move it. Drag a corner to scale it or the top handle to rotate it. The inspector edits the active member. A group links selection and movement across saves. Group complete groups together to nest them. **Arrange → Group tree** lets you select any branch or one layer. Ungroup removes one level. Dragging a selected row moves the selection together and preserves its internal order.
 - **Arrange → My assets** stores selected layers and their motion locally. Insert copies into other layered projects. Shelf storage is limited to 2 MB per profile. Keep HTML backups of important designs.
-- Use **Draw** for a freehand stroke or **Path** to click successive points. Press Enter or double-click to finish a path. Backspace removes the last point and Esc cancels. Use **Close and fill** for polygons.
+- Use **Draw** for a freehand stroke or **Path** to click successive points. Press Enter or double-click to finish a path. Backspace removes the last point and Esc cancels. Use **Close and fill** for polygons. Select **Edit points** to move individual points. **Smooth** bends the whole line. **Bend** adds handles to the active point. Drag either handle to adjust curvature, or hold Alt to move just one handle. Insert splits the next segment. Esc leaves point editing.
+- Select a path and choose **Add text on this path**, or choose **Follow path** on a text layer. The text takes its own copy of the shape. Hide the original path if you only want the lettering. Use **Edit points** on the text to change the baseline or **Free text** to return to straight or arched type.
 - On a text layer, drag corners to scale and edges to stretch. Use **Curve** to bend text and **Gradient & outline** for custom fills. Select a material to return to the preset appearance.
-- Choose **Media** or drop a PNG, JPEG, WebP, GIF, WebM or MP4 onto the canvas. Video layers loop silently. Files must decode in the local renderer. Each embedded file is limited to 1 MB and the complete HTML to 2 MB. Use an OBS Media source for longer clips.
+- Choose **Media** or drop a PNG, JPEG, WebP, GIF, WebM or MP4 onto the canvas. Video layers loop silently. Files must decode in the local renderer. For large photos, AVIF and BMP, Studio offers to make a smaller still copy from files up to 32 MB. GIF and video imports are limited to 1 MB. Each embedded file is limited to 1 MB and the complete HTML to 2 MB. Use an OBS Media source for longer clips.
+- **Media → Mask** clips images and videos to a preset or a copy of a drawn path with three or more points. Use **Color and focus** for brightness, contrast, saturation, hue and blur. **Replace media** keeps the layer's position, mask and keyframes.
+- **Retouch** opens an image up to 16 megapixels for painting, erasing and restoring pixels. Apply creates a still image, including when the source was animated. Studio may compress the copy as WebP. Undo in the main editor restores the previous layer. The source file stays untouched.
 
 ## Alerts and motion (nightly)
 
@@ -79,8 +83,8 @@ Use **Design Studio** for stream overlays and channel graphics. Try **Template �
 
 Use **Alerts & Ads** for event graphics. The two workspaces keep separate edits, save targets and undo histories while Studio stays open.
 
-1. Open **Alerts & Ads**. Choose **Ads → Template** for a **Scrolling marquee**, **Stationary message** or **Animated card**. The two message templates share your text, styling and synchronized countdown. The card plays once per ad break using the alert collection. Choose **Alerts → Event** for viewer events.
-2. Choose an animated preset or **Blank** in the left dock. A preset replaces this event's layers. Undo restores your previous design. **Copy from Design Studio** is available when the other workspace contains a visual design.
+1. In **Alerts & Ads**, choose **Alerts → Event** for viewer events or **Ads → Template** for ad artwork, scrolling marquees and stationary messages. You can add a marquee to a card or switch its motion without replacing the other layers. A message stays still for positioning until you use **Test ad**.
+2. Use **Presets** to replace the event artwork. Ad message layers stay in place. **Components** lets you insert the same stream graphics as Design Studio. **Copy from Design Studio** replaces the entire event with your design.
 3. Select a text layer and edit **Selected text**. Choose **Animate** to set keyframes, or customize materials and effects in the inspector. Click the preview to return to editing.
 4. Select **Test alert** or **Test ad** to preview. Use the **Event** dropdown to add events marked + or reopen existing ones. **Remove event** removes the current event and its layers without changing the other workspace. Save the collection to update the file in OBS.
 
@@ -88,9 +92,16 @@ Use **Alerts & Ads** for event graphics. The two workspaces keep separate edits,
 - Use `{user}`, `{channel}`, `{amount}` and `{message}` in text. Amount represents viewers, months, gifts, Bits or ad seconds according to the event. Only use the message field if you want viewer text shown on stream.
 - **Test alert** plays sample data locally. **Test in OBS** requires the OBS WebSocket connection. Save and drag the blank preview source into a private preview scene once to project unsaved drafts, or target the matching saved HTML. Tests broadcast design data to OBS browser sources and can appear on air. Use trusted sources. Copies of the same design share a test ID.
 - For live events, select **Connect Twitch** and supply a public Twitch app Client ID, save HTML, then add it to OBS as a Browser source. **While off air**, choose **Interact** and double-click the source. The code is visible on the output. Sign in as the broadcaster at https://www.twitch.tv/activate. Press Escape to hide the prompt. Repeat if the login expires or new permissions are needed. Grants stay in OBS browser storage. A blank Client ID provides test mode only.
-- **Save → HTML** stores the entire collection in one file. Use that file once as a local Browser source. Refresh it in OBS after updating the file. All configured alert types share one Twitch WebSocket and one local playback queue. Reauthorize if you add new permissions. For a scrolling or stationary message on that same source, use **Ads → Add to collection**. This copies the message into the ad event as an editable layer. The original file and its custom CSS stay separate. The collection uses its own Twitch connection settings. Save the collection as HTML and enable only the intended ad output in OBS. Live message layers use the remaining Twitch break time when supplied. An expired break is skipped. Local tests use the event duration.
+- **Save → HTML** stores the entire collection in one file. Use that file once as a local Browser source. Refresh it in OBS after updating the file. All configured alert types share one Twitch WebSocket and one local playback queue. Reauthorize if you add new permissions. For an existing standalone marquee, open **Ads → Template → Linked OBS source** and choose **Edit as layers** to copy it into the collection. The original file and its custom CSS stay separate. The collection uses its own Twitch connection settings. Save the collection as HTML and enable only the intended ad output in OBS. Live message layers use the remaining Twitch break time when supplied. An expired break is skipped. Local tests use the event duration.
 - **Test all** plays the collection locally. For OBS, choose **Test in OBS → Playback → Test all in succession**. The saved source queues incoming triggers in arrival order, with room for 50 waiting events. A keyframed timeline or timed exit advances on completion. Static, entrance-only and continuously looping designs use the fallback duration. Keep the browser source loaded. Refreshing or unloading it clears the queue. Once set up, you can close Studio.
 - Choose a layer and open **Properties → Position & motion → Layer keyframes**. Set a time, offsets, scale, rotation and opacity. Set another time to animate between poses. **Between poses** changes easing for the layer. Select a time to edit or delete it. Keyframes override motion presets on that layer and hold the final pose. Once a keyframe has a positive time, drag **Preview time** to inspect the animation locally. Click the canvas or **Stop preview** to return to editing.
+
+### Record and adjust motion
+
+1. Select a layer, open **Animate**, and set a time such as 2 seconds.
+2. Choose **Record pose**. Drag on the canvas to set the offset at that time. Release to save the keyframe. Esc cancels. The layer keeps its base position.
+3. Select a diamond in the timeline to load a pose, or drag it to change its time within the current timeline. The time field can extend the animation up to 60 seconds. **Copy +1s** repeats a pose one second later. **Reverse** reverses the selected layer’s keyframe order.
+4. Scrub **Preview time** to see the composition. Use **Stop preview** to resume editing.
 
 ### Projects and media (nightly)
 
