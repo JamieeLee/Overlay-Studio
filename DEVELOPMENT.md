@@ -34,6 +34,10 @@ Use this matrix when changing an editor interaction. A passing source test alone
 
 - [ ] **Limit zoom-out to Fit on both canvases.** In Design Studio (including thumbnails), alerts, layered ads and timed messages, stop zooming out once the full canvas fits the viewport. Calculate the minimum zoom from the current canvas and viewport dimensions. Apply it consistently to the wheel, buttons, shortcuts, slider and typed percentages. Recheck after resizing the canvas or window, toggling fullscreen or changing dock widths. Preserve zoom-in, panning and OBS output dimensions.
 
+### Final DEFCON audit and cleanup
+
+- [ ] Once the preceding checklist is complete, record the current nightly commit and review the entire codebase at that revision. Remove confirmed dead code, obsolete workarounds and duplicate implementations. Check for regressions, resource leaks, security issues and inconsistent behavior across editors, exported overlays, OBS integration and updates. Preserve compatibility with existing projects, settings and linked sources. Add regression tests for defects found, repeat the verification matrix on the cleaned revision and document any unresolved findings or untested workflows.
+
 ## Branches
 
 - `nightly`: active development and automatic Windows installer artifact builds.
