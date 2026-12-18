@@ -32,6 +32,8 @@ Use this matrix when changing an editor interaction. A passing source test alone
 
 - [ ] **Scrolling marquee enters too far inside the editor preview.** In Alerts & Ads → Ads → Scrolling marquee, a right-to-left pass starts at the far right edge in OBS but first appears partway across the editor. The editor already exits fully off the left edge. Compare a 1920 × 1080 canvas with Live Sync on, centered placement and a 50-second pass. Verify the text enters from beyond the right edge of the output frame and clears the left edge on every pass in both Fit and Output frame views. Preserve the existing OBS playback.
 
+- [ ] **Limit zoom-out to Fit on both canvases.** In Design Studio (including thumbnails), alerts, layered ads and timed messages, stop zooming out once the full canvas fits the viewport. Calculate the minimum zoom from the current canvas and viewport dimensions. Apply it consistently to the wheel, buttons, shortcuts, slider and typed percentages. Recheck after resizing the canvas or window, toggling fullscreen or changing dock widths. Preserve zoom-in, panning and OBS output dimensions.
+
 ## Branches
 
 - `nightly`: active development and automatic Windows installer artifact builds.
