@@ -512,3 +512,22 @@ html body :is(button,a.action):not(.inlineLink):not(:disabled):not([aria-disable
 #suiteCanvasWell .suite-layer[data-locked=true]{cursor:default}
 #suiteCanvasWell[data-hand] .suite-layer{cursor:grab!important}
 #suiteCanvasWell[data-hand=drag] .suite-layer{cursor:grabbing!important}
+#arrangeMenu{
+ position:fixed;inset:auto;margin:0;width:min(250px,94vw);max-height:90vh;overflow:auto;
+ background:#222330;color:#f2f2fb;border:1px solid #515365;border-radius:8px;
+ box-shadow:0 8px 24px #0006;padding:10px;font-size:12px;
+}
+#arrangeMenu:popover-open{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#arrangeMenu small{grid-column:1/-1;line-height:1.5;color:#d5d7e8;font-size:12px}
+#generalOverlayPanel #arrange{padding:3px 5px;min-height:24px;font-size:11px}
+#suiteCanvas .suite-layer[data-secondary=true]{outline:var(--grid-line) solid #85f1d6}
+#suiteCanvas[data-drawing]>svg{
+ position:absolute;left:var(--origin-x);top:var(--origin-y);width:1px;height:1px;
+ overflow:visible;pointer-events:none;z-index:10001;
+}
+#suiteCanvasWell #suiteCanvas[data-drawing]:not([data-dragging]),#suiteCanvasWell #suiteCanvas[data-drawing] *{cursor:crosshair}
+#generalOverlayPanel #pathProps[hidden]{display:none}
+#generalOverlayPanel #closePath{width:auto}
+.suiteCanvasBar{flex-wrap:wrap}
+.suiteCanvasBar button{white-space:nowrap;flex:none}
+#suiteDocumentName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}

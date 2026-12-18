@@ -287,6 +287,29 @@ app.whenReady().then(async()=>{
   check(!window.overlaySuite.dirty()&&layer().style.transform==="rotate(-21deg)"&&canvas.querySelectorAll(".suite-layer").length===2,"Failed to reopen rotated design");
   checkWheel("reopened design");check(!window.overlaySuite.dirty(),"View marked project dirty");
   console.log("Editor geometry verified wheel anchors, pan, rotated bounds, shortcuts, history, save and reopen");
+  const layerNames=()=>[...el("suiteLayers").querySelectorAll(".suiteLayerName")];
+  layerNames()[0].click();
+  layerNames()[1].dispatchEvent(new MouseEvent("click",{shiftKey:true,bubbles:true}));
+  check(!el("layersGroup").disabled,"Shift selection missing");
+  el("layersGroup").click();el("layersNone").click();layerNames()[0].click();
+  check(layerNames().filter(n=>n.getAttribute("aria-pressed")==="true").length===2,"Group reselect failed");
+  const positions=()=>[...canvas.querySelectorAll(".suite-layer")].map(n=>parseFloat(n.style.left));
+  const starts=positions();viewport.focus();press("ArrowLeft");
+  check(positions().every((v,i)=>v===starts[i]-1),"Group nudge moved only one layer");
+  press("z",true);check(positions().join()===starts.join(),"Group undo failed");
+  el("layersAll").click();document.querySelector('[data-arrange="x0"]').click();
+  check(Math.abs(positions()[0]-positions()[1])<.1,"Align left");
+  el("layersCopy").click();el("layersPaste").click();
+  check(layerNames().length===4,"Group paste failed");
+  el("suiteDelete").click();check(layerNames().length===2,"Multi-delete failed");
+  el("pathTool").click();
+  for(const [x,y] of [[10,30],[60,70],[90,30]]){
+   canvas.dispatchEvent(new PointerEvent("pointerdown",{button:0,clientX:rect("suiteCanvas").left+x,clientY:rect("suiteCanvas").top+y,bubbles:true}));
+  }
+  press("Enter");el("closePath").click();
+  check(canvas.querySelector(".suite-layer svg path[d$='Z']"),"Closed path absent");
+  el("suiteUndo").click();el("suiteUndo").click();
+  check(layerNames().length===2,"Undo drawing");
   // Synthetic 32px blue VP8 swatch, no network or codecs installed on the runner.
   const bytes=Uint8Array.from(atob("GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAIXEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggIB7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAf0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIzVF1Qod3zSWcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QO5rKA4JCwgSC6gSCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIzVF1Qod3zSVnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjUwMDAwMDAwMAAfQ7Z12eeBAKO9gQAAgNACAJ0BKiAAIAAARwiFhYiFhIgCAgJ1qgP4AgghCD0A/v9NEv/8WFfxYV/FhX/xYV/8/M7txfzmAKOVgQD6ALEBAAUQrAAYABhYL/QACHAAHFO7a5G7j7OBALeK94EB8YIBo/CBAw=="),c=>c.charCodeAt(0));
   await el("suiteImageFile").onchange({target:{files:[new File([bytes],"blue.webm",{type:"video/webm"})]}});

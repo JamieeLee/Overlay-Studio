@@ -64,7 +64,7 @@ const StudioView=(()=>{
    (ad?el("animateMessage"):el("animateLayer")).after(guide,panel);
    for(const id of ["suiteSnap","suiteAlignGuides"])el(id).parentElement.hidden=ad;
    panel.querySelector("small").hidden=ad;
-   if(ad)window.overlaySuite?.stopMotion();
+   if(ad){window.overlaySuite?.cancelDrawing();window.overlaySuite?.stopMotion()}
    if(ad){
     slot.append(viewport);
     layers.append(ticker);

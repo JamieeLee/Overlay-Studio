@@ -47,6 +47,7 @@ console.log("Visual templates, layer ordering, validation, embedded project roun
 const pointerSource=read("js/overlay-suite.js");
 const pointerBlock=pointerSource.slice(pointerSource.indexOf("function snapBounds("),pointerSource.indexOf(' document.addEventListener("keydown"'));
 const gesture=new Function("M","textLayer","step","targets",`
+ const extras=new Set();
  const selectionBox={getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})};
  const l=textLayer||M.component("camera",{x:100,y:100}),node={dataset:{layerId:l.id},style:{}},stage={style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}},dataset:{},children:[node],setPointerCapture(id){this.captured=id}};
  let doc={...M.create("blank"),layers:[l,...(targets||[])]},alignToggle={checked:!!targets},selected=l.id,selectedPart="title",drag=null,busy=false,mode="visual",scale=.5,undo=[],redo=[];
@@ -169,4 +170,11 @@ console.log("Layer guides, rotated edges, frame centers, hidden layers and Alt b
  assert.throws(()=>M.resizeCanvas(project,159,90));
  assert.equal(M.layer("video",{source:"https://example.org/demo.webm"}).source,"");
  assert.equal(M.layer("video",{source:"data:video/webm;base64,AAAA"}).source,"data:video/webm;base64,AAAA");
+}
+{
+ const art=M.create("blank");
+ art.layers.push(M.layer("path",{points:[[0,0],[10000,10000],[0,5000]],closed:true,group:"first"}),M.layer("text",{group:"first"}));
+ ctx.project=art;
+ assert.deepEqual(M.decode(vm.runInContext("exportVisualOverlay(project)",ctx)),art);
+ assert.deepEqual(M.layer("path",{points:[[12345,-50],null,"bad"]}).points,[[10000,0]]);
 }

@@ -153,6 +153,19 @@ function renderOverlayLayer(layer,editing=false){
   node.append(face);
  }else if(["camera","lowerthird","social","scoreboard","goal","banner","chatframe","screen"].includes(layer.type)){
   renderStreamComponent(node,layer,editing);
+ }else if(layer.type==="path"){
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  const path=document.createElementNS(svg.namespaceURI,"path");
+  svg.setAttribute("viewBox","0 0 10000 10000");svg.setAttribute("preserveAspectRatio","none");
+  Object.assign(svg.style,{width:"100%",height:"100%",overflow:"visible",pointerEvents:"none"});
+  if(layer.points.length>1)path.setAttribute("d","M"+layer.points.map(p=>p.join(",")).join(" L")+(layer.closed?" Z":""));
+  path.setAttribute("fill",layer.closed?layer.fill:"none");
+  path.setAttribute("stroke",layer.stroke);
+  path.setAttribute("stroke-width",layer.border);
+  path.setAttribute("vector-effect","non-scaling-stroke");
+  path.setAttribute("stroke-linecap","round");path.setAttribute("stroke-linejoin","round");
+  if(editing){node.style.pointerEvents="none";path.style.pointerEvents="visiblePainted"}
+  svg.append(path);node.append(svg);
  }else if(layer.type==="image"||layer.type==="video"){
   const video=layer.type==="video";
   if(layer.source&&(!video||/^data:video\/(webm|mp4);base64,[a-z0-9+/=]+$/i.test(layer.source))){
