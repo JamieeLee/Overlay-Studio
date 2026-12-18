@@ -307,7 +307,7 @@
  function endPoint(cancel){
   const d=pointDrag;if(!d)return;
   pointDrag=null;
-  if(cancel)doc=M.normalize(M.restore(d.before));
+  if(cancel)doc=M.restore(d.before);
   else if(!M.sameSnapshot(d.before,M.snapshot(doc))){
    undo.push(d.before);if(undo.length>25)undo.shift();redo=[];
   }
@@ -501,7 +501,7 @@
  function change(mut,msg){if(busy||mode!=="visual")return;remember();mut();paint(msg||"Unsaved changes.")}
  function replaceAllowed(){return !busy&&(!dirty()||confirm("Replace the current unsaved overlay?"))}
  function open(){if(!busy)el("suiteFile").click()}
- function restoreSnapshot(s){const v=M.restore(s);mode=v.mode;doc=M.normalize(v.doc);field.value=v.raw||"";selected=null;selectedPart="";undo=[];redo=[]}
+ function restoreSnapshot(s){const v=M.restore(s);mode=v.mode;doc=v.doc;field.value=v.raw||"";selected=null;selectedPart="";undo=[];redo=[]}
  function discard(){if(busy)return;restoreSnapshot(baseline);newDraft=false;paint("Edits discarded. Original files were not modified.")}
  function newOverlay(kind=el("suiteTemplate").value){
   if(typeof kind!=="string")kind=el("suiteTemplate").value;if(!replaceAllowed())return;
@@ -917,7 +917,8 @@
   if(busy||drag||pan||mode!=="visual"||!from.length)return;
   extras.clear();
   const previous=doc;
-  to.push(M.snapshot(doc));doc=M.normalize(M.restore(from.pop()));
+  // Internal snapshots already contain editor state. Import normalization can change defaults and mark a redo dirty.
+  to.push(M.snapshot(doc));doc=M.restore(from.pop());
   const restored=doc.layers.find(l=>!previous.layers.some(old=>old.id===l.id));
   if(restored||!current()){selected=restored?.id||null;selectedPart=""}
   if(doc.alert)waitingForViewer=false;
@@ -1115,7 +1116,7 @@
  function finishDrag(e,cancel=false){
   if(!drag||e&&e.pointerId!==drag.pointerId)return;
   const d=drag;drag=null;delete stage.dataset.dragging;delete stage.dataset.guides;
-  if(cancel){doc=M.normalize(M.restore(d.before));selected=d.previous.id;selectedPart=d.previous.part;paint();return}
+  if(cancel){doc=M.restore(d.before);selected=d.previous.id;selectedPart=d.previous.part;paint();return}
   if(!d.moved){if(!extras.size)select(d.id,d.resize?"":d.clickPart);return}
   if(d.items)for(const {item} of d.items)Object.assign(item,M.normalizeLayer(item));
   if(!M.sameSnapshot(d.before,M.snapshot(doc))){undo.push(d.before);if(undo.length>25)undo.shift();redo=[]}

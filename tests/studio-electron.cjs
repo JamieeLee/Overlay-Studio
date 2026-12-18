@@ -448,8 +448,12 @@ app.whenReady().then(async()=>{
   const mediaHtml=files.at(-1);
   check(OverlayModel.decode(mediaHtml).layers.at(-1).mask==="path","Media mask missing from project");
   check(mediaHtml.length>4*1024*1024,"Large movie lost on save");
-  el("suiteUndo").click();el("suiteRedo").click();
-  check(canvas.querySelector("video").src===video.src&&!window.overlaySuite.dirty(),"Large video lost in history");
+  check(!window.overlaySuite.dirty(),"Video save did not set a clean baseline");
+  el("suiteUndo").click();
+  check(window.overlaySuite.dirty()&&canvas.querySelector("video").src===video.src,"Undo failed to retain video or register edit");
+  el("suiteRedo").click();
+  check(canvas.querySelector("video").src===video.src,"Large video lost in history");
+  check(!window.overlaySuite.dirty(),"Redo to saved video left pending edits");
   await el("suiteFile").onchange({target:{files:[new File([mediaHtml],"media.html",{type:"text/html"})]}});
   check(canvas.querySelector("video").src===video.src,"Large movie lost on reopen");
   console.log("Editor geometry verified 3 MiB WebM import, save, history and reopen");
