@@ -7,6 +7,23 @@ const html=(w)=>'<script type="application/json" id="twitch-overlay-project">'+J
  assert(await writeOverlay(f,html(2560),async()=>true));assert.equal(await fs.readFile(f,'utf8'),html(2560));
  await assert.rejects(writeOverlay(f,'<html>unrelated</html>',async()=>true));assert.equal(await fs.readFile(f,'utf8'),html(2560));
  await fs.writeFile(f,'unrelated');await assert.rejects(writeOverlay(f,html(1920),async()=>true));assert.equal(await fs.readFile(f,'utf8'),'unrelated');
+ const {MAX,checkSize}=require('../desktop/overlay-export.cjs');
+ const M=require('../js/overlay-model.js');
+ const {FileStore}=require('../desktop/file-store.cjs');
+ assert.equal(M.projectBytes,MAX);
+ const large=html(1920)+' '.repeat(3*1024*1024);
+ const design=path.join(dir,'Large.html');
+ await writeOverlay(design,large,async()=>false);
+ const store=new FileStore(path.join(dir,'state'));await store.init();
+ const folder=await store.remember(dir,'directory');
+ const entry=(await store.list(folder.id)).find(e=>e.name==='Large.html');
+ await assert.rejects(store.read(entry.id),/oversized/);
+ assert.equal((await store.read(entry.id,MAX)).text,large);
+ await writeOverlay(design,large+' ',async()=>true);
+ assert.equal((await store.read(entry.id,MAX)).text,large+' ');
+ assert.throws(()=>checkSize('x'.repeat(3*1024*1024)),/Custom HTML/);
+ assert.throws(()=>checkSize('x'.repeat(MAX+1)),/32 MiB/);
+ console.log('Large visual HTML save, project folder reopen, overwrite and separate size limits passed.');
  console.log('Visual export creation, explicit replacement and unrelated-file protection passed.');
  }finally{await fs.rm(dir,{recursive:true,force:true})}})().catch(e=>{console.error(e);process.exitCode=1});
 

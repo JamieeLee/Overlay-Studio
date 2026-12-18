@@ -2,12 +2,12 @@
 (()=>{
  // The legacy ad-editor VM regression harness has no real document root.
  if(!document.documentElement||!el("suiteCanvas"))return;
- const M=OverlayModel,field=el("suiteCode"),preview=el("suitePreview"),status=el("suiteStatus"),stage=el("suiteCanvas"),well=el("suiteCanvasWell"),space=el("suiteCanvasSpace"),limit=2*1024*1024;
+ const M=OverlayModel,field=el("suiteCode"),preview=el("suitePreview"),status=el("suiteStatus"),stage=el("suiteCanvas"),well=el("suiteCanvasWell"),space=el("suiteCanvasSpace"),limit=M.projectBytes,smallLimit=2*1024*1024;
  const props=[...document.querySelectorAll("[data-suite-prop]")],alignButtons=[...document.querySelectorAll("[data-suite-align]")],addButtons=[...document.querySelectorAll("[data-suite-add]")];
  const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; media-src data:; form-action \'none\'; base-uri \'none\'; frame-src \'none\'; object-src \'none\'">';
  let alertTimer,testCanvas,cancelAlert,scrubbing=false;
  let doc=M.create(),mode="visual",selected=null,name="Overlay Studio.html",busy=false,newDraft=false,scale=1,drag=null,undo=[],redo=[],selectionBox=null;
- const snap=()=>JSON.stringify({mode,doc,raw:mode==="custom"?field.value:""});
+ const snap=()=>M.snapshot({mode,doc,raw:mode==="custom"?field.value:""});
  let baseline=snap(),savedFile=null,selectedPart="",inspectorTab="properties",motionPreview=[];
  const partNames={border:"Frame border",corners:"Corner accents",nameplate:"Nameplate",title:"Title text",panel:"Panel",subtitle:"Subtitle",leftScore:"Left score",rightScore:"Right score",rightTitle:"Right team",value:"Value",accent:"Accent",track:"Progress track",progress:"Progress fill"};
  const partTextKeys={title:"text",subtitle:"subtitle",leftScore:"value",rightScore:"rightValue",rightTitle:"right",value:"value"};
@@ -17,7 +17,7 @@
  function setPart(l,key,value){const p={...l.parts?.[selectedPart],[key]:value};l.parts=M.normalizeLayer({...l,parts:{...l.parts,[selectedPart]:p}}).parts}
  function setTab(tab){if(tab!=="properties"&&scrubbing)stopMotion();inspectorTab=tab;el("suitePropertiesPane").hidden=tab!=="properties";el("suiteMaterialsPane").hidden=tab!=="materials";el("suiteEffectsPane").hidden=tab!=="effects";el("suiteEffectsTab").setAttribute("aria-pressed",String(tab==="effects"));el("suitePropertiesTab").setAttribute("aria-pressed",String(tab==="properties"));el("suiteMaterialsTab").setAttribute("aria-pressed",String(tab==="materials"))}
  el("suitePropertiesTab").onclick=()=>setTab("properties");el("suiteMaterialsTab").onclick=()=>setTab("materials");el("suiteEffectsTab").onclick=()=>setTab("effects");
- const dirty=()=>newDraft||snap()!==baseline;
+ const dirty=()=>newDraft||!M.sameSnapshot(snap(),baseline);
  const current=()=>doc.layers.find(l=>l.id===selected);
  const note=t=>{status.textContent=t};
  function actions(){
@@ -31,7 +31,7 @@
   for(const id of ["startThumbnail","suiteNew","suiteOpen","suiteMode","suiteTemplate","suiteAddImage"])el(id).disabled=busy;for(const card of el("suiteComponents").children)card.disabled=busy;
   field.readOnly=busy;paintHistory();
  }
- function remember(){undo.push(JSON.stringify(doc));if(undo.length>25)undo.shift();redo=[]}
+ function remember(){undo.push(M.snapshot(doc));if(undo.length>25)undo.shift();redo=[]}
  // The active layer drives the inspector. Additional IDs are view state, never output.
  let extras=new Set(),clipboard=[];
  function selection(){return doc.layers.filter(l=>l.id===selected||extras.has(l.id))}
@@ -172,6 +172,8 @@
   menu.disabled=locked;menu.replaceChildren();
   const option=(value,label)=>menu.append(new Option(label,value));
   if(media){
+   const size=Math.max(0,l.source.length-l.source.indexOf(",")-1)*.75;
+   el("mediaSize").textContent=(size/1048576).toFixed(2)+" MiB embedded"+(l.type==="video"?" · 16 MiB per clip":"");
    el("retouchImage").hidden=l.type!=="image";
    el("retouchImage").disabled=el("replaceMedia").disabled=locked;
    for(const [key,label] of [["none","None"],["oval","Oval"],["rounded","Rounded"],["diamond","Diamond"]])option(key,label);
@@ -262,7 +264,7 @@
    g.onpointerdown=e=>{
     if(e.button!==0||pointDrag||pan||busy)return;
     e.preventDefault();e.stopPropagation();pointIndex=index;
-    pointDrag={before:JSON.stringify(doc),pointer:e.pointerId,layer:l,grip:g};
+    pointDrag={before:M.snapshot(doc),pointer:e.pointerId,layer:l,grip:g};
     g.setPointerCapture(e.pointerId);
     const a=l.rotation*Math.PI/180,original=[...l.points[index]],h=l.handles[index]?.slice();
     const startX=e.clientX,startY=e.clientY;
@@ -305,8 +307,8 @@
  function endPoint(cancel){
   const d=pointDrag;if(!d)return;
   pointDrag=null;
-  if(cancel)doc=M.normalize(JSON.parse(d.before));
-  else if(d.before!==JSON.stringify(doc)){
+  if(cancel)doc=M.normalize(M.restore(d.before));
+  else if(!M.sameSnapshot(d.before,M.snapshot(doc))){
    undo.push(d.before);if(undo.length>25)undo.shift();redo=[];
   }
   paint();
@@ -499,7 +501,7 @@
  function change(mut,msg){if(busy||mode!=="visual")return;remember();mut();paint(msg||"Unsaved changes.")}
  function replaceAllowed(){return !busy&&(!dirty()||confirm("Replace the current unsaved overlay?"))}
  function open(){if(!busy)el("suiteFile").click()}
- function restoreSnapshot(s){const v=JSON.parse(s);mode=v.mode;doc=M.normalize(v.doc);field.value=v.raw||"";selected=null;selectedPart="";undo=[];redo=[]}
+ function restoreSnapshot(s){const v=M.restore(s);mode=v.mode;doc=M.normalize(v.doc);field.value=v.raw||"";selected=null;selectedPart="";undo=[];redo=[]}
  function discard(){if(busy)return;restoreSnapshot(baseline);newDraft=false;paint("Edits discarded. Original files were not modified.")}
  function newOverlay(kind=el("suiteTemplate").value){
   if(typeof kind!=="string")kind=el("suiteTemplate").value;if(!replaceAllowed())return;
@@ -511,11 +513,12 @@
  }
  async function importFile(file){
   if(!file||busy)return;
-  if(!/\.html?$/i.test(file.name)||file.size>limit){note("Choose an HTML file up to 2 MB.");return}
+  if(!/\.html?$/i.test(file.name)||file.size>limit){note("Choose a visual project up to 32 MiB.");return}
   busy=true;actions();note("Reading HTML…");
   try{
    const html=await file.text();if(!html.trim())throw Error("File is empty.");
    const project=html.includes("<!-- twitch-overlay-custom -->")?null:M.decode(html);
+   if(!project&&file.size>smallLimit)throw Error("Custom HTML is limited to 2 MiB.");
    const target=!!(project?.alert||project?.collection);
    if((target===notifications?dirty():other?.dirty)&&!confirm("Replace the unsaved "+(target?"alert collection":"design")+"?"))return;
    busy=false;switchWorkspace(target?"notifications":"overlays");busy=true;
@@ -530,7 +533,9 @@
  async function exportHTML(format="html"){
   if(busy)return false;
   let html;try{html=source()}catch(e){note("Export failed: "+e.message);return false}
-  if(!html.trim()||new Blob([html]).size>limit){note("Choose nonempty HTML under 2 MB. Reduce embedded media sizes if needed.");return false}
+  if(!html.trim()||new Blob([html]).size>(mode==="visual"?limit:smallLimit)){
+   note(mode==="visual"?"This project exceeds 32 MiB. Remove media or choose a smaller clip.":"Choose nonempty custom HTML up to 2 MiB.");return false
+  }
   busy=true;paint("Exporting…");
   try{
    if(window.studioDesktop?.exportOverlay){const saved=await window.studioDesktop.exportOverlay(name,html,format,mode==="visual"?{...doc.output,seconds:Number(el("clipSeconds").value),fps:Number(el("clipRate").value)}:null,projectFolder?.id);if(!saved){note("Save cancelled.");return false}
@@ -544,7 +549,9 @@
   if(busy)return;
   if(mode==="visual"){
    if(!confirm("Open generated HTML in custom-code mode? Visual layers will be retained separately until you return to the visual editor."))return;
-   try{field.value="<!-- twitch-overlay-custom -->\n"+exportVisualOverlay(doc);mode="custom";paint("Custom HTML mode · Preview does not run scripts.");}catch(e){note(e.message)}
+   try{const generated="<!-- twitch-overlay-custom -->\n"+exportVisualOverlay(doc);
+    if(new Blob([generated]).size>smallLimit)return note("Keep this project in the visual editor. Custom HTML is limited to 2 MiB.");
+    field.value=generated;mode="custom";paint("Custom HTML mode · Preview does not run scripts.");}catch(e){note(e.message)}
   }else{
    if(!confirm("Return to the visual editor? Custom-code changes will not be converted to visual layers."))return;
    mode="visual";field.value="";paint("Visual editor.");
@@ -559,7 +566,7 @@
   let before=null;const key=p.dataset.suitePartProp;
   const write=()=>{const l=current();if(!l||l.locked||busy||!selectedPart)return false;const value=p.type==="checkbox"?p.checked:p.type==="range"?Number(p.value):p.value;setPart(l,key,value);return true};
   if(p.type==="range"||p.type==="color"){
-   p.oninput=()=>{if(before===null)before=JSON.stringify(doc);if(write()){paintCanvas();actions();for(const o of document.querySelectorAll("[data-suite-part-value]"))if(o.dataset.suitePartValue===key)o.textContent=p.value}};
+   p.oninput=()=>{if(before===null)before=M.snapshot(doc);if(write()){paintCanvas();actions();for(const o of document.querySelectorAll("[data-suite-part-value]"))if(o.dataset.suitePartValue===key)o.textContent=p.value}};
    p.onchange=()=>{if(before!==null){undo.push(before);if(undo.length>25)undo.shift();redo=[];before=null;paint("Part updated.")}};
   }else p.onchange=()=>{const l=current();if(l&&!l.locked&&!busy&&selectedPart)change(()=>write(),"Part updated.")};
  }
@@ -579,7 +586,7 @@
  for(const p of props){
   let before=null;
   if(p.type==="range"||p.type==="color"||p.tagName==="TEXTAREA"||(p.tagName==="INPUT"&&["text","subtitle","value","target","right","rightValue"].includes(p.dataset.suiteProp))){
-   p.oninput=()=>{const l=current();if(!l||l.locked||busy)return;if(before===null)before=JSON.stringify(doc);propertyChange(l,p.dataset.suiteProp,p.value);paintCanvas();actions();for(const o of document.querySelectorAll("[data-suite-value]"))if(o.dataset.suiteValue===p.dataset.suiteProp)o.textContent=p.value;for(const other of props)if(other!==p&&other.dataset.suiteProp===p.dataset.suiteProp)other.value=p.value;note("Unsaved changes.")};
+   p.oninput=()=>{const l=current();if(!l||l.locked||busy)return;if(before===null)before=M.snapshot(doc);propertyChange(l,p.dataset.suiteProp,p.value);paintCanvas();actions();for(const o of document.querySelectorAll("[data-suite-value]"))if(o.dataset.suiteValue===p.dataset.suiteProp)o.textContent=p.value;for(const other of props)if(other!==p&&other.dataset.suiteProp===p.dataset.suiteProp)other.value=p.value;note("Unsaved changes.")};
    p.onchange=()=>{if(before!==null){undo.push(before);if(undo.length>25)undo.shift();redo=[];before=null;paint("Property updated.")}};
   }else p.onchange=()=>{const l=current();if(!l||l.locked||busy)return;const k=p.dataset.suiteProp;change(()=>propertyChange(l,k,p.value))};
  }
@@ -606,7 +613,7 @@
    for(const [key,label,type,min,max] of [["color","Color","color"],["intensity","Intensity","range",0,100],["speed","Speed","range",10,200]]){
     if(key==="speed"&&["glow","shadow"].includes(fx.kind))continue;
     const row=document.createElement("label");row.textContent=label;const input=document.createElement("input");input.type=type;if(min!==undefined){input.min=min;input.max=max}input.value=fx[key];input.disabled=!enabled;const val=document.createElement("output");val.textContent=type==="range"?input.value:"";row.append(input,val);box.append(row);
-    let before=null;input.oninput=()=>{if(!enabled)return;if(before===null)before=JSON.stringify(doc);const next=effectList(l).map(e=>e.kind===fx.kind?{...e,[key]:type==="range"?Number(input.value):input.value}:e);setEffects(l,next);val.textContent=type==="range"?input.value:"";paintCanvas();actions()};input.onchange=()=>{if(before!==null){undo.push(before);if(undo.length>25)undo.shift();redo=[];before=null;paint("Effect updated.")}};
+    let before=null;input.oninput=()=>{if(!enabled)return;if(before===null)before=M.snapshot(doc);const next=effectList(l).map(e=>e.kind===fx.kind?{...e,[key]:type==="range"?Number(input.value):input.value}:e);setEffects(l,next);val.textContent=type==="range"?input.value:"";paintCanvas();actions()};input.onchange=()=>{if(before!==null){undo.push(before);if(undo.length>25)undo.shift();redo=[];before=null;paint("Effect updated.")}};
    }stack.append(box);
   }
  }
@@ -705,8 +712,8 @@
   if(replace&&(replace.locked||!doc.layers.includes(replace)))return;
   const video=/^video\/(webm|mp4)$/.test(f.type);
   const still=/^image\/(png|jpeg|webp|avif|bmp)$/.test(f.type);
-  if((!video&&!still&&f.type!=="image/gif")||f.size>(still?32000000:1000000)){
-   note("Use a still image up to 32 MB, or GIF, WebM or MP4 up to 1 MB.");return;
+  if((!video&&!still&&f.type!=="image/gif")||f.size>(video?M.videoBytes:still?32000000:1000000)){
+   note("Use WebM or MP4 up to 16 MiB, GIF up to 1 MB or a still image up to 32 MB.");return;
   }
   const optimize=still&&(f.size>1000000||["image/avif","image/bmp"].includes(f.type));
   if(optimize&&!confirm("Create an optimized still copy for this project? Large images will be resized and animations will be flattened. Your original file stays unchanged."))return;
@@ -745,7 +752,7 @@
    if(point)Object.assign(props,{x:Math.round(point.x-w/2),y:Math.round(point.y-h/2)});
    const updated=replace?M.layer(type,{...replace,type,source}):M.layer(type,props);
    const candidate={...doc,layers:replace?doc.layers.map(t=>t===replace?updated:t):[...doc.layers,updated]};
-   if(new Blob([exportVisualOverlay(candidate)]).size>limit)throw Error("This file would exceed the 2 MB project limit. Use a smaller asset.");
+   if(new Blob([exportVisualOverlay(candidate)]).size>limit)throw Error("This file would exceed the 32 MiB project limit. Use a smaller asset.");
    busy=false;
    if(replace)change(()=>{doc.layers=candidate.layers},"Media replaced. Placement and motion retained.");
    else add(type,props);
@@ -842,7 +849,7 @@
    for(const key of [l.group,...(l.parents||[])])if(key&&!groups.has(key))groups.set(key,crypto.randomUUID());
    return M.layer(l.type,{...l,id:undefined,group:groups.get(l.group),parents:l.parents?.map(k=>groups.get(k)),name:l.name+" copy",x:l.x+24,y:l.y+24,locked:false});
   });
-  if(new Blob([exportVisualOverlay({...doc,layers:[...doc.layers,...copies]})]).size>limit){note("Copies would exceed the 2 MB project limit.");return}
+  if(new Blob([exportVisualOverlay({...doc,layers:[...doc.layers,...copies]})]).size>limit){note("Copies would exceed the 32 MiB project limit.");return}
   change(()=>{
    doc.layers.push(...copies);selected=copies.at(-1).id;selectedPart="";
    extras=new Set(copies.slice(0,-1).map(l=>l.id));
@@ -910,7 +917,7 @@
   if(busy||drag||pan||mode!=="visual"||!from.length)return;
   extras.clear();
   const previous=doc;
-  to.push(JSON.stringify(doc));doc=M.normalize(JSON.parse(from.pop()));
+  to.push(M.snapshot(doc));doc=M.normalize(M.restore(from.pop()));
   const restored=doc.layers.find(l=>!previous.layers.some(old=>old.id===l.id));
   if(restored||!current()){selected=restored?.id||null;selectedPart=""}
   if(doc.alert)waitingForViewer=false;
@@ -1035,7 +1042,7 @@
   if(peers.some(p=>p.item.locked))return;
   stage.setPointerCapture(e.pointerId);
   const items=peers.length&&resize?selection().map(item=>({item,start:{...item},node:[...stage.children].find(n=>n.dataset.layerId===item.id)})):null;
-  drag={peers,items,bounds:items&&selectionBounds(selection()),id,side,cx:bounds&&bounds.left+bounds.width/2,cy:bounds&&bounds.top+bounds.height/2,pointerId:e.pointerId,resize:!!resize,clickPart,previous,x:e.clientX,y:e.clientY,original:{...l},before:JSON.stringify(doc),moved:false};
+  drag={peers,items,bounds:items&&selectionBounds(selection()),id,side,cx:bounds&&bounds.left+bounds.width/2,cy:bounds&&bounds.top+bounds.height/2,pointerId:e.pointerId,resize:!!resize,clickPart,previous,x:e.clientX,y:e.clientY,original:{...l},before:M.snapshot(doc),moved:false};
  };
  stage.onpointermove=e=>{
   if(!drag||e.pointerId!==drag.pointerId)return;
@@ -1108,10 +1115,10 @@
  function finishDrag(e,cancel=false){
   if(!drag||e&&e.pointerId!==drag.pointerId)return;
   const d=drag;drag=null;delete stage.dataset.dragging;delete stage.dataset.guides;
-  if(cancel){doc=M.normalize(JSON.parse(d.before));selected=d.previous.id;selectedPart=d.previous.part;paint();return}
+  if(cancel){doc=M.normalize(M.restore(d.before));selected=d.previous.id;selectedPart=d.previous.part;paint();return}
   if(!d.moved){if(!extras.size)select(d.id,d.resize?"":d.clickPart);return}
   if(d.items)for(const {item} of d.items)Object.assign(item,M.normalizeLayer(item));
-  if(JSON.stringify(doc)!==d.before){undo.push(d.before);if(undo.length>25)undo.shift();redo=[]}
+  if(!M.sameSnapshot(d.before,M.snapshot(doc))){undo.push(d.before);if(undo.length>25)undo.shift();redo=[]}
   paint(d.side==="rotate"?"Layer rotated.":d.resize?"Layer resized.":"Layer moved.");
  }
  stage.onpointerup=e=>finishDrag(e);stage.onpointercancel=e=>finishDrag(e,true);stage.onlostpointercapture=e=>finishDrag(e,true);
@@ -1539,7 +1546,7 @@
     folderList.append(button(file.name,"alt",async()=>{
      if(busy)return;
      try{
-      const {text}=await window.studioDesktop.read(file.id);
+      const {text}=await window.studioDesktop.readDesign(file.id);
       if(!M.decode(text))throw Error("Choose a visual design. Open saved ad messages through Settings → Overlay file.");
       folders.close();await importFile(new File([text],file.name,{type:"text/html"}));
      }catch(e){el("folderLocation").textContent=e.message}
@@ -1712,12 +1719,16 @@
    if(!all)draft.variants=[];
    if(draft.alert)draft.alert.client="";
    for(const v of draft.variants)v.alert.client="";
-   if(new Blob([JSON.stringify(draft)]).size>2*1024*1024)throw Error("Reduce image sizes before testing.");
+   // Keep small previews compatible with previously exported browser sources.
+   const matching=target===doc.sourceId&&!dirty();
+   const large=!(matching&&draft.alert)&&new Blob([JSON.stringify(draft)]).size>smallLimit;
+   const savedTrigger=matching&&(draft.alert||large);
+   if(!savedTrigger&&large)
+    throw Error("The unsaved preview exceeds 2 MiB. Save HTML, refresh the matching OBS source, then test that saved source.");
    result.textContent="Sending…";
-   // A saved alert needs only a trigger. Unsaved previews carry the visual draft.
-   const savedTrigger=target===doc.sourceId&&draft.alert&&!dirty();
+   // Reuse media in the saved browser source without transmitting it again.
    await enqueueOBS(()=>savedTrigger
-    ?obsEmit("OverlayStudioTrigger",{type:all?"all":draft.alert.type},target)
+    ?obsEmit("OverlayStudioTrigger",{type:all?"all":draft.alert?.type||"replay"},target)
     :obsEmit("OverlayStudioPreview",{design:draft,all},target));
    result.textContent=(all?"Sequence sent.":"Test sent.")+" OBS does not confirm visibility.";
   }catch(e){result.textContent="OBS test failed: "+e.message}

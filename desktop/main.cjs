@@ -4,7 +4,7 @@ const path=require('node:path');
 const fs=require('node:fs/promises');
 const {pathToFileURL}=require('node:url');
 const {FileStore,assertName,isMarquee}=require('./file-store.cjs');
-const {writeOverlay,visual,assertDesignName}=require('./overlay-export.cjs');
+const {MAX:visualLimit,checkSize,writeOverlay,visual,assertDesignName}=require('./overlay-export.cjs');
 const {isClip}=require('./overlay-media.cjs');
 const {renderRaster,dimensions}=require('./overlay-raster.cjs');
 const {randomUUID}=require('node:crypto');
@@ -215,7 +215,7 @@ function register(){
   throw Error('Too many copies. Rename or move an existing copy and retry.');
  });
  handler('suite-export',async(name,html,format='html',outputSize=null,folderId=null)=>{
-  if(typeof html!=='string'||Buffer.byteLength(html)>2*1024*1024||!html.trim())throw Error('Choose nonempty HTML up to 2 MB.');
+  checkSize(html);
   if(!isClip(format)&&!['html','png','webp','jpg'].includes(format))throw Error('Unsupported format.');
   const raster=format!=='html';
   if(raster&&!visual(html))throw Error('Image export requires a visual overlay project.');
@@ -256,6 +256,11 @@ function register(){
    const pixels=Buffer.alloc(32*32*4);for(let y=0;y<32;y++)for(let x=0;x<32;x++){const i=(y*32+x)*4,edge=x<3||x>28||y<3||y>28;pixels[i]=edge?214:56;pixels[i+1]=edge?241:52;pixels[i+2]=edge?133:48;pixels[i+3]=255}const icon=nativeImage.createFromBitmap(pixels,{width:32,height:32});
    event.sender.startDrag({file,icon});
   }catch{}
+ });
+ handler('read-design',async id=>{
+  const file=await store.read(id,visualLimit);
+  if(!visual(file.text))throw Error('Select a saved visual design. Open linked messages in Settings.');
+  return file;
  });
  handler('read',id=>store.read(id));handler('write',(id,t)=>store.write(id,t));
  handler('child',(id,n,c)=>store.child(id,n,c===true));handler('list',id=>store.list(id));

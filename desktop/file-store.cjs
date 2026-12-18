@@ -31,8 +31,8 @@ class FileStore{
  get(id,kind){const e=this.entries.get(id);if(!e||kind&&e.kind!==kind)throw Error('File permission not available. Relink the file.');return e}
  describe(id){const e=this.get(id);return {id,kind:e.kind,name:path.basename(e.path),path:e.path}}
  async stat(p){const s=await fs.lstat(p);if(s.isSymbolicLink())throw Error('Symbolic links are not supported. Choose the actual file.');return s}
- async read(id){
-  const {path:p}=this.get(id,'file');const s=await this.stat(p);if(!s.isFile()||s.size>MAX)throw Error('Invalid or oversized HTML file.');
+ async read(id,limit=MAX){
+  const {path:p}=this.get(id,'file');const s=await this.stat(p);if(!s.isFile()||s.size>limit)throw Error('Invalid or oversized HTML file.');
   return {text:await fs.readFile(p,'utf8'),lastModified:s.mtimeMs}
  }
  async write(id,text){

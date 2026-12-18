@@ -7,7 +7,28 @@ function createOverlayModel(){
  const shapes=["rectangle","ellipse","line","triangle","diamond","hexagon","arrow","ring"];
  const types=["text","image","video","path",...shapes,...components];
  const materials=["classic","chrome","synth","gold","molten","aurora","comic","ice","vhs","neon","spectrum","toxic","carbon","vapor","ocean","contrast"];
- const video=v=>typeof v==="string"&&v.length<=1500000&&/^data:video\/(webm|mp4);base64,[a-z0-9+/=]+$/i.test(v)?v:"";
+ const videoBytes=16*1024*1024,projectBytes=32*1024*1024;
+ function video(v){
+  if(typeof v!=="string"||v.length>Math.ceil(videoBytes/3)*4+24)return "";
+  const prefix=/^data:video\/(?:webm|mp4);base64,/i.exec(v)?.[0];
+  if(!prefix)return "";
+  const n=v.length-prefix.length,padding=v.endsWith("==")?2:v.endsWith("=")?1:0;
+  if(!n||n%4||n/4*3-padding>videoBytes)return "";
+  return /^[a-z0-9+/]+={0,2}$/i.test(v.slice(prefix.length))?v:"";
+ }
+ // History retains immutable source strings by reference. Dropping a snapshot
+ // also releases its references, including replaced or deleted media.
+ function snapshot(value){
+  const sources=[];
+  const json=JSON.stringify(value,(key,v)=>key==="source"&&typeof v==="string"&&v.length?sources.push(v)-1:v);
+  return {json,sources};
+ }
+ function restore({json,sources}){
+  return JSON.parse(json,(key,v)=>key==="source"&&Number.isInteger(v)?sources[v]:v);
+ }
+ function sameSnapshot(a,b){
+  return a.json===b.json&&a.sources.length===b.sources.length&&a.sources.every((s,i)=>s===b.sources[i]);
+ }
  const image=v=>typeof v==="string"&&v.length<=1500000&&/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(v)?v:"";
  const id=()=>globalThis.crypto?.randomUUID?.()||"layer-"+Math.random().toString(36).slice(2);
  function layer(type,props={}){
@@ -297,7 +318,7 @@ function createOverlayModel(){
  function move(doc,id,delta){const i=doc.layers.findIndex(l=>l.id===id),j=i+delta;if(i<0||j<0||j>=doc.layers.length)return false;const [l]=doc.layers.splice(i,1);doc.layers.splice(j,0,l);return true}
  function encode(doc){return JSON.stringify(normalize(doc)).replace(/</g,"\\u003c")}
  function decode(html){const m=html.match(/<script type="application\/json" id="twitch-overlay-project">([\s\S]*?)<\/script>/);if(!m)return null;try{return normalize(JSON.parse(m[1]))}catch{return null}}
- return {resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
+ return {videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
 }
 const OverlayModel=createOverlayModel();
 if(typeof module!=="undefined"&&module.exports)module.exports=OverlayModel;

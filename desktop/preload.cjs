@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('studioDesktop',Object.freeze({
  dragOverlay:id=>ipcRenderer.send('studio:drag-overlay',id),
  revealOverlay:id=>call('reveal-overlay',id),
  read:id=>call('read',id),
+ readDesign:id=>call('read-design',id),
  write:(id,text)=>call('write',id,text),
  child:(id,name,create)=>call('child',id,name,create),
  list:id=>call('list',id),

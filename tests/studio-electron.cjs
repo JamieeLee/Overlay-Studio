@@ -430,7 +430,12 @@ app.whenReady().then(async()=>{
   check(canvas.querySelector(".suitePathText"),"Path text lost on reopen");
   // Synthetic 32px blue VP8 swatch, no network or codecs installed on the runner.
   const bytes=Uint8Array.from(atob("GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAIXEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggIB7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAf0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIzVF1Qod3zSWcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QO5rKA4JCwgSC6gSCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIzVF1Qod3zSVnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjUwMDAwMDAwMAAfQ7Z12eeBAKO9gQAAgNACAJ0BKiAAIAAARwiFhYiFhIgCAgJ1qgP4AgghCD0A/v9NEv/8WFfxYV/FhX/xYV/8/M7txfzmAKOVgQD6ALEBAAUQrAAYABhYL/QACHAAHFO7a5G7j7OBALeK94EB8YIBo/CBAw=="),c=>c.charCodeAt(0));
-  await el("suiteImageFile").onchange({target:{files:[new File([bytes],"blue.webm",{type:"video/webm"})]}});
+  // Extend the WebM segment with a valid 3 MiB EBML Void, retaining the VP8 frame.
+  const padding=new Uint8Array(3*1024*1024);
+  const header=new Uint8Array([0xec,0x10,0x30,0,0]);
+  new DataView(bytes.buffer).setUint32(44,bytes.length-48+padding.length+header.length);
+  const movie=new File([bytes,header,padding],"blue.webm",{type:"video/webm"});
+  await el("suiteImageFile").onchange({target:{files:[movie]}});
   const video=canvas.querySelector("video");
   check(video&&video.muted&&video.loop&&video.autoplay,"Video layer import failed");
   const maskOption=[...el("mediaMask").options].find(o=>o.value.startsWith("layer"));
@@ -442,6 +447,12 @@ app.whenReady().then(async()=>{
   await window.overlaySuite.export();
   const mediaHtml=files.at(-1);
   check(OverlayModel.decode(mediaHtml).layers.at(-1).mask==="path","Media mask missing from project");
+  check(mediaHtml.length>4*1024*1024,"Large movie lost on save");
+  el("suiteUndo").click();el("suiteRedo").click();
+  check(canvas.querySelector("video").src===video.src&&!window.overlaySuite.dirty(),"Large video lost in history");
+  await el("suiteFile").onchange({target:{files:[new File([mediaHtml],"media.html",{type:"text/html"})]}});
+  check(canvas.querySelector("video").src===video.src,"Large movie lost on reopen");
+  console.log("Editor geometry verified 3 MiB WebM import, save, history and reopen");
   const sampleDoc=OverlayModel.create("blank");
   sampleDoc.layers.push(OverlayModel.layer("video",{x:0,y:0,w:1920,h:1080,source:video.src,imageFit:"fill"}));
   const swatch=document.createElement("canvas");swatch.width=swatch.height=100;

@@ -73,7 +73,7 @@ Use **Output frame** to check which parts of a rotated or oversized layer fall i
 - Use **Draw** for a freehand stroke or **Path** to click successive points. Press Enter or double-click to finish a path. Backspace removes the last point and Esc cancels. Use **Close and fill** for polygons. Select **Edit points** to move individual points. **Smooth** bends the whole line. **Bend** adds handles to the active point. Drag either handle to adjust curvature, or hold Alt to move just one handle. Insert splits the next segment. Esc leaves point editing.
 - Select a path and choose **Add text on this path**, or choose **Follow path** on a text layer. The text takes its own copy of the shape. Hide the original path if you only want the lettering. Use **Edit points** on the text to change the baseline or **Free text** to return to straight or arched type.
 - On a text layer, drag corners to scale and edges to stretch. Use **Curve** to bend text and **Gradient & outline** for custom fills. Select a material to return to the preset appearance.
-- Choose **Media** or drop a PNG, JPEG, WebP, GIF, WebM or MP4 onto the canvas. Video layers loop silently. Files must decode in the local renderer. For large photos, AVIF and BMP, Studio offers to make a smaller still copy from files up to 32 MB. GIF and video imports are limited to 1 MB. Each embedded file is limited to 1 MB and the complete HTML to 2 MB. Use an OBS Media source for longer clips.
+- Choose **Media** or drop a PNG, JPEG, WebP, GIF, WebM or MP4 onto the canvas. Video layers loop silently. Files must decode in the local renderer. For large photos, AVIF and BMP, Studio offers to make a smaller still copy from files up to 32 MB. WebM and MP4 clips can each be up to 16 MiB. Embedded still images and GIFs are limited to 1 MB each. A visual HTML project can be up to 32 MiB, including all events. Base64 encoding adds about one third to media size. Use an OBS Media source for longer clips.
 - **Media → Mask** clips images and videos to a preset or a copy of a drawn path with three or more points. Use **Color and focus** for brightness, contrast, saturation, hue and blur. **Replace media** keeps the layer's position, mask and keyframes.
 - **Retouch** opens an image up to 16 megapixels for painting, erasing and restoring pixels. Apply creates a still image, including when the source was animated. Studio may compress the copy as WebP. Undo in the main editor restores the previous layer. The source file stays untouched.
 
@@ -104,6 +104,8 @@ Use **Alerts & Ads** for event graphics. The two workspaces keep separate edits,
 4. Scrub **Preview time** to see the composition. Use **Stop preview** to resume editing.
 
 ### Projects and media (nightly)
+
+Video travels inside the HTML file, so moving it to a second PC requires no separate media folder. The media inspector shows the selected file size. Unsaved OBS previews, My assets, custom HTML and standalone marquee files retain a 2 MiB limit. For a larger preview, save the visual HTML, refresh that file in OBS and test the matching saved source. Use the current export to enable replay of larger designs.
 
 Choose **Project folder** to create or select a shared default save location and reopen visual HTML files. Save each design as HTML to retain its layers, embedded images, keyframes and event settings. The folder lists up to 100 HTML files. Standalone timed messages retain their own linked paths.
 

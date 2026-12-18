@@ -1,7 +1,13 @@
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path'),{randomUUID}=require('node:crypto');
 const {isClip}=require('./overlay-media.cjs');
-const MAX=2*1024*1024;
+const MAX=32*1024*1024;
+function checkSize(html){
+ if(typeof html!=="string"||!html.trim())throw Error("Choose nonempty HTML.");
+ const bytes=Buffer.byteLength(html);
+ if(bytes>MAX)throw Error("Visual projects are limited to 32 MiB.");
+ if(bytes>2*1024*1024&&!visual(html))throw Error("Custom HTML is limited to 2 MiB.");
+}
 const {assertName}=require('./file-store.cjs');
 function assertDesignName(name,format){
  if((!isClip(format)&&!['html','png','webp','jpg'].includes(format))||typeof name!=='string')throw Error('Choose a valid design filename.');
@@ -20,7 +26,7 @@ async function readExisting(output){
  return fs.readFile(output,'utf8');
 }
 async function writeOverlay(output,html,confirmReplace){
- if(typeof html!=='string'||!html.trim()||Buffer.byteLength(html)>MAX)throw Error('Choose nonempty HTML up to 2 MB.');
+ checkSize(html);
  try{await fs.writeFile(output,html,{flag:'wx',mode:0o600});return true}catch(e){if(e.code!=='EEXIST')throw e}
  const old=await readExisting(output);
  if(!visual(old)||!visual(html))throw Error('Existing file is not a replaceable visual overlay. Export to a new filename; the original was not modified.');
@@ -32,4 +38,4 @@ async function writeOverlay(output,html,confirmReplace){
   await fs.rename(tmp,output);return true;
  }finally{await fs.rm(tmp,{force:true}).catch(()=>{})}
 }
-module.exports={visual,writeOverlay,assertDesignName};
+module.exports={MAX,checkSize,visual,writeOverlay,assertDesignName};

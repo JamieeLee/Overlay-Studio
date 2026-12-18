@@ -228,3 +228,27 @@ for(const [w,h] of [[2200,1040],[1760,830],[990,990],[777,310],[360,620]]){
  }
 }
 console.log("120 shared preview bounds covering timed layers and linked messages passed.");
+
+{
+ const src="data:video/webm;base64,"+Buffer.alloc(M.videoBytes).toString("base64");
+ const video=M.layer("video",{source:src});
+ assert.equal(video.source.length,src.length);
+ const oversize="data:video/mp4;base64,"+Buffer.alloc(M.videoBytes+1).toString("base64");
+ assert.equal(M.layer("video",{source:oversize}).source.length,0);
+ const project=M.create("blank");project.layers.push(video);
+ const previous=M.snapshot(project);
+ assert(previous.json.length<10000);
+ const history=[];
+ for(let i=0;i<25;i++){video.x++;history.push(M.snapshot(project))}
+ assert(history.every(h=>h.sources[0]===src&&h.json.length<10000));
+ assert(!M.sameSnapshot(previous,history.at(-1)));
+ assert(M.sameSnapshot(previous,M.snapshot(M.restore(previous))));
+ const swapped=M.restore(previous);swapped.layers[0].source="data:video/mp4;base64,AAAA";
+ assert(!M.sameSnapshot(previous,M.snapshot(swapped)));
+ assert.equal(M.restore(previous).layers[0].source.length,src.length);
+ ctx.bigClip=project;
+ const html=vm.runInContext("exportVisualOverlay(bigClip)",ctx);
+ assert(Buffer.byteLength(html)<M.projectBytes);
+ assert.equal(M.decode(html).layers[0].source.length,src.length);
+ console.log("16 MiB video boundary, 25 compact history states and HTML round trip passed.");
+}

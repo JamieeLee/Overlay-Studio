@@ -404,7 +404,11 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
  addEventListener("OverlayStudioTrigger",e=>{
   try{
    const d=typeof e.detail==="string"?JSON.parse(e.detail):e.detail;
-   if(!project.alert||d?.target!==project.sourceId)return;
+   if(d?.target!==project.sourceId)return;
+   if(!project.alert){
+    if(d.type==="replay"&&!playing)render(project);
+    return;
+   }
    for(const design of designs){
     const type=design.alert.type;
     if(d.type==="all"||d.type===type)enqueue(design,d.event||alertSample(type));
