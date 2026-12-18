@@ -56,6 +56,9 @@ assert.deepEqual(restoreBounds(pref,[{workArea:{x:9000,y:0,width:1920,height:108
 const {buildStudioMenu}=require('../desktop/menu.cjs');
 const menus=buildStudioMenu(cmd=>commands.push(cmd),()=>commands.push('close'));
 menus[0].submenu[1].click();assert.equal(commands.at(-1),'save');
+for(const [index,key] of ["undo","redo"].entries()){
+ menus[1].submenu[index].click();assert.equal(commands.at(-1),key);
+}
 console.log('Native menu commands, interface preferences and canvas shortcuts passed.');
 const {installCloseGate}=require('../desktop/close-gate.cjs');
 let closeHook,closeRequests=0,closed=0,installing=false;

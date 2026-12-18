@@ -7,9 +7,13 @@ const StudioView=(()=>{
   const scale=zoom||fit,logicalHeight=adaptive?vh/fit:artHeight;
   // The editable surface extends past the centered output when the dock aspect differs.
   // Keep one uniform transform for layers, handles and pointer coordinates.
-  const fill=!zoom&&!exact;
+  const fill=!exact&&(!adaptive||!zoom);
   const w=fill?vw:artWidth*scale,h=fill?vh:logicalHeight*scale;
   return {fit,scale,w,h,x:(w/scale-artWidth)/2,y:(h/scale-logicalHeight)/2};
+ }
+ function wheelScale(value,event,height){
+  const pixels=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?height:1);
+  return Math.min(4,Math.max(.05,value*Math.exp(-Math.min(240,Math.max(-240,pixels))*.0015)));
  }
  const dockKey="studio.editor.dock.v1",listeners=new Set();
  function readDock(){
@@ -66,5 +70,5 @@ const StudioView=(()=>{
   root.dataset.editorChrome="shared";
   showCanvas(activeWorkspace);
  }
- return {geometry,mount,showCanvas:name=>showCanvas(name),margin,getDock:()=>({...dock}),setDock,subscribe};
+ return {geometry,wheelScale,mount,showCanvas:name=>showCanvas(name),margin,getDock:()=>({...dock}),setDock,subscribe};
 })();

@@ -39,6 +39,23 @@ Run the installer and open **Overlay Studio** from the Start menu. OBS Studio is
 
 To revise an existing design, select **Open HTML** and choose its saved HTML file. Confirm replacement only when you intend to update that file. Preserve an HTML copy even when exporting still images.
 
+## Working on the canvas (nightly)
+
+In Design Studio, channel alerts and layered ads, the mouse wheel zooms around the pointer. Hold Space and drag or use the middle mouse button to pan. These actions leave layer sizes, saved positions and OBS output unchanged.
+
+| Action | Shortcut |
+| --- | --- |
+| Zoom in or out | + or − |
+| Fit the project / actual size | 0 / 1 |
+| Show all visible layers / focus the selected layer | 2 / 3 |
+| Duplicate / delete the selected layer | Ctrl+D / Delete |
+| Move forward / backward in the stack | ] / [ |
+| Nudge by one or ten pixels | Arrow / Shift+Arrow |
+| Undo / redo | Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y |
+| Cancel a drag or exit preview | Esc |
+
+Use **Output frame** to check which parts of a rotated or oversized layer fall inside the design. **Guides** controls grid visibility, spacing, snapping and edge or center alignment. Hold Alt while dragging to bypass snapping. Drag layer names to change the stack. While typing, undo and redo apply to the text field.
+
 ## Alerts and motion (nightly)
 
 Use **Design Studio** for stream overlays and channel graphics. Try **Template → Chat · Pulse**, **Chat · Frost**, or **Chat · Voltage** and choose **New**. These animate the frame around your chat source. The transparent area leaves the messages visible.

@@ -165,7 +165,16 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
  el("dockHandle").addEventListener("pointermove",e=>{if(split)setDockWidth(split.width+split.x-e.clientX)});
  for(const event of ["pointerup","pointercancel","lostpointercapture"])el("dockHandle").addEventListener(event,()=>{split=null});
  el("dockHandle").addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();setDockWidth(dockWidth+(e.key==="ArrowLeft"?20:-20))}});
- well.addEventListener("pointerdown",e=>{if(edit.hidden||e.button!==0||well.dataset.pannable!=="true")return;drag={x:e.clientX,y:e.clientY,px:panX,py:panY};well.setPointerCapture(e.pointerId);e.preventDefault()});
+ well.addEventListener("wheel",e=>{
+  if(edit.hidden||!e.deltaY||drag)return;
+  e.preventDefault();
+  const r=well.getBoundingClientRect(),g=canvasGeometry(r.width,r.height,zoom,exactCanvas);
+  zoom=StudioView.wheelScale(g.scale,e,r.height);
+  const x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
+  panX=x-(x-panX)*zoom/g.scale;panY=y-(y-panY)*zoom/g.scale;
+  layoutCanvas();
+ },{passive:false});
+ well.addEventListener("pointerdown",e=>{if(edit.hidden||![0,1].includes(e.button)||well.dataset.pannable!=="true")return;drag={x:e.clientX,y:e.clientY,px:panX,py:panY};well.setPointerCapture(e.pointerId);e.preventDefault()});
  well.addEventListener("pointermove",e=>{if(!edit.hidden&&drag){panX=drag.px+e.clientX-drag.x;panY=drag.py+e.clientY-drag.y;layoutCanvas()}});
  for(const event of ["pointerup","pointercancel","lostpointercapture"])well.addEventListener(event,()=>{drag=null});
  for(const [id,cmd] of [["canvasFit","canvas-fit"],["canvasZoomIn","canvas-in"],["canvasZoomOut","canvas-out"]])el(id).onclick=()=>setZoom(cmd);
@@ -231,7 +240,11 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
  el("resetWorkspace").onclick=()=>{dockWidth=350;dock="properties";collapsed=false;selectPropertyPage("overview");paintDock();if(activeWorkspace==="overlays")window.overlaySuite?.zoom("canvas-fit");else if(activeWorkspace==="design")setZoom("canvas-fit");persist()};
  for(const k of ["Twitch","Files","OBS","Approval","Source"])el("setup"+k).onclick=()=>selectSetupPage(k);
  native.onCommand(cmd=>{
-  if(cmd.startsWith("canvas-")){if(activeWorkspace==="overlays")window.overlaySuite?.zoom(cmd);else setZoom(cmd);return}
+  if(cmd==="undo"||cmd==="redo"){
+   if(!window.overlaySuite?.historyCommand(cmd))document.execCommand(cmd);
+   return;
+  }
+  if(cmd.startsWith("canvas-")){if(activeWorkspace==="overlays")window.overlaySuite?.zoom(cmd);else if(!["canvas-all","canvas-selection"].includes(cmd))setZoom(cmd);return}
   switch(cmd){
    case "import":if(activeWorkspace==="overlays")window.overlaySuite?.open();else el("linkSource").click();break;
    case "save":if(activeWorkspace==="overlays")el("suiteExport").click();else if(!el("saveProject").disabled)el("saveProject").click();break;

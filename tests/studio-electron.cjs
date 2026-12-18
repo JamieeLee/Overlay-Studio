@@ -26,6 +26,23 @@ app.whenReady().then(async()=>{
    for(const x of [w.left+2,w.right-2])for(const y of [w.top+2,w.bottom-2])
     check(el("suiteCanvas").contains(document.elementFromPoint(x,y)),"Canvas corner cannot receive input: "+detail);
   };
+  const press=(key,ctrlKey=false,shiftKey=false)=>document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key,ctrlKey,shiftKey,bubbles:true,cancelable:true}));
+  const visualScale=()=>new DOMMatrix(getComputedStyle(el("suiteCanvas")).transform).a;
+  const checkWheel=phase=>{
+   const a=rect("suiteCanvasWell"),node=el("suiteCanvas").querySelector(".suite-layer");
+   const x=Math.round(a.left+a.width*.33),y=Math.round(a.top+a.height*.44);
+   const point=()=>{
+    const r=node.getBoundingClientRect();
+    return [(x-r.left)/visualScale(),(y-r.top)/visualScale()];
+   };
+   const before=point(),start=visualScale();
+   const wheel=deltaY=>el("suiteCanvas").dispatchEvent(new WheelEvent("wheel",{clientX:x,clientY:y,deltaY,bubbles:true,cancelable:true}));
+   check(!wheel(100)&&visualScale()<start,phase+" wheel did not zoom out");
+   verifyFit(phase+" zoomed out");
+   check(point().every((v,i)=>Math.abs(v-before[i])<.5),phase+" zoom anchor moved");
+   wheel(-100);check(Math.abs(start-visualScale())<.001,phase+" wheel did not reverse");
+   el("suiteZoomFit").click();
+  };
   const reorderLayers=phase=>{
    const list=el("suiteLayers"),names=()=>[...list.querySelectorAll(".suiteLayerName")];
    const order=()=>[...el("suiteCanvas").querySelectorAll(".suite-layer")].map(n=>n.dataset.layerId);
@@ -40,8 +57,9 @@ app.whenReady().then(async()=>{
    };
    drop(names()[0],list.lastElementChild.getBoundingClientRect().bottom+1,"after");
    check(order()[0]===last&&names().at(-1).getAttribute("aria-pressed")==="true",phase+" failed send to back");
-   el("suiteUndo").click();check(order().join()===before.join(),phase+" undo order");
-   el("suiteRedo").click();check(order()[0]===last,phase+" redo order");
+   el("suiteDuplicate").focus();
+   press("z",true);check(order().join()===before.join(),phase+" undo order");
+   press("z",true,true);check(order()[0]===last,phase+" redo order");
    drop(names().at(-1),list.firstElementChild.getBoundingClientRect().top-1,"before");
    check(order().join()===before.join(),phase+" failed bring to front");
   };
@@ -129,12 +147,12 @@ app.whenReady().then(async()=>{
   panel.style.width="1000px";await frame();verifyFit("resized");
   check(rect("suiteCanvasWell").width<oldWidth,"Fit ignored resized editor");
   pick("suiteZoomValue","150");
-  check(Math.abs(rect("suiteCanvas").width-2880)<2,"Explicit zoom did not preserve the requested scale");
+  verifyFit("manual zoom");check(Math.abs(visualScale()-1.5)<.001,"Explicit zoom did not preserve the requested scale");
   el("suiteZoomFit").click();await frame();verifyFit("refit after zoom");
   panel.style.width="";await frame();verifyFit("restored");
   check(Math.abs(rect("suiteCanvasWell").width-oldWidth)<2,"Fit did not restore editor size");
   check(el("suiteCanvas").textContent.includes("Overlay Studio"),"Missing branded sample");
-  reorderLayers("channel alert");
+  checkWheel("channel alert");reorderLayers("channel alert");
   const quick=el("layerText");
   quick.value="Thanks for {amount} bits";quick.dispatchEvent(new Event("input"));quick.dispatchEvent(new Event("change"));
   document.querySelector('[data-look="signal"]').click();
@@ -144,7 +162,7 @@ app.whenReady().then(async()=>{
   el("keyframeEditor").open=false;
   pick("notificationEditor","ads");pick("adTemplate","ad");
   await verifyTextEdge("Layered ad");
-  reorderLayers("layered ad");
+  checkWheel("layered ad");reorderLayers("layered ad");
   check(el("adTemplate").value==="ad"&&!el("alertBar").hidden&&fontWidth("suiteTopFont")>=185,"Ad editor not available");
   pick("adTemplate","scroll");check(!el("edit").hidden,"Scrolling marquee missing");
   pick("notificationEditor","alerts");check(el("alertType").value==="cheer","Failed to return to visual alerts");
@@ -211,6 +229,40 @@ app.whenReady().then(async()=>{
   check(!files[2].includes("--grid-step")&&!files[2].includes("suiteGrid"),"Editor grid leaked into output");
   const thumb=OverlayModel.decode(files[2]);
   check(thumb.output.width===1280&&thumb.output.height===720&&thumb.layers.at(-1).arc===180&&thumb.layers.at(-1).stretchX===150,"Thumbnail did not round trip");
+  el("suiteTemplate").value="technical";el("suiteNew").click();await frame();
+  const canvas=el("suiteCanvas"),layer=()=>canvas.querySelector(".suite-layer");
+  check(canvas.querySelector('[data-side="rotate"]'),"Component missing rotation grip");
+  const rotation=document.querySelector('[data-suite-prop="rotation"]');
+  rotation.value="-21";rotation.dispatchEvent(new Event("input"));rotation.dispatchEvent(new Event("change"));
+  checkWheel("rotated design");
+  el("suiteZoomOut").click();verifyFit("minus button");
+  viewport.focus();press("2");
+  const outer=rect("suiteCanvasWell"),rotated=layer().getBoundingClientRect();
+  check(rotated.left>=outer.left&&rotated.right<=outer.right&&rotated.top>=outer.top&&rotated.bottom<=outer.bottom,"Rotated corners clipped");
+  const beforePan=rotated.left;
+  // Synthetic events lack a hardware pointer, so emulate capture for this gesture only.
+  viewport.setPointerCapture=()=>{};
+  const panEvent=(type,x)=>viewport.dispatchEvent(new PointerEvent(type,{pointerId:4,clientX:x,clientY:50,button:1,bubbles:true}));
+  panEvent("pointerdown",100);panEvent("pointermove",142);panEvent("pointerup",142);
+  delete viewport.setPointerCapture;
+  check(Math.abs(layer().getBoundingClientRect().left-beforePan-42)<1,"Pan moved the wrong distance");
+  viewport.focus();press("z",true);
+  check(layer().style.transform==="rotate(0deg)","Navigation added an undo entry");
+  press("y",true);check(layer().style.transform==="rotate(-21deg)","Redo lost rotation");
+  press("d",true);check(canvas.querySelectorAll(".suite-layer").length===2,"Duplicate shortcut");
+  press("ArrowRight",false,true);press("Delete");
+  check(canvas.querySelectorAll(".suite-layer").length===1,"Delete shortcut");
+  press("z",true);check(canvas.querySelectorAll(".suite-layer").length===2,"Undo delete");
+  press("3");verifyFit("focus selection");
+  await window.overlaySuite.export();
+  const saved=OverlayModel.decode(files[3]);
+  check(saved.layers[1].x===saved.layers[0].x+34&&saved.layers[1].rotation===-21,"View changed saved positions");
+  const file=new File([files[3]],"rotated.html",{type:"text/html"});
+  await el("suiteFile").onchange({target:{files:[file]}});
+  verifyFit("reopen");
+  check(!window.overlaySuite.dirty()&&layer().style.transform==="rotate(-21deg)"&&canvas.querySelectorAll(".suite-layer").length===2,"Failed to reopen rotated design");
+  checkWheel("reopened design");check(!window.overlaySuite.dirty(),"View marked project dirty");
+  console.log("Editor geometry verified wheel anchors, pan, rotated bounds, shortcuts, history, save and reopen");
   return [files[0],files[2]];
  })()`);
  assert(html&&html.includes('function listenForAlert'));
