@@ -247,6 +247,14 @@
  function paintInspector(){
   const l=current();if(!partsOf(l).includes(selectedPart))selectedPart="";el("suiteProperties").hidden=!l;el("suiteNoSelection").hidden=!!l;
   el("suiteOutputSettings").disabled=busy;
+  el("paintOptions").hidden=!l||!!l.marquee||!(l.type==="text"||M.shapes.includes(l.type)&&l.type!=="ring");
+  el("textEdge").hidden=l?.type!=="text";
+  el("tickerProps").hidden=!l?.marquee;
+  for(const b of el("eventFields").querySelectorAll("[data-countdown]"))b.hidden=!l?.marquee;
+  for(const input of document.querySelectorAll("[data-ticker]")){
+   input.disabled=busy||!l?.marquee||l.locked;
+   if(l?.marquee)input.value=l.marquee[input.dataset.ticker];
+  }
   el("pathProps").hidden=l?.type!=="path";
   el("closePath").checked=!!l?.closed;el("closePath").disabled=busy||!l||l.locked;
   canvasLabel();el("suiteDocumentName").textContent=doc.name;
@@ -257,7 +265,7 @@
   const pv=partValue(l),isText=M.textParts.includes(selectedPart);el("suitePartTextControls").hidden=!isText;el("suitePartSurfaceControls").hidden=isText;el("suitePartTextRow").hidden=!isText;el("suitePartText").disabled=busy||!l||l.locked;el("suitePartText").value=l?.[partTextKeys[selectedPart]]||"";
   for(const p of partProps){p.disabled=busy||!l||l.locked||!selectedPart;const key=p.dataset.suitePartProp;if(["fill","accent","border","radius"].includes(key)){const show=selectedPart==="corners"?["accent","border"].includes(key):["track","progress"].includes(selectedPart)?["fill","accent","radius"].includes(key):selectedPart==="accent"?["accent","border","radius"].includes(key):true;p.closest("label").hidden=!show}if(p.type==="checkbox")p.checked=pv.visible!==false;else p.value=String(pv[p.dataset.suitePartProp]??"")}
   for(const o of document.querySelectorAll("[data-suite-part-value]"))o.textContent=String(pv[o.dataset.suitePartValue]??"");
-  el("suiteComponentProps").hidden=!component;el("suiteTextProps").hidden=l?.type!=="text";el("suiteShapeProps").hidden=!l||!M.shapes.includes(l.type);
+  el("suiteComponentProps").hidden=!component;el("suiteTextProps").hidden=l?.type!=="text"||!!l?.marquee;el("suiteShapeProps").hidden=!l||!M.shapes.includes(l.type);
   el("suiteScoreFields").hidden=l?.type!=="scoreboard";el("suiteGoalFields").hidden=l?.type!=="goal";el("suiteSubLabel").hidden=!!l&&["camera","chatframe","goal"].includes(l.type);el("suitePrimaryLabel").textContent=l?.type==="scoreboard"?"Left team":l?.type==="camera"?"Nameplate":"Title";
   for(const b of document.querySelectorAll("[data-arc]")){b.disabled=busy||!l||l.locked;b.setAttribute("aria-pressed",String(l?.arc===Number(b.dataset.arc)))}
   for(const p of props){p.disabled=busy||!l||l.locked;if(l){const k=p.dataset.suiteProp;if(p.type==="range"&&["w","h"].includes(k))p.max=Math.max(k==="w"?doc.width:doc.height,l[k]);p.value=String(l[k]??"")}}
@@ -401,13 +409,13 @@
  for(const [key,label] of Object.entries(finishes)){
   const b=document.createElement("button");b.type="button";b.className="suiteMaterial alt";b.dataset.style=key;const sw=document.createElement("div");sw.className="suiteMaterialSample";
   const s=componentStyle(M.component("banner",{style:key}));Object.assign(sw.style,{background:s.bg,borderColor:s.edge,boxShadow:s.shadow});
-  const txt=document.createElement("span");txt.textContent=label;b.append(sw,txt);b.onclick=()=>{const l=current();if(!l||l.locked)return;change(()=>{if(selectedPart)setPart(l,"style",key);else{l.style=key;for(const p of Object.values(l.parts||{}))delete p.style}},"Finish applied: "+label)};el("suiteComponentMaterials").append(b);
+  const txt=document.createElement("span");txt.textContent=label;b.append(sw,txt);b.onclick=()=>{const l=current();if(!l||l.locked)return;change(()=>{if(selectedPart)setPart(l,"style",key);else{l.style=key;if(l.paint)l.paint="material";for(const p of Object.values(l.parts||{}))delete p.style}},"Finish applied: "+label)};el("suiteComponentMaterials").append(b);
  }
  for(const [k,look] of Object.entries(looks)){
   const b=document.createElement("button");b.type="button";b.className="suiteMaterial alt";b.dataset.material=k;
   const chip=document.createElement("b");setType(chip,{message:"Aa",textSize:"23px",textWeight:look[3]||"700",textColor:look[1],fx:look[2]},90,"channel",true);
   const label=document.createElement("span");label.textContent=look[0];b.append(chip,label);
-  b.onclick=()=>{const l=current();if(!l||l.locked)return;change(()=>{if(l.type==="text"){l.material=k;l.fill=look[1];l.font=look[2].font||"Arial";l.weight=look[3]||"700"}else if(selectedPart){setPart(l,"material",k);setPart(l,"ink",look[1]);setPart(l,"font",look[2].font||"Arial");setPart(l,"weight",look[3]||"700")}else{l.material=k;l.ink=look[1];l.font=look[2].font||"Arial";l.weight=look[3]||"700";for(const p of Object.values(l.parts||{})){delete p.material;delete p.ink;delete p.font;delete p.weight}}},"Material applied: "+look[0])};
+  b.onclick=()=>{const l=current();if(!l||l.locked)return;change(()=>{if(l.type==="text"){if(l.marquee)delete l.marquee.fx;l.paint="material";l.material=k;l.fill=look[1];l.font=look[2].font||"Arial";l.weight=look[3]||"700"}else if(selectedPart){setPart(l,"material",k);setPart(l,"ink",look[1]);setPart(l,"font",look[2].font||"Arial");setPart(l,"weight",look[3]||"700")}else{l.material=k;l.ink=look[1];l.font=look[2].font||"Arial";l.weight=look[3]||"700";for(const p of Object.values(l.parts||{})){delete p.material;delete p.ink;delete p.font;delete p.weight}}},"Material applied: "+look[0])};
   el("suiteMaterials").append(b);
  }
  el("suiteAddImage").onclick=()=>{if(!busy)el("suiteImageFile").click()};
@@ -469,7 +477,7 @@
   for(const item of doc.layers)if(groups.has(item.group))delete item.group;
  },"Layers ungrouped.");
  function pasteLayers(items){
-  if(!items.length||busy)return;
+  if(!items.length||busy)return false;
   if(items.length+doc.layers.length>100){note("A design can contain up to 100 layers.");return}
   const groups=new Map(),copies=items.map(l=>{
    if(l.group&&!groups.has(l.group))groups.set(l.group,crypto.randomUUID());
@@ -479,8 +487,48 @@
   change(()=>{
    doc.layers.push(...copies);selected=copies.at(-1).id;selectedPart="";
    extras=new Set(copies.slice(0,-1).map(l=>l.id));
-  },"Layers duplicated.");
+  },"Layers inserted.");return true;
  }
+ // Store opt-in, reusable artwork locally. Document metadata and account settings are excluded.
+ const shelf=el("assetShelf"),shelfKey="studio.layerAssets.v1",assetNote=el("assetNote");
+ let assets=[];
+ function saveShelf(next){
+  try{
+   const data=JSON.stringify(next);
+   if(new Blob([data]).size>2*1024*1024)throw Error("Asset limit");
+   localStorage.setItem(shelfKey,data);
+  }catch{assetNote.textContent="Local storage full or unavailable. Keep the shelf under 2 MB.";return}
+  assets=next;paintShelf();
+ }
+ function paintShelf(){
+  const list=el("assetList");list.replaceChildren();
+  assetNote.textContent=assets.length?"Choose an asset to insert a copy.":"No assets yet. Select one or more layers to save.";
+  for(const entry of assets){
+   const insert=button(entry.name+" · "+entry.layers.length,"alt",()=>{
+    if(pasteLayers(entry.layers))shelf.close();
+    else assetNote.textContent=status.textContent;
+   });
+   const remove=button("Remove","alt",()=>{
+    if(confirm("Remove "+entry.name+" from My assets?"))saveShelf(assets.filter(a=>a!==entry));
+   });
+   list.append(insert,remove);
+  }
+ }
+ el("myAssets").onclick=()=>{
+  try{
+   const stored=JSON.parse(localStorage.getItem(shelfKey)||"[]");
+   assets=stored.map(a=>({name:String(a.name).slice(0,60),layers:a.layers.map(l=>M.normalizeLayer(l))}));
+  }catch{note("Could not read My assets. Existing data left untouched.");return}
+  el("assetName").value=current()?.name||"";
+  el("saveAsset").disabled=!current()||busy;
+  paintShelf();arrangeMenu.hidePopover();shelf.showModal();
+ };
+ el("closeShelf").onclick=()=>shelf.close();
+ el("saveAsset").onclick=()=>{
+  const name=el("assetName").value.trim();
+  if(!name){el("assetName").focus();return}
+  saveShelf([...assets,{name,layers:structuredClone(selection())}]);
+ };
  el("layersCopy").onclick=()=>{clipboard=structuredClone(selection());el("layersPaste").disabled=false;note("Copied "+clipboard.length+" layers.")};
  el("layersPaste").onclick=()=>pasteLayers(clipboard);
  el("suiteDuplicate").onclick=()=>pasteLayers(selection());
@@ -837,6 +885,7 @@
   el("suiteMotionPreview").disabled=busy||empty;
   el("collectionHeading").hidden=empty;
   el("eventFields").hidden=!notifications;
+  for(const b of el("eventFields").querySelectorAll("[data-countdown]"))b.hidden=!current()?.marquee;
 
   el("openAlerts").disabled=editor.disabled=template.disabled=trigger.disabled=el("marqueeOpenHTML").disabled=busy;
   if(!notifications)return;
@@ -856,6 +905,28 @@
   canvasLabel();
  }
  el("openAlerts").onclick=()=>switchWorkspace(lastNotification);
+ for(const input of document.querySelectorAll("[data-ticker]"))input.onchange=()=>{
+  const l=current();
+  if(!l?.marquee||busy||l.locked||!input.reportValidity())return;
+  change(()=>{l.marquee[input.dataset.ticker]=input.type==="number"?+input.value:input.value});
+ };
+ el("messageToLayers").onclick=()=>{
+  if(busy||drag||pan)return;
+  const c=config(),material=messageMaterial(),existing=configured().find(d=>d.alert.type==="ad");
+  if(existing?.layers.length>=100){note("Remove a layer from your ad before adding a message.");return}
+  switchWorkspace("notifications");
+  if(!notifications)return;
+  change(()=>{
+   waitingForViewer=false;
+   if(!existing&&!doc.alert)M.resizeCanvas(doc,adSize.width,adSize.height);
+   doc=M.activate(doc,"ad",existing?.alert.seconds||10,doc.alert?.client||"");
+   if(!existing)doc.layers=[];
+   const message=M.layer("text",{name:c.motion==="static"?"Ad message":"Scrolling marquee",
+    x:0,y:0,w:doc.width,h:doc.height,text:c.message,material,fill:c.textColor,
+    size:parseFloat(c.textSize),weight:c.textWeight,font:c.fx.font,slant:c.fx.slant,marquee:c});
+   doc.layers.push(message);doc.collection=true;doc.name="Stream alerts";focusEvent();
+  },"Message copied into the ad event. Save HTML for one queued OBS source. Custom CSS stays with the original.");
+ };
  el("marqueeOpenHTML").onclick=()=>el("linkSource").click();
  function showTemplate(type){
   if(busy||drag){syncNav();return}
@@ -948,13 +1019,14 @@
   const subtitle=document.createElement("small");subtitle.textContent=animation;
   b.dataset.look=key;b.append(sample,title,subtitle);b.title="Replace event layers · "+label+" · "+animation;el("alertPresets").append(b);
  }
- for(const token of ["user","channel","amount","message"]){
+ for(const token of ["user","channel","amount","message","remaining","duration"]){
   el("eventFields").append(button("{"+token+"}","alt",()=>{
    const input=el("layerText");
    if(!current()||current().locked||input.disabled)return;
    input.setRangeText("{"+token+"}",input.selectionStart,input.selectionEnd,"end");
    input.dispatchEvent(new Event("input"));input.dispatchEvent(new Event("change"));input.focus();
   },"Insert "+token));
+  if(["remaining","duration"].includes(token))el("eventFields").lastElementChild.dataset.countdown="true";
  }
  el("animateLayer").onclick=()=>{
   if(!current())return;
@@ -1273,6 +1345,7 @@
  el("suiteBackdrop").onchange=()=>{stage.dataset.backdrop=well.dataset.backdrop=el("suiteBackdrop").value;paintGrid()};stage.dataset.backdrop=well.dataset.backdrop="midnight";
 
  function stopMotion(){
+  testCanvas?.stopTickers?.();
   scrubbing=false;
   el("motionTime").value="0";el("motionReadout").textContent="0.00 s";
   cancelAlert?.();cancelAlert=null;clearTimeout(alertTimer);testCanvas?.remove();testCanvas=null;stage.style.visibility="";for(const a of motionPreview)a?.cancel?.();motionPreview=[];el("suiteMotionStop").disabled=true}
@@ -1295,6 +1368,11 @@
    scrubbing=true;
   }
   for(const animation of motionPreview)animation.currentTime=time*1000;
+  for(const video of testCanvas.querySelectorAll("video")){
+   video.pause();
+   const seek=()=>{if(Number.isFinite(video.duration)&&video.duration>0)video.currentTime=time%video.duration};
+   if(video.readyState)seek();else video.onloadedmetadata=seek;
+  }
   el("motionTime").value=String(time);
   el("motionReadout").textContent=time.toFixed(2)+" s";
  }
@@ -1306,7 +1384,7 @@
   function play(i){
    const d=designs[i];
    if(!d){
-    testCanvas.replaceChildren();
+    testCanvas.stopTickers?.();testCanvas.replaceChildren();
     alertTimer=setTimeout(()=>{stopMotion();note("Test finished.")},450);return;
    }
    renderOverlayDocument(testCanvas,eventDesign(d,alertSample(d.alert.type)));

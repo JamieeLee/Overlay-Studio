@@ -116,13 +116,20 @@ function renderOverlayLayer(layer,editing=false){
  node.className="suite-layer"+(editing?" suite-edit-layer":"");
  node.dataset.layerId=layer.id;
  Object.assign(node.style,{position:"absolute",left:layer.x+"px",top:layer.y+"px",width:layer.w+"px",height:layer.h+"px",boxSizing:"border-box",transform:"rotate("+layer.rotation+"deg)",opacity:String(layer.opacity/100),display:layer.visible?"flex":"none",alignItems:"center",justifyContent:{left:"flex-start",center:"center",right:"flex-end"}[layer.align]||"center"});
- if(layer.type==="text"){
+ const gradient=layer.paint==="linear"?"linear-gradient("+layer.paintAngle+"deg,"+layer.fill+","+layer.endColor+")":
+  layer.paint==="radial"?"radial-gradient("+layer.fill+","+layer.endColor+")":null;
+ if(layer.type==="text"&&layer.marquee){
+  Object.assign(node.style,{overflow:"hidden",background:"rgba(0,0,0,"+layer.marquee.dimOpacity+")"});
+ }else if(layer.type==="text"){
   // Scale the lettering independently of the layer's rotation and animation.
   const look=looks[layer.material]||looks.classic;
   const config={textColor:layer.fill,textSize:layer.size+"px",textWeight:layer.weight,fx:{...look[2],font:layer.font,slant:layer.slant||"normal"}};
   function typeset(message,small=false){
    const line=document.createElement("span");
+   if(layer.border)Object.assign(config.fx,{stroke:layer.border,outline:layer.stroke});
+   if(gradient)config.fx.fill="solid";
    setType(line,{...config,message},90,"channel",small);
+   if(gradient)line.style.setProperty("--paint",gradient);
    Object.assign(line.style,{position:"relative",whiteSpace:"pre",display:"inline-block",maxWidth:"none",flex:"none"});
    return line;
   }
@@ -178,6 +185,7 @@ function renderOverlayLayer(layer,editing=false){
    Object.assign(img.style,{width:"100%",height:"100%",objectFit:layer.imageFit||"contain",objectPosition:(layer.imageX??50)+"% "+(layer.imageY??50)+"%",pointerEvents:"none"});node.append(img)}
  }else{
   Object.assign(node.style,{background:layer.type==="camera"?"transparent":layer.style==="classic"?layer.fill:componentStyle(layer).bg,border:layer.border+"px solid "+(layer.style==="classic"?layer.stroke:componentStyle(layer).edge),boxShadow:layer.style==="classic"?"none":componentStyle(layer).shadow,borderRadius:layer.type==="ellipse"?"50%":layer.radius+"px"});
+  if(gradient)node.style.background=gradient;
   if(layer.type==="ring"){node.style.background="transparent";node.style.borderRadius="50%";node.style.border=Math.max(1,layer.border)+"px solid "+(layer.style==="classic"?layer.stroke:componentStyle(layer).edge)}
   const polygons={triangle:"polygon(50% 0,100% 100%,0 100%)",diamond:"polygon(50% 0,100% 50%,50% 100%,0 50%)",hexagon:"polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)",arrow:"polygon(0 30%,65% 30%,65% 0,100% 50%,65% 100%,65% 70%,0 70%)"};if(polygons[layer.type])node.style.clipPath=polygons[layer.type];
   if(editing&&layer.type==="camera"){
@@ -193,8 +201,8 @@ function applyOverlayMotion(node,l,doc,preview=false){
  const animate=(frames,options)=>{const a=node.animate(frames,options);animations.push(a);return a},duration=Math.max(500,(m.seconds||12)*1000),transition=(m.transition||.6)*1000;
  if(m.frames?.length){
   const last=Math.max(.01,m.frames.at(-1).time);
-  const frames=m.frames.map(f=>({offset:f.time/last,translate:f.x+"px "+f.y+"px",scale:String(f.scale/100),rotate:f.angle+"deg",opacity:f.opacity/100*l.opacity/100}));
-  if(frames[0].offset>0)frames.unshift({offset:0,translate:"0px 0px",scale:"1",rotate:"0deg",opacity:l.opacity/100});
+  const frames=m.frames.map(f=>({offset:f.time/last,easing:m.easing||"linear",translate:f.x+"px "+f.y+"px",scale:String(f.scale/100),rotate:f.angle+"deg",opacity:f.opacity/100*l.opacity/100}));
+  if(frames[0].offset>0)frames.unshift({offset:0,easing:m.easing||"linear",translate:"0px 0px",scale:"1",rotate:"0deg",opacity:l.opacity/100});
   if(frames.length===1)frames.push({...frames[0],offset:1});
   animate(frames,{duration:last*1000,fill:"both",easing:"linear"});
   return animations;
@@ -219,7 +227,26 @@ function applyOverlayMotion(node,l,doc,preview=false){
  return animations;
 }
 function renderOverlayDocument(stage,doc,editing=false){
+ stage.stopTickers?.();
  const nodes=doc.layers.map(l=>renderOverlayLayer(l,editing));stage.replaceChildren(...nodes);
+ const groups=[];
+ const started=Date.now(),full=doc.breakLength||doc.alert?.seconds||90,elapsed=doc.breakElapsed||0;
+ const still=document.documentElement?.dataset?.suiteStill;
+ doc.layers.forEach((l,i)=>{
+  if(!l.marquee||!l.visible)return;
+  const m=l.marquee,line=document.createElement("span"),surface=nodes[i];
+  const c={...placement(m),message:l.text,seconds:m.seconds,textColor:l.fill,textSize:l.size+"px",textWeight:l.weight,
+   fx:{...(m.fx||looks[l.material]?.[2]),font:l.font,slant:l.slant}};
+  if(editing||still==="true")Object.assign(c,{motion:"static",enterEffect:"none",exitEffect:"none"});
+  surface.append(line);
+  const group=createTickerGroup(surface,line,c,m.channelDisplay||doc.breakChannel||"Overlay Studio",full,elapsed,!doc.alert,()=>({width:l.w,height:l.h}));
+  group.ink(full-elapsed);groups.push(group);
+ });
+ let timer;
+ if(groups.length&&!editing&&!still&&doc.alert)timer=setInterval(()=>{
+  for(const g of groups)g.ink(full-elapsed-(Date.now()-started)/1000);
+ },1000);
+ stage.stopTickers=()=>{if(timer)clearInterval(timer);for(const g of groups)g.dispose();stage.stopTickers=null};
  if(!editing&&document.documentElement?.dataset.suiteStill!=="true")nodes.forEach((node,i)=>applyOverlayMotion(node,doc.layers[i],doc));
 }
 function exportVisualOverlay(doc){
@@ -265,7 +292,7 @@ function eventDesign(project,event){
    copy[key]=layer[key].replace(/\{(user|channel|amount|message)\}/g,(_,k)=>String(fields[k]).slice(0,160));
   return copy;
  });
- return {...project,layers};
+ return {...project,layers,...(project.alert.type==="ad"?{breakChannel:fields.channel}:{})};
 }
 // Finite timelines own their end. Ambient loops never block the next notification.
 function afterAlert(stage,design,advance){
@@ -296,21 +323,31 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
   renderOverlayDocument(stage,eventDesign(design,event));
  }
  function next(){
-  playing=false;stage.replaceChildren();
+  playing=false;stage.stopTickers?.();stage.replaceChildren();
   if(queue.length){
-   const {design,event}=queue.shift();
+   const {design,event,expires,length}=queue.shift();
+   if(expires){
+    const remaining=Math.min(length,(expires-Date.now())/1000);
+    if(remaining<=0)return next();
+    playing=true;render({...design,breakLength:length,breakElapsed:length-remaining},event);
+    setTimeout(next,remaining*1000);return;
+   }
    playing=true;render(design,event);
    afterAlert(stage,design,next);
   }else if(!project.alert)render(project);
  }
- function enqueue(design,event){
+ function enqueue(design,event,live=false){
   if(!design||queue.length>=50)return;
-  queue.push({design,event});
+  const timed=live&&design.alert?.type==="ad"&&design.layers.some(l=>l.marquee&&l.visible);
+  const length=timed?Math.max(0,Math.min(3600,Number(event.duration_seconds)||0)):0;
+  const start=length?Date.parse(event.started_at):NaN;
+  const expires=length?(Number.isFinite(start)?Math.min(Date.now(),start):Date.now())+length*1000:0;
+  queue.push({design,event,expires,length});
   if(!playing)next();
  }
  if(still){render(project,alertSample(project.alert?.type));return}
  if(!project.alert)render(project);
- else listen(project,model.triggers,(event,type)=>enqueue(designs.find(d=>d.alert.type===type),event));
+ else listen(project,model.triggers,(event,type)=>enqueue(designs.find(d=>d.alert.type===type),event,true));
  // Local automation and Twitch both route through the same in-memory FIFO.
  addEventListener("OverlayStudioTrigger",e=>{
   try{

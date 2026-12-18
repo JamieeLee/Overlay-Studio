@@ -1,4 +1,5 @@
 let current="chrome",demoTimer,cycle=0;
+function messageMaterial(){return current}
 function getEffects(){
  const values={};
  for(const k of Object.keys(defaults))values[k]=val(k);

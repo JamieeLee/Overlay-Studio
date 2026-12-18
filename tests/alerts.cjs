@@ -116,3 +116,22 @@ for(const key of ['chatpulse','chatfrost','chatvolt']){
  assert.equal(chat.layers[0].type,'chatframe');assert(chat.layers[0].effects.length);
  assert.deepEqual(M.normalize(chat),chat);
 }
+
+// A message shares one event queue. Waiting must not restart the real ad clock.
+{
+ const scene=M.create("alert-ad");
+ const ticker=M.layer("text",{marquee:{motion:"scroll",seconds:20,customCSS:"private",client:"private",fx:{font:"Arial",token:"private"}}});
+ assert(!JSON.stringify(ticker).includes("private"));
+ scene.layers=[ticker];
+ let receive,shown,timeout;
+ const env=vm.createContext({document:{documentElement:{dataset:{}}},addEventListener(){},setTimeout(fn,ms){timeout={fn,ms}}});
+ vm.runInContext(read("js/overlay-render.js"),env);
+ env.renderOverlayDocument=(_s,design)=>{shown=design};
+ env.runStudioOutput({style:{},replaceChildren(){}},scene,M,(_p,_t,fn)=>receive=fn);
+ receive({duration_seconds:90,started_at:new Date(Date.now()-30000).toISOString()},"ad");
+ assert(timeout.ms>58000&&timeout.ms<=60001);
+ assert.equal(shown.breakLength,90);
+ const before=shown;
+ receive({duration_seconds:30,started_at:new Date(Date.now()-60000).toISOString()},"ad");
+ timeout.fn();assert.equal(shown,before);
+}

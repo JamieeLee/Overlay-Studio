@@ -12,7 +12,25 @@ app.whenReady().then(async()=>{
  wc.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:/^https?:/.test(d.url)}));
  wc.on('console-message',event=>{if(event.level==='error')console.error(event.message);else if(event.message?.startsWith('Editor geometry'))console.log(event.message)});
  await win.loadFile(path.join(__dirname,'../Setup.html'));
- const [html,thumbnail,clip]=await wc.executeJavaScript(`(async()=>{
+ // Measure the composited grid, independent of its CSS values.
+ const region=await wc.executeJavaScript(`(async()=>{
+  document.documentElement.classList.add("studio-desktop");StudioView.mount();
+  switchWorkspace("overlays");
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  el("suiteGrid").checked=true;el("suiteGrid").onchange();
+  el("suiteBackdrop").value="black";el("suiteBackdrop").onchange();
+  el("suiteZoomValue").value="5";el("suiteZoomValue").dispatchEvent(new Event("change"));
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  const r=el("suiteCanvasWell").getBoundingClientRect();
+  return {x:Math.round(r.left+r.width/2-32),y:Math.round(r.top+r.height/2-32),width:64,height:64};
+ })()`);
+ const grid=(await wc.capturePage(region)).getBitmap();
+ let bright=0,dark=0;
+ for(let i=0;i<grid.length;i+=4){if(grid[i]>13)bright++;if(grid[i]<6)dark++}
+ assert(bright>50&&dark>200,"5% grid not painted: "+bright+" bright, "+dark+" dark");
+ await wc.executeJavaScript(`el("suiteGrid").click();el("suiteBackdrop").value="midnight";el("suiteBackdrop").onchange();el("suiteZoomFit").click();`);
+ console.log("Editor geometry verified grid pixels at minimum zoom");
+ const [html,thumbnail,clip,combined]=await wc.executeJavaScript(`(async()=>{
   const check=(ok,msg)=>{if(!ok)throw Error(msg)};
   const pick=(id,value)=>{el(id).value=value;el(id).dispatchEvent(new Event('change'))};
   document.documentElement.classList.add("studio-desktop");StudioView.mount();
@@ -299,6 +317,11 @@ app.whenReady().then(async()=>{
   press("z",true);check(positions().join()===starts.join(),"Group undo failed");
   el("layersAll").click();document.querySelector('[data-arrange="x0"]').click();
   check(Math.abs(positions()[0]-positions()[1])<.1,"Align left");
+  el("myAssets").click();el("assetName").value="Reusable pair";el("saveAsset").click();
+  check(el("assetList").children.length===2,"Reusable layers not saved");
+  el("assetList").firstElementChild.click();
+  check(layerNames().length===4&&!el("assetShelf").open,"Asset insertion failed");
+  el("suiteUndo").click();el("layersAll").click();
   el("layersCopy").click();el("layersPaste").click();
   check(layerNames().length===4,"Group paste failed");
   el("suiteDelete").click();check(layerNames().length===2,"Multi-delete failed");
@@ -317,7 +340,17 @@ app.whenReady().then(async()=>{
   check(video&&video.muted&&video.loop&&video.autoplay,"Video layer import failed");
   const sampleDoc=OverlayModel.create("blank");
   sampleDoc.layers.push(OverlayModel.layer("video",{x:0,y:0,w:1920,h:1080,source:video.src,imageFit:"fill"}));
-  return [files[0],files[2],exportVisualOverlay(sampleDoc)];
+  switchWorkspace("design");await frame();
+  el("message").value="Back in {remaining}";el("messageToLayers").click();await frame();
+  check(el("adTemplate").value==="ad"&&canvas.querySelector(".studioTicker"),"Collection message missing");
+  check(el("layerText").value==="Back in {remaining}","Lost editable countdown");
+  el("suiteMotionPreview").click();await frame();
+  check(el("suiteCanvasSpace").lastElementChild.querySelector(".studioTicker").dataset.ink.includes("Back in "),"Queued message preview");
+  el("suiteMotionStop").click();
+  await window.overlaySuite.export();
+  const combined=files.findLast(f=>OverlayModel.decode(f)?.alert?.type==="ad");
+  check(combined&&OverlayModel.decode(combined).variants.length===2,"Message replaced other events");
+  return [files[0],files[2],exportVisualOverlay(sampleDoc),combined];
  })()`);
  assert(html&&html.includes('function listenForAlert'));
  await wc.loadURL('data:text/html;base64,'+Buffer.from(html).toString('base64'));
@@ -346,6 +379,12 @@ app.whenReady().then(async()=>{
  assert(png.length>1500);
  await wc.loadURL('data:text/html;base64,'+Buffer.from(thumbnail).toString('base64'));
  assert(await wc.executeJavaScript(`document.querySelector('.suiteArc')?.children.length===6&&document.querySelector('.suiteArc').style.scale==="1.5 1"`));
+ await wc.loadURL('data:text/html;base64,'+Buffer.from(combined).toString('base64'));
+ assert(await wc.executeJavaScript(`(()=>{
+  const saved=JSON.parse(document.getElementById("twitch-overlay-project").textContent);
+  dispatchEvent(new CustomEvent("OverlayStudioTrigger",{detail:{target:saved.sourceId,type:"ad"}}));
+  return document.querySelector("#suite-output .studioTicker")?.dataset.ink.startsWith("Back in ");
+ })()`),"Saved marquee playback failed");
  const still=await renderRaster(clip,{width:320,height:180},'png',{BrowserWindow,session});
  const pixel=require('electron').nativeImage.createFromBuffer(still).getBitmap();
  assert(pixel[0]>180&&pixel[2]<60,"Video first frame missing in PNG");

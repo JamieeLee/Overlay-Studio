@@ -531,3 +531,8 @@ html body :is(button,a.action):not(.inlineLink):not(:disabled):not([aria-disable
 .suiteCanvasBar{flex-wrap:wrap}
 .suiteCanvasBar button{white-space:nowrap;flex:none}
 #suiteDocumentName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#assetList{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+#assetList button:nth-child(odd){text-align:left;overflow-wrap:anywhere;white-space:normal}
+#arrangeMenu #myAssets{grid-column:1/-1}
+#generalOverlayPanel :is(#textEdge,#paintOptions,#tickerProps)[hidden]{display:none}
+#paintOptions summary{cursor:pointer;padding:7px 0;font-weight:600}

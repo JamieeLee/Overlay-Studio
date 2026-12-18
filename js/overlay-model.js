@@ -36,6 +36,22 @@ function createOverlayModel(){
    if(Object.keys(v).length)out[key]=v;
   }return out;
  }
+ // Keep portable presentation settings only. Pairing, paths and custom CSS stay outside the collection.
+ function messageStyle(m){
+  const out={};
+  for(const k of ["position","motion","direction","enterEffect","exitEffect","channelDisplay"])
+   out[k]=str(m[k],50);
+  for(const k of ["mirrorHorizontal","mirrorVertical","syncTransitions"])out[k]=m[k]===true;
+  for(const k of ["padding","enterSeconds","exitSeconds","seconds"])out[k]=clamp(m[k],0,500,0);
+  out.dimOpacity=clamp(m.dimOpacity,0,1,0);
+  if(m.fx&&typeof m.fx==="object"){
+   out.fx={};
+   for(const k of ["font","slant","tracking","shadow","opacity","dx","dy","blur","outline","stroke","light","glow","fill","mid","end","angle","pace","depth","side","rimColor","rim","finish","particles","pulse"]){
+    if(typeof m.fx[k]==="string"||Number.isFinite(m.fx[k]))out.fx[k]=typeof m.fx[k]==="string"?str(m.fx[k],100):m.fx[k];
+   }
+  }
+  return out;
+ }
  function normalizeLayer(a){
   if(!a||!types.includes(a.type))throw Error("Unknown layer type");
   const lettering=a.type==="text"?{
@@ -46,7 +62,10 @@ function createOverlayModel(){
    points:(Array.isArray(a.points)?a.points:[]).slice(0,4096).filter(p=>Array.isArray(p)&&p.length===2).map(p=>p.map(v=>Math.round(clamp(v,0,10000,0)))),
    closed:a.closed===true
   }:{};
-  return {...drawing,...lettering,...(str(a.group,80)?{group:str(a.group,80)}:{}),id:str(a.id,100)||id(),type:a.type,name:str(a.name)||"Layer",x:clamp(a.x,-7680,7680,0),y:clamp(a.y,-7680,7680,0),w:clamp(a.w,8,7680,360),h:clamp(a.h,8,7680,160),rotation:clamp(a.rotation,-360,360,0),opacity:clamp(a.opacity,0,100,100),visible:a.visible!==false,locked:a.locked===true,fill:color(a.fill,"#24243b"),stroke:color(a.stroke,"#a970ff"),border:clamp(a.border,0,100,0),radius:clamp(a.radius,0,1000,8),text:str(a.text,500),font:str(a.font,100)||"Arial",size:clamp(a.size,8,500,64),weight:["400","700","900"].includes(a.weight)?a.weight:"700",align:["left","center","right"].includes(a.align)?a.align:"center",material:materials.includes(a.material)?a.material:"classic",source:a.type==="video"?video(a.source):image(a.source),subtitle:str(a.subtitle,160),value:str(a.value,40),target:str(a.target,40),right:str(a.right,80),rightValue:str(a.rightValue,40),accent:color(a.accent,color(a.stroke,"#a970ff")),ink:color(a.ink,"#ffffff"),style:["classic","glass","neon","gold","carbon","ice","ocean","molten","chrome","minimal"].includes(a.style)?a.style:"classic",progress:clamp(a.progress,0,100,50),layout:["standard","compact","round","wide"].includes(a.layout)?a.layout:"standard",parts:normalizeParts(a.type,a.parts),imageFit:["contain","cover","fill"].includes(a.imageFit)?a.imageFit:"contain",imageX:clamp(a.imageX,0,100,50),imageY:clamp(a.imageY,0,100,50),effects:normalizeEffects(a.effects),slant:a.slant==="italic"?"italic":"normal",motion:normalizeMotion(a.motion)};
+  const paint=a.type==="text"||shapes.includes(a.type)?{
+   paint:["linear","radial"].includes(a.paint)?a.paint:"material",endColor:color(a.endColor,"#8969fb"),paintAngle:clamp(a.paintAngle,0,360,90)
+  }:{};
+  return {...paint,...drawing,...lettering,...(a.type==="text"&&a.marquee?{marquee:messageStyle(a.marquee)}:{}),...(str(a.group,80)?{group:str(a.group,80)}:{}),id:str(a.id,100)||id(),type:a.type,name:str(a.name)||"Layer",x:clamp(a.x,-7680,7680,0),y:clamp(a.y,-7680,7680,0),w:clamp(a.w,8,7680,360),h:clamp(a.h,8,7680,160),rotation:clamp(a.rotation,-360,360,0),opacity:clamp(a.opacity,0,100,100),visible:a.visible!==false,locked:a.locked===true,fill:color(a.fill,"#24243b"),stroke:color(a.stroke,"#a970ff"),border:clamp(a.border,0,100,0),radius:clamp(a.radius,0,1000,8),text:str(a.text,500),font:str(a.font,100)||"Arial",size:clamp(a.size,8,500,64),weight:["400","700","900"].includes(a.weight)?a.weight:"700",align:["left","center","right"].includes(a.align)?a.align:"center",material:materials.includes(a.material)?a.material:"classic",source:a.type==="video"?video(a.source):image(a.source),subtitle:str(a.subtitle,160),value:str(a.value,40),target:str(a.target,40),right:str(a.right,80),rightValue:str(a.rightValue,40),accent:color(a.accent,color(a.stroke,"#a970ff")),ink:color(a.ink,"#ffffff"),style:["classic","glass","neon","gold","carbon","ice","ocean","molten","chrome","minimal"].includes(a.style)?a.style:"classic",progress:clamp(a.progress,0,100,50),layout:["standard","compact","round","wide"].includes(a.layout)?a.layout:"standard",parts:normalizeParts(a.type,a.parts),imageFit:["contain","cover","fill"].includes(a.imageFit)?a.imageFit:"contain",imageX:clamp(a.imageX,0,100,50),imageY:clamp(a.imageY,0,100,50),effects:normalizeEffects(a.effects),slant:a.slant==="italic"?"italic":"normal",motion:normalizeMotion(a.motion)};
  }
  const triggers={
   follow:["New follower","channel.follow","moderator:read:followers","followed!"],
@@ -162,7 +181,7 @@ function createOverlayModel(){
  ].map(([key,category,type,name,props])=>({key,category:category==="Screens"?"Stream screens":["Frames","Labels","Widgets"].includes(category)?"Live stream":category,type,name,props,purpose:category==="Channel graphics"?"channel":category==="Social media"?"social":"stream"}));
  function preset(key,props={}){const p=catalog.find(x=>x.key===key);if(!p)throw Error("Unknown preset");return component(p.type,{...p.props,name:p.name,...props})}
  function normalizeMotion(m={}){
-  return {frames:frames(m?.frames),kind:["static","scroll","float","sway"].includes(m?.kind)?m.kind:"static",direction:["left","right","up","down"].includes(m?.direction)?m.direction:"left",seconds:clamp(m?.seconds,.5,300,12),entrance:["none","fade","zoom"].includes(m?.entrance)?m.entrance:"none",exit:["none","fade","zoom"].includes(m?.exit)?m.exit:"none",transition:clamp(m?.transition,.1,10,.6),hold:clamp(m?.hold,0,3600,0)};
+  return {frames:frames(m?.frames),easing:["ease-in","ease-out","ease-in-out","steps(1, end)"].includes(m?.easing)?m.easing:"linear",kind:["static","scroll","float","sway"].includes(m?.kind)?m.kind:"static",direction:["left","right","up","down"].includes(m?.direction)?m.direction:"left",seconds:clamp(m?.seconds,.5,300,12),entrance:["none","fade","zoom"].includes(m?.entrance)?m.entrance:"none",exit:["none","fade","zoom"].includes(m?.exit)?m.exit:"none",transition:clamp(m?.transition,.1,10,.6),hold:clamp(m?.hold,0,3600,0)};
  }
  function place(l,width,height,anchor,padding=0){
   const [x,y]=anchor.split("-");if(!["left","center","right"].includes(x)||!["top","middle","bottom"].includes(y))return l;
