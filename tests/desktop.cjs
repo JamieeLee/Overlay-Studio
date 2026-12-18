@@ -59,6 +59,8 @@ for(const [index,key] of ['import','media','save','save-as','export'].entries())
 for(const [index,key] of ["undo","redo"].entries()){
  menus[1].submenu[index].click();assert.equal(commands.at(-1),key);
 }
+menus[0].submenu.find(item=>item.label==="Open linked marquee…").click();
+assert.equal(commands.at(-1),"linked-open");
 console.log('Native menu commands, interface preferences and canvas shortcuts passed.');
 const {installCloseGate}=require('../desktop/close-gate.cjs');
 let closeHook,closeRequests=0,closed=0,installing=false;

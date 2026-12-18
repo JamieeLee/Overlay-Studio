@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Apply Position & motion anchors to the whole selection and snap groups by their outside edges. Drag near the edge of a long Layers list to scroll. Selected layers can move even when another selected layer has reached the top or bottom.
+- Open design works from any editor. File actions that need layers now offer to copy a linked marquee into the ad collection first.
 - Curved, stretched and path text now use measured lettering for selection, snapping, resizing and rotation. Text effects have room beyond the layout frame.
 - Select or drop multiple media files to add them together. Undo removes the batch in one step. Drop one HTML design to open it. Import media and Open design remember separate folders during the session.
 - Pausing Live sync holds the current artwork even with an OBS request in flight. Failed previews leave the previous target preference intact.

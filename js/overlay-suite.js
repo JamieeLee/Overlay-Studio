@@ -369,12 +369,16 @@
  function button(text,cls,handler,title){const b=document.createElement("button");b.type="button";b.className=cls;b.textContent=text;b.title=title||text;b.onclick=handler;return b}
  const layerList=el("suiteLayers");
  let sorting=null,marker=null;
+ let scrollFrame=0;
+ function stopLayerScroll(){
+  cancelAnimationFrame(scrollFrame);scrollFrame=0;
+ }
  function clearMarker(){
   if(marker)delete marker.dataset.insert;
   marker=null;
  }
  function endSort(){
-  clearMarker();
+  stopLayerScroll();clearMarker();
   if(sorting)delete sorting.row.dataset.sorting;
   sorting=null;
  }
@@ -398,11 +402,31 @@
  layerList.ondragover=e=>{
   if(!canSort())return;
   e.preventDefault();e.dataTransfer.dropEffect="move";
-  const {edge,side,delta}=layerSlot(e.clientY);
+  sorting.y=e.clientY;
+  markSlot();
+  if(!scrollFrame)scrollFrame=requestAnimationFrame(scrollLayers);
+ };
+ function markSlot(){
+  const {edge,side,delta}=layerSlot(sorting.y);
   clearMarker();
   if(delta){marker=edge;marker.dataset.insert=side}
+ }
+ function scrollLayers(){
+  scrollFrame=0;
+  if(!canSort())return;
+  const r=layerList.getBoundingClientRect(),y=sorting.y;
+  const band=Math.min(30,r.height/3);
+  const offset=y<r.top+band?y-r.top-band:y>r.bottom-band?y-r.bottom+band:0;
+  if(!offset)return;
+  const before=layerList.scrollTop;
+  layerList.scrollTop+=Math.sign(offset)*Math.min(12,Math.ceil(Math.abs(offset)/3));
+  if(layerList.scrollTop===before)return;
+  markSlot();
+  scrollFrame=requestAnimationFrame(scrollLayers);
+ }
+ layerList.ondragleave=e=>{
+  if(!layerList.contains(e.relatedTarget)){stopLayerScroll();clearMarker()}
  };
- layerList.ondragleave=e=>{if(!layerList.contains(e.relatedTarget))clearMarker()};
  layerList.ondrop=e=>{
   if(!canSort())return;
   e.preventDefault();
@@ -449,13 +473,13 @@
    eye.disabled=lock.disabled=busy;nameButton.setAttribute("aria-pressed",row.dataset.selected);row.append(nameButton,eye,lock);list.append(row);
    if(item.id===selected&&!extras.size)for(const part of partsOf(item)){const child=document.createElement("div");child.className="suitePartRow";child.dataset.selected=String(part===selectedPart);child.append(button("↳ "+partNames[part],"alt",()=>select(item.id,part),partNames[part]));list.append(child)}
   }
-  const index=doc.layers.indexOf(l);
-  el("suiteUp").disabled=busy||!l||l.locked||index===doc.layers.length-1;el("suiteDown").disabled=busy||!l||l.locked||index===0;
   el("suiteDelete").disabled=busy||!l||l.locked;el("suiteDelete").textContent=selectedPart?"Hide part":"Delete";el("suiteDuplicate").disabled=busy||!l||doc.layers.length+count>100;
   const locked=selection().some(a=>a.locked);
   el("suiteDelete").disabled||=locked;
-  el("suiteUp").disabled=busy||locked||!l||selection().includes(doc.layers.at(-1));
-  el("suiteDown").disabled=busy||locked||!l||selection().includes(doc.layers[0]);
+  const chosen=new Set(selection());
+  const canShift=dir=>doc.layers.some((item,i)=>chosen.has(item)&&doc.layers[i+dir]&&!chosen.has(doc.layers[i+dir]));
+  el("suiteUp").disabled=busy||locked||!canShift(1);
+  el("suiteDown").disabled=busy||locked||!canShift(-1);
   el("showGroupTree").disabled=busy||!doc.layers.length;
   el("layersFront").disabled=busy||locked||!l;
   el("layersBack").disabled=busy||locked||!l;
@@ -540,6 +564,22 @@
   finally{picking=false}
  }
  function open(){return chooseArtwork()}
+ function fileCommand(cmd){
+  if(busy||picking||drag||pan||document.querySelector("dialog[open]"))return;
+  if(cmd==="import")return open();
+  const button=el({media:"suiteImport","save-as":"suiteSaveAs",export:"suiteMediaExport"}[cmd]);
+  if(isMessage()){
+   if(loading||writing)return;
+   if(!confirm("Copy this message into the ad collection to continue? The linked file, Twitch pairing and custom CSS stay with the original. You can undo the copy."))return;
+   el("messageToLayers").click();
+   if(isMessage()||!notifications||!current()?.marquee)return;
+  }
+  if(button.disabled||waitingForViewer){
+   note(mode==="custom"?"Return to Visual editor for media tools.":"Choose an event first.");
+   return;
+  }
+  return button.click();
+ }
  function restoreSnapshot(s){const v=M.restore(s);mode=v.mode;doc=v.doc;field.value=v.raw||"";selected=null;selectedPart="";undo=[];redo=[]}
  function discard(){if(busy)return;restoreSnapshot(baseline);newDraft=false;paint("Edits discarded. Original files were not modified.")}
  function newOverlay(kind=el("suiteTemplate").value){
@@ -551,7 +591,7 @@
   change(()=>{const l=M.layer(type,{x:Math.round(doc.width*.16),y:Math.round(doc.height*.16),...extra});if(type==="text")l.fill="#ffffff";else if(["arrow","line","triangle","diamond","hexagon","rectangle","ellipse"].includes(type))l.fill="#a3b8f5";doc.layers.push(l);extras.clear();selected=l.id;selectedPart=""},"Layer added.");
  }
  async function importFile(file,openedId=null){
-  if(!file||busy)return;
+  if(!file||busy||drag||pan)return;
   if(!/\.html?$/i.test(file.name)||file.size>limit){note("Choose a visual project up to 32 MiB.");return}
   busy=true;actions();note("Reading HTML…");
   try{
@@ -616,6 +656,10 @@
  function propertyChange(l,k,value){
   const next=M.normalizeLayer({...l,[k]:value});
   if(l.type==="text"){
+   if(k==="rotation"){
+    const old=artwork(l),now=artwork(next);
+    next.x+=old.x-now.x;next.y+=old.y-now.y;
+   }
    for(const [dim,stretch] of [["w","stretchX"],["h","stretchY"]]){
     if(k===dim)next[stretch]=l[stretch]*next[dim]/l[dim];
     if(k===stretch)next[dim]=l[dim]*next[stretch]/l[stretch];
@@ -866,7 +910,9 @@
     const other=stack.filter(l=>!chosen.has(l));
     doc.layers=direction>0?[...other,...chosen]:[...chosen,...other];
    }else{
-    for(const l of direction>0?[...chosen].reverse():chosen)M.move(doc,l.id,direction);
+    for(const l of direction>0?[...chosen].reverse():chosen){
+     if(!chosen.has(stack[stack.indexOf(l)+direction]))M.move(doc,l.id,direction);
+    }
    }
   },"Layer order updated.");
  }
@@ -1095,7 +1141,8 @@
   selectionGeometry();
  }
  function alignMove(l,x,y,round,enabled){
-  const moving=snapBounds({...l,x,y});
+  const group=drag?.moveBounds;
+  const moving=group?snapBounds({...group,x:group.x+x-drag.original.x,y:group.y+y-drag.original.y}):snapBounds({...l,x,y});
   const best={x:null,y:null};
   if(enabled){
    const targets=doc.layers.filter(t=>t.id!==l.id&&!extras.has(t.id)&&t.visible&&t.opacity>0);
@@ -1112,7 +1159,8 @@
   }
   for(const axis of ["x","y"]){
    const match=best[axis],value=axis==="x"?x:y;
-   const next=match?value+match.delta:round(value);
+   const mark=moving[axis][0];
+   const next=match?value+match.delta:group||textFrames.has(l.id)?value+(round(mark)-mark):round(value);
    l[axis]=Math.max(-7680,Math.min(7680,next));
    if(match&&next===l[axis])stage.style.setProperty("--guide-"+axis,match.mark+"px");
    else stage.style.removeProperty("--guide-"+axis);
@@ -1155,7 +1203,7 @@
   if(peers.some(p=>p.item.locked))return;
   stage.setPointerCapture(e.pointerId);
   const items=peers.length&&resize?selection().map(item=>({item,start:{...item},node:[...stage.querySelectorAll(".suite-layer")].find(n=>n.dataset.layerId===item.id)})):null;
-  drag={peers,items,bounds:items&&selectionBounds(selection()),id,side,cx:bounds&&bounds.left+bounds.width/2,cy:bounds&&bounds.top+bounds.height/2,pointerId:e.pointerId,resize:!!resize,clickPart,previous,x:e.clientX,y:e.clientY,original:{...l},before:M.snapshot(doc),moved:false};
+  drag={peers,items,moveBounds:peers.length&&!resize?selectionBounds(selection()):null,bounds:items&&selectionBounds(selection()),id,side,cx:bounds&&bounds.left+bounds.width/2,cy:bounds&&bounds.top+bounds.height/2,pointerId:e.pointerId,resize:!!resize,clickPart,previous,x:e.clientX,y:e.clientY,original:{...l},before:M.snapshot(doc),moved:false};
  };
  stage.onpointermove=e=>{
   if(!drag||e.pointerId!==drag.pointerId)return;
@@ -2327,15 +2375,32 @@
   for(const p of topFields){p.disabled=busy||!isText||l.locked;if(v)p.value=String(p.dataset.suiteType==="ink"&&l.type==="text"?l.fill:v[p.dataset.suiteType]??"")}
   el("suiteTypeMaterial").textContent=isText?(looks[v.material]?.[0]||"Original"):"Select text to edit typography";
   for(const p of motionFields){p.disabled=busy||!l||l.locked||!!selectedPart;if(l)p.value=String(l.motion[p.dataset.suiteMotion])}
-  for(const b of anchorButtons){b.disabled=busy||!l||l.locked||!!selectedPart;const copy=l?M.place({...l},doc.width,doc.height,b.dataset.suiteAnchor,Number(el("suiteEdgePadding").value)||0):null;b.setAttribute("aria-pressed",String(!!copy&&Math.abs(copy.x-l.x)<.5&&Math.abs(copy.y-l.y)<.5))}
-  el("suiteEdgePadding").disabled=busy||!l||l.locked||!!selectedPart;
+  const items=selection(),bounds=items.length?selectionBounds(items):null;
+  const disabled=busy||!bounds||items.some(a=>a.locked)||!!selectedPart;
+  for(const b of anchorButtons){
+   b.disabled=disabled;
+   const target=bounds&&anchorTarget(bounds,b.dataset.suiteAnchor);
+   b.setAttribute("aria-pressed",String(!!target&&Math.abs(target.x-bounds.x)<.5&&Math.abs(target.y-bounds.y)<.5));
+  }
+  el("suiteEdgePadding").disabled=disabled;
+ }
+ function anchorTarget(bounds,anchor){
+  const pad=Math.max(0,Math.min(1000,Number(el("suiteEdgePadding").value)||0));
+  return M.place({...bounds},doc.width,doc.height,anchor,pad);
  }
  for(const p of topFields)p.onchange=()=>{const l=current();if(!l||l.locked||p.disabled||busy)return;const k=p.dataset.suiteType,value=k==="size"?Number(p.value):p.value;change(()=>{if(selectedPart)setPart(l,k,value);else Object.assign(l,M.normalizeLayer({...l,[k==="ink"&&l.type==="text"?"fill":k]:value}))},"Typography updated.")};
  for(const p of motionFields)p.onchange=()=>{const l=current();if(l&&!l.locked&&!selectedPart)change(()=>{l.motion=M.normalizeMotion({...l.motion,[p.dataset.suiteMotion]:p.value})},"Motion updated.")};
- for(const b of anchorButtons)b.onclick=()=>{const l=current();if(l&&!l.locked&&!selectedPart)change(()=>M.place(l,doc.width,doc.height,b.dataset.suiteAnchor,Math.max(0,Number(el("suiteEdgePadding").value)||0)),"Position updated.")};
+ for(const b of anchorButtons)b.onclick=()=>{
+  const items=selection();
+  if(b.disabled||!items.length||items.some(l=>l.locked))return;
+  const bounds=selectionBounds(items),target=anchorTarget(bounds,b.dataset.suiteAnchor);
+  const dx=target.x-bounds.x,dy=target.y-bounds.y;
+  if(items.some(l=>Math.abs(l.x+dx)>7680||Math.abs(l.y+dy)>7680))return note("This position exceeds the layer coordinate range.");
+  change(()=>{for(const l of items){l.x+=dx;l.y+=dy}},"Position updated.");
+ };
  el("suiteEdgePadding").onchange=paintContext;
  function paintPropertyGroup(){const p=el("suitePropertyPage").value;if(scrubbing&&!["overview","motion"].includes(p))stopMotion();el("suiteTransformGroup").hidden=p!=="overview"&&p!=="transform";el("suiteMotionGroup").hidden=p!=="overview"&&p!=="motion";el("suiteContentGroup").hidden=p!=="overview"&&p!=="content"}el("suitePropertyPage").onchange=paintPropertyGroup;
  function paintQuickMaterials(){const l=current(),g=el("suiteQuickGallery"),q=el("suiteQuickMaterials");g.replaceChildren();const source=[...el("suiteComponentMaterials").children,...el("suiteMaterials").children].filter(b=>!b.parentElement.hidden&&!b.disabled);q.hidden=!l||!source.length;for(const card of source.slice(0,16)){const b=button(card.lastElementChild?.textContent||card.title,"alt",()=>card.click());b.dataset.selected=card.dataset.selected;const chip=document.createElement("i");const sample=card.querySelector(".suiteMaterialSample");chip.style.background=sample?.style.background||card.firstElementChild?.style.color||"#bbb";b.prepend(chip);g.append(b)}}
  el("suiteAllMaterials").onclick=()=>setTab("materials");
- window.overlaySuite={recordMessage,resetMessages,cancelDrawing,stopMotion,historyCommand,syncNav,workspace:switchDocument,dirty:()=>dirty()||!!other?.dirty,busy:()=>busy||!!drag,open,discard:discardAll,export:saveAll,fit,zoom,showTab:tab=>{dockHidden=false;paintDock();saveDock();setTab(tab)},toggleDock:()=>{dockHidden=!dockHidden;paintDock();saveDock()},showSaved:()=>{if(savedFile?.purpose==="stream")window.studioWorkspace?.openSettings("Source");else if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id);else note("Save a design first.")}};paint("Ready · Create or open an overlay.");
+ window.overlaySuite={fileCommand,recordMessage,resetMessages,cancelDrawing,stopMotion,historyCommand,syncNav,workspace:switchDocument,dirty:()=>dirty()||!!other?.dirty,busy:()=>busy||!!drag,open,discard:discardAll,export:saveAll,fit,zoom,showTab:tab=>{dockHidden=false;paintDock();saveDock();setTab(tab)},toggleDock:()=>{dockHidden=!dockHidden;paintDock();saveDock()},showSaved:()=>{if(savedFile?.purpose==="stream")window.studioWorkspace?.openSettings("Source");else if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id);else note("Save a design first.")}};paint("Ready · Create or open an overlay.");
 })();

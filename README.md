@@ -85,7 +85,7 @@ Use **Output frame** to check which parts of a rotated or oversized layer fall i
 
 Use **Design Studio** for stream overlays and channel graphics. Try **Template → Chat · Pulse**, **Chat · Frost**, or **Chat · Voltage** and choose **New**. These animate the frame around your chat source. The transparent area leaves the messages visible.
 
-Use **Alerts & Ads** for event graphics. The two workspaces keep separate edits, save targets and undo histories while Studio stays open.
+Use **Alerts & Ads** for event graphics. **File → Open design** opens design HTML from either workspace. Use **File → Open linked marquee** for an existing paired ad. Import media, Save As and Export on a linked message offer to copy it into the ad collection. This leaves the linked source and its custom CSS in place. The two workspaces keep separate edits, save targets and undo histories while Studio stays open.
 
 1. In **Alerts & Ads**, choose **Alerts → Event** for viewer events or **Ads → Template** for ad artwork, scrolling marquees and stationary messages. You can add a marquee to a card or switch its motion without replacing the other layers. A message stays still for positioning until you use **Test ad**.
 2. Use **Presets** to replace the event artwork. Ad message layers stay in place. **Components** lets you insert the same stream graphics as Design Studio. **Copy from Design Studio** replaces the entire event with your design.

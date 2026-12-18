@@ -434,6 +434,17 @@ app.whenReady().then(async()=>{
   const rotations=[...canvas.querySelectorAll(".suite-layer")].map(n=>n.style.transform);
   check(rotations[0]===rotations[1]&&rotations[0]!=="rotate(-21deg)","Group rotation failed");
   el("suiteUndo").click();layerNames()[0].click();
+  {
+   const before=positions(),groupBox=()=>canvas.querySelector(".suiteSelection").getBoundingClientRect();
+   const b=groupBox(),padding=el("suiteEdgePadding");
+   padding.value="20";
+   document.querySelector('[data-suite-anchor="right-bottom"]').click();
+   const moved=positions(),after=groupBox();
+   check(Math.abs(moved[0]-before[0]-moved[1]+before[1])<.1,"Anchor broke group spacing");
+   check(Math.abs(after.width-b.width)<1&&Math.abs(after.height-b.height)<1,"Anchor changed rotated group bounds");
+   check(document.querySelector('[data-suite-anchor="right-bottom"]').getAttribute("aria-pressed")==="true","Anchor missed rotated group bounds");
+   padding.value="0";el("suiteUndo").click();layerNames()[0].click();
+  }
   const starts=positions();viewport.focus();press("ArrowLeft");
   check(positions().every((v,i)=>v===starts[i]-1),"Group nudge moved only one layer");
   press("z",true);check(positions().join()===starts.join(),"Group undo failed");
@@ -539,7 +550,13 @@ app.whenReady().then(async()=>{
   el("layersFront").click();check([...canvas.querySelectorAll(".suite-layer")].at(-1).querySelector("img"),"Bring to front failed");
   console.log("Editor geometry verified image retouch, cut, paste and layer stack");
   switchWorkspace("design");await frame();
-  el("message").value="Back in {remaining}";el("messageToLayers").click();await frame();
+  el("message").value="Back in {remaining}";
+  const confirmCopy=window.confirm;
+  window.confirm=()=>false;window.overlaySuite.fileCommand("export");
+  check(activeWorkspace==="design"&&!el("suiteExportDialog").open,"Declined copy switched workspaces");
+  window.confirm=confirmCopy;window.overlaySuite.fileCommand("export");await frame();
+  check(el("suiteExportDialog").open,"File menu did not open layered ad export");
+  el("suiteExportDialog").close();
   check(el("adTemplate").value==="scroll"&&canvas.querySelector(".studioTicker"),"Collection message missing");
   check(el("layerText").value==="Back in {remaining}","Lost editable countdown");
   el("suiteMotionPreview").click();await frame();
@@ -613,6 +630,26 @@ app.whenReady().then(async()=>{
    }
    check(+layer().querySelector("filter").getAttribute("width")>=bounds.width/visualScale(),"Filter clips title");
    console.log("Editor geometry verified transformed title bounds, filter and project drop");
+  }
+  {
+   const stack=OverlayModel.create("blank");
+   stack.layers=Array.from({length:35},(_,i)=>OverlayModel.layer("rectangle",{name:"Card "+i,locked:i===20}));
+   const html=new File([exportVisualOverlay(stack)],"stack.html",{type:"text/html"});
+   await viewport.ondrop({dataTransfer:{files:[html]},preventDefault(){}});await frame();
+   const list=el("suiteLayers"),dataTransfer=new DataTransfer();
+   list.scrollTop=0;
+   const button=layerNames()[0],y=list.getBoundingClientRect().bottom-2;
+   button.dispatchEvent(new DragEvent("dragstart",{dataTransfer,bubbles:true,cancelable:true}));
+   list.dispatchEvent(new DragEvent("dragover",{clientY:y,dataTransfer,bubbles:true,cancelable:true}));
+   await frame();check(list.scrollTop>0,"No automatic layer scroll");
+   button.dispatchEvent(new DragEvent("dragend",{dataTransfer,bubbles:true}));
+   const stopped=list.scrollTop;await frame();
+   check(stopped===list.scrollTop&&!list.querySelector("[data-insert]"),"Layer scroll continued after cancel");
+   layerNames()[0].click();layerNames()[2].dispatchEvent(new MouseEvent("click",{shiftKey:true,bubbles:true}));
+   el("suiteUp").click();
+   check(layerNames()[0].textContent.includes("Card 34")&&layerNames()[1].textContent.includes("Card 32"),"Mixed selection failed at stack edge");
+   el("suiteUndo").click();check(layerNames()[1].textContent.includes("Card 33"),"Mixed stack undo");
+   console.log("Editor geometry verified long layer lists and mixed stack movement");
   }
   const proof=OverlayModel.create("blank");
   proof.width=320;proof.height=180;

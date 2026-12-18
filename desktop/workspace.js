@@ -196,9 +196,11 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
   }
   if(cmd.startsWith("canvas-")){window.overlaySuite?.zoom(cmd);return}
   switch(cmd){
-   case "import":if(activeWorkspace==="overlays")window.overlaySuite?.open();else el("linkSource").click();break;
-   case "media":case "save-as":case "export":
-    if(activeWorkspace==="overlays")el({media:"suiteImport","save-as":"suiteSaveAs",export:"suiteMediaExport"}[cmd]).click();
+   case "linked-open":
+    if(!document.querySelector("dialog[open]"))el("linkSource").click();
+    break;
+   case "import":case "media":case "save-as":case "export":
+    window.overlaySuite?.fileCommand(cmd);
     break;
    case "save":if(activeWorkspace==="overlays")el("suiteExport").click();else if(!el("saveProject").disabled)el("saveProject").click();break;
    case "discard":if(activeWorkspace==="overlays")el("suiteDiscard").click();else if(!el("discardProject").disabled)el("discardProject").click();break;
