@@ -167,6 +167,8 @@
   menu.disabled=locked;menu.replaceChildren();
   const option=(value,label)=>menu.append(new Option(label,value));
   if(media){
+   el("retouchImage").hidden=l.type!=="image";
+   el("retouchImage").disabled=el("replaceMedia").disabled=locked;
    for(const [key,label] of [["none","None"],["oval","Oval"],["rounded","Rounded"],["diamond","Diamond"]])option(key,label);
    if(l.mask==="path")option("path","Custom mask");
    for(const [id,key] of [["flipX","mirrorX"],["flipY","mirrorY"]]){
@@ -357,11 +359,11 @@
   const slot=next<0?rows.length:next;
   const from=rows.indexOf(sorting.row);
   const to=slot>from?slot-1:slot;
-  return {delta:from-to,edge:rows[slot]||layerList.lastElementChild,side:next<0?"after":"before"};
+  return {slot,delta:from-to,edge:rows[slot]||layerList.lastElementChild,side:next<0?"after":"before"};
  }
  function canSort(){
   return sorting&&!busy&&!drag&&mode==="visual"&&layerList.contains(sorting.row)&&
-   doc.layers.includes(sorting.item)&&!sorting.item.locked;
+   doc.layers.includes(sorting.item)&&!sorting.items.some(l=>l.locked);
  }
  layerList.ondragover=e=>{
   if(!canSort())return;
@@ -374,12 +376,15 @@
  layerList.ondrop=e=>{
   if(!canSort())return;
   e.preventDefault();
-  const {item}=sorting,{delta}=layerSlot(e.clientY);
+  const {item,items}=sorting,{delta,slot}=layerSlot(e.clientY);
   endSort();
   if(!delta)return;
   change(()=>{
-   M.move(doc,item.id,delta);
-   extras.clear();selected=item.id;selectedPart="";
+   const edge=doc.layers.length-slot;
+   const start=doc.layers.slice(0,edge).filter(l=>!items.includes(l));
+   const end=doc.layers.slice(edge).filter(l=>!items.includes(l));
+   doc.layers=[...start,...items,...end];
+   selected=item.id;extras=new Set(items.filter(l=>l!==item).map(l=>l.id));selectedPart="";
   },"Layer order updated.");
   layerList.querySelector('.suiteLayerRow[data-selected="true"]')?.scrollIntoView({block:"nearest"});
  };
@@ -401,7 +406,9 @@
    nameButton.title=item.name+(item.locked?" · Locked":" · Drag to reorder");
    nameButton.ondragstart=e=>{
     if(busy||drag||item.locked||!e.dataTransfer){e.preventDefault();return}
-    endSort();sorting={item,row};
+    const items=selection().includes(item)?selection():item.group&&!e.ctrlKey?doc.layers.filter(t=>t.group===item.group):[item];
+    if(items.some(l=>l.locked)){e.preventDefault();return}
+    endSort();sorting={item,row,items};
     e.dataTransfer.effectAllowed="move";
     e.dataTransfer.setData("application/x-overlay-studio-layer",item.id);
     row.dataset.sorting="true";
@@ -417,6 +424,11 @@
   el("suiteDelete").disabled=busy||!l||l.locked;el("suiteDelete").textContent=selectedPart?"Hide part":"Delete";el("suiteDuplicate").disabled=busy||!l||doc.layers.length+count>100;
   const locked=selection().some(a=>a.locked);
   el("suiteDelete").disabled||=locked;
+  el("suiteUp").disabled=busy||locked||!l||selection().includes(doc.layers.at(-1));
+  el("suiteDown").disabled=busy||locked||!l||selection().includes(doc.layers[0]);
+  el("layersFront").disabled=busy||locked||!l;
+  el("layersBack").disabled=busy||locked||!l;
+  el("layersCut").disabled=busy||locked||!l||!!selectedPart;
   const ids=new Set(selection().map(t=>t.group||t.id));
   const incomplete=doc.layers.some(t=>t.group&&ids.has(t.group)&&!selection().includes(t));
   el("layersGroup").disabled=busy||count<2||locked||incomplete||ids.size<2||selection().some(t=>t.parents?.length>=15);
@@ -607,16 +619,94 @@
   b.onclick=()=>{const l=current();if(!l||l.locked)return;change(()=>{if(l.type==="text"){if(l.marquee)delete l.marquee.fx;l.paint="material";l.material=k;l.fill=look[1];l.font=look[2].font||"Arial";l.weight=look[3]||"700"}else if(selectedPart){setPart(l,"material",k);setPart(l,"ink",look[1]);setPart(l,"font",look[2].font||"Arial");setPart(l,"weight",look[3]||"700")}else{l.material=k;l.ink=look[1];l.font=look[2].font||"Arial";l.weight=look[3]||"700";for(const p of Object.values(l.parts||{})){delete p.material;delete p.ink;delete p.font;delete p.weight}}},"Material applied: "+look[0])};
   el("suiteMaterials").append(b);
  }
- el("suiteAddImage").onclick=()=>{if(!busy)el("suiteImageFile").click()};
- async function importMedia(f,point){
-  if(!f||busy||mode!=="visual"||(notifications&&!doc.alert))return;
-  const video=/^video\/(webm|mp4)$/.test(f.type);
-  if((!video&&!/^image\/(png|jpeg|webp|gif)$/.test(f.type))||f.size>1000000){
-   note("Use PNG, JPEG, WebP, GIF, WebM or MP4 up to 1 MB.");return;
+ // Edit the source image in isolation. Keep vector transforms, masks and timing intact.
+ const retouch=el("retouch"),pixels=el("retouchCanvas"),ctx=pixels.getContext("2d");
+ let bitmap=null,brush=null,strokes=[],undone=[],retouchId=null;
+ function applyStroke(s){
+  ctx.save();
+  ctx.globalCompositeOperation=s.tool==="erase"?"destination-out":"source-over";
+  ctx.globalAlpha=s.opacity;
+  ctx.lineCap=ctx.lineJoin="round";ctx.lineWidth=s.size;
+  ctx.strokeStyle=s.tool==="restore"?ctx.createPattern(bitmap,"no-repeat"):s.color;
+  ctx.beginPath();ctx.moveTo(...s.pts[0]);
+  for(const p of s.pts)ctx.lineTo(...p);
+  if(s.pts.length===1)ctx.lineTo(s.pts[0][0]+.01,s.pts[0][1]);
+  ctx.stroke();ctx.restore();
+ }
+ function redrawBitmap(){
+  ctx.clearRect(0,0,pixels.width,pixels.height);ctx.drawImage(bitmap,0,0);
+  strokes.forEach(applyStroke);if(brush)applyStroke(brush);
+  el("brushUndo").disabled=!strokes.length;el("brushRedo").disabled=!undone.length;
+  el("applyRetouch").disabled=!strokes.length||!!brush;
+ }
+ function paintPoint(e){
+  const r=pixels.getBoundingClientRect();
+  brush.pts.push([(e.clientX-r.left)*pixels.width/r.width,(e.clientY-r.top)*pixels.height/r.height]);
+  redrawBitmap();
+ }
+ pixels.onpointerdown=e=>{
+  if(brush||e.button!==0)return;
+  pixels.setPointerCapture(e.pointerId);
+  brush={id:e.pointerId,tool:el("brushTool").value,size:+el("brushWidth").value,color:el("brushColor").value,opacity:+el("brushAlpha").value/100,pts:[]};
+  paintPoint(e);
+ };
+ pixels.onpointermove=e=>{if(brush?.id===e.pointerId)paintPoint(e)};
+ pixels.onpointerup=e=>{
+  if(brush?.id!==e.pointerId)return;
+  strokes.push(brush);brush=null;undone=[];redrawBitmap();
+ };
+ pixels.onlostpointercapture=e=>{if(brush?.id===e.pointerId){brush=null;redrawBitmap()}};
+ el("brushUndo").onclick=()=>{if(!brush&&strokes.length){undone.push(strokes.pop());redrawBitmap()}};
+ el("brushRedo").onclick=()=>{if(!brush&&undone.length){strokes.push(undone.pop());redrawBitmap()}};
+ retouch.onkeydown=e=>{
+  if(!(e.ctrlKey||e.metaKey)||!["z","y"].includes(e.key.toLowerCase()))return;
+  e.preventDefault();e.stopPropagation();el(e.shiftKey||e.key.toLowerCase()==="y"?"brushRedo":"brushUndo").click();
+ };
+ retouch.onclose=()=>{bitmap=brush=retouchId=null;strokes=[];undone=[];pixels.width=pixels.height=1};
+ el("cancelRetouch").onclick=()=>retouch.close();
+ el("retouchImage").onclick=async()=>{
+  const l=current();if(!l||busy||l.type!=="image"||l.locked)return;
+  const img=new Image();img.src=l.source;
+  try{await img.decode()}catch{return note("Cannot read this image.")}
+  if(current()!==l||busy||l.locked)return;
+  if(img.naturalWidth*img.naturalHeight>16777216)return note("Use a still image up to 16 megapixels for brush editing.");
+  bitmap=img;retouchId=l.id;pixels.width=img.naturalWidth;pixels.height=img.naturalHeight;
+  el("brushHint").textContent="Apply replaces this layer with a still image. The original file stays unchanged.";
+  redrawBitmap();retouch.showModal();
+ };
+ function stillSource(canvas){
+  let src=canvas.toDataURL("image/png");
+  if(src.length<=1333360)return src;
+  for(const q of [.94,.85,.7,.5]){
+   src=canvas.toDataURL("image/webp",q);
+   if(src.length<=1333360)return src;
   }
+  return null;
+ }
+ el("applyRetouch").onclick=()=>{
+  const l=current();if(!l||l.id!==retouchId||l.locked||busy||brush)return;
+  const src=stillSource(pixels);
+  if(!src||new Blob([exportVisualOverlay({...doc,layers:doc.layers.map(t=>t===l?{...t,source:src}:t)})]).size>limit){
+   el("brushHint").textContent="Edited image exceeds the project limit. Undo strokes or use a smaller image.";return;
+  }
+  retouch.close();change(()=>l.source=src,"Image updated. Undo restores the previous image.");
+ };
+ let replacement=null;
+ el("suiteAddImage").onclick=()=>{replacement=null;if(!busy)el("suiteImageFile").click()};
+ el("replaceMedia").onclick=()=>{replacement=current();if(!busy)el("suiteImageFile").click()};
+ async function importMedia(f,point,replace){
+  if(!f||busy||mode!=="visual"||(notifications&&!doc.alert))return;
+  if(replace&&(replace.locked||!doc.layers.includes(replace)))return;
+  const video=/^video\/(webm|mp4)$/.test(f.type);
+  const still=/^image\/(png|jpeg|webp|avif|bmp)$/.test(f.type);
+  if((!video&&!still&&f.type!=="image/gif")||f.size>(still?32000000:1000000)){
+   note("Use a still image up to 32 MB, or GIF, WebM or MP4 up to 1 MB.");return;
+  }
+  const optimize=still&&(f.size>1000000||["image/avif","image/bmp"].includes(f.type));
+  if(optimize&&!confirm("Create an optimized still copy for this project? Large images will be resized and animations will be flattened. Your original file stays unchanged."))return;
   busy=true;actions();
   try{
-   const source=await new Promise((resolve,reject)=>{
+   let source=await new Promise((resolve,reject)=>{
     const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error("Could not read media"));r.readAsDataURL(f);
    });
    let width,height;
@@ -632,21 +722,55 @@
     if(!width||!height)throw Error("Choose a clip with a video track.");
    }else{
     const img=new Image();img.src=source;await img.decode();width=img.naturalWidth;height=img.naturalHeight;
+    if(optimize){
+     const temp=document.createElement("canvas");
+     let factor=Math.min(1,3840/width,3840/height);
+     for(let i=0;i<6;i++,factor*=.75){
+      temp.width=Math.max(1,Math.round(width*factor));temp.height=Math.max(1,Math.round(height*factor));
+      temp.getContext("2d").drawImage(img,0,0,temp.width,temp.height);
+      source=stillSource(temp);if(source)break;
+     }
+     if(!source)throw Error("Use a smaller image.");
+    }
    }
    const factor=Math.min(1,doc.width*.6/width,doc.height*.6/height);
    const w=Math.max(8,Math.round(width*factor)),h=Math.max(8,Math.round(height*factor));
    const type=video?"video":"image",props={name:f.name,source,w,h};
    if(point)Object.assign(props,{x:Math.round(point.x-w/2),y:Math.round(point.y-h/2)});
-   const candidate={...doc,layers:[...doc.layers,M.layer(type,props)]};
+   const updated=replace?M.layer(type,{...replace,type,source}):M.layer(type,props);
+   const candidate={...doc,layers:replace?doc.layers.map(t=>t===replace?updated:t):[...doc.layers,updated]};
    if(new Blob([exportVisualOverlay(candidate)]).size>limit)throw Error("This file would exceed the 2 MB project limit. Use a smaller asset.");
-   busy=false;add(type,props);
+   busy=false;
+   if(replace)change(()=>{doc.layers=candidate.layers},"Media replaced. Placement and motion retained.");
+   else add(type,props);
   }catch(e){note(e.message)}finally{busy=false;actions()}
  }
- el("suiteImageFile").onchange=e=>{const f=e.target.files?.[0];e.target.value="";return importMedia(f)};
+ el("suiteImageFile").onchange=e=>{const f=e.target.files?.[0];e.target.value="";const target=replacement;replacement=null;return importMedia(f,null,target)};
+ document.addEventListener("paste",e=>{
+  if(!navigable()||isMessage()||typing(e.target)||document.querySelector("dialog[open]"))return;
+  const image=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith("image/"));
+  if(image){e.preventDefault();void importMedia(image)}
+ });
  well.ondragover=e=>{if(!isMessage()&&!space.hidden&&[...e.dataTransfer.types].includes("Files")){e.preventDefault();e.dataTransfer.dropEffect="copy";well.classList.add("suiteFileHover")}};
  well.ondragleave=()=>well.classList.remove("suiteFileHover");well.ondrop=e=>{if(isMessage()||space.hidden||!e.dataTransfer.files.length)return;e.preventDefault();well.classList.remove("suiteFileHover");const r=stage.getBoundingClientRect();void importMedia(e.dataTransfer.files[0],{x:(e.clientX-r.left)/scale-originX,y:(e.clientY-r.top)/scale-originY})};
- el("suiteUp").onclick=()=>{const l=current();if(l&&!l.locked)change(()=>M.move(doc,l.id,1))};
- el("suiteDown").onclick=()=>{const l=current();if(l&&!l.locked)change(()=>M.move(doc,l.id,-1))};
+ function moveSelection(direction,edge=false){
+  const chosen=new Set(selection());
+  if(busy||!chosen.size||[...chosen].some(l=>l.locked))return;
+  change(()=>{
+   const stack=doc.layers;
+   if(edge){
+    const other=stack.filter(l=>!chosen.has(l));
+    doc.layers=direction>0?[...other,...chosen]:[...chosen,...other];
+   }else{
+    for(const l of direction>0?[...chosen].reverse():chosen)M.move(doc,l.id,direction);
+   }
+  },"Layer order updated.");
+ }
+ el("suiteUp").onclick=()=>moveSelection(1);
+ el("suiteDown").onclick=()=>moveSelection(-1);
+ el("layersFront").onclick=()=>moveSelection(1,true);
+ el("layersBack").onclick=()=>moveSelection(-1,true);
+ el("layersCut").onclick=()=>{el("layersCopy").click();el("suiteDelete").click()};
  const arrangeMenu=el("arrangeMenu");
  arrangeMenu.addEventListener("toggle",()=>{
   if(!arrangeMenu.matches(":popover-open"))return;
@@ -993,13 +1117,17 @@
   const view={"+":"canvas-in","=":"canvas-in","-":"canvas-out","0":"canvas-fit","1":"canvas-actual","2":"canvas-all","3":"canvas-selection"}[key];
   if(view){e.preventDefault();zoom(view);return}
   if(isMessage())return;
-  const shortcut={a:"layersAll",g:e.shiftKey?"layersUngroup":"layersGroup",c:"layersCopy",v:"layersPaste"}[key];
+  const shortcut={x:"layersCut",a:"layersAll",g:e.shiftKey?"layersUngroup":"layersGroup",c:"layersCopy",v:"layersPaste"}[key];
+  if(mod&&key==="v"&&!clipboard.length)return;
   if(mod&&shortcut){e.preventDefault();el(shortcut).click();return}
   const l=current();if(!l)return;
   if(mod&&key==="d"){e.preventDefault();el("suiteDuplicate").click();return}
   if(l.locked||mod)return;
   if(key==="delete"||key==="backspace"){e.preventDefault();el("suiteDelete").click();return}
   if(selectedPart)return;
+  if(e.shiftKey&&["BracketLeft","BracketRight"].includes(e.code)){
+   e.preventDefault();el(e.code==="BracketRight"?"layersFront":"layersBack").click();return;
+  }
   if(key==="["||key==="]"){
    e.preventDefault();el(key==="]"?"suiteUp":"suiteDown").click();return;
   }

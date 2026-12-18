@@ -553,3 +553,8 @@ html body :is(button,a.action):not(.inlineLink):not(:disabled):not([aria-disable
 #layerTimeline .animationLane{position:relative;height:24px;background:linear-gradient(transparent 46%,#767794 46% 54%,transparent 54%)}
 #generalOverlayPanel #layerTimeline .poseMark{position:absolute;top:5px;transform:translateX(-50%) rotate(45deg);padding:0;width:14px;height:14px;min-height:0;min-width:0;background:#c6acff;border:1px solid #222;cursor:ew-resize;touch-action:none;border-radius:3px}
 #generalOverlayPanel #layerTimeline .poseMark:focus-visible,#generalOverlayPanel #layerTimeline .poseMark:hover{background:#9eead6;z-index:3}
+#retouch.studioSheet{width:min(950px,95vw);max-width:95vw}
+#retouch .artTools{align-items:center}
+#retouch .artTools label{display:flex;align-items:center;gap:5px}
+#retouch .artTools :is(input,select){width:auto;margin:0}
+#retouchCanvas{display:block;margin:auto;max-width:100%;max-height:60vh;cursor:crosshair;touch-action:none;background:conic-gradient(#282839 25%,#414159 0 50%,#282839 0 75%,#414159 0) 0 0/18px 18px}
