@@ -300,6 +300,24 @@ app.whenReady().then(async()=>{
   for(const b of document.querySelectorAll(".suiteLayerActions button"))check(b.scrollWidth<=b.clientWidth,"Clipped "+b.textContent);
   const lockTop=()=>el("suiteLayers").querySelector(".suiteLayerRow .suiteLayerToggle:last-child").click();
   lockTop();check(!el("suiteLayers").querySelector(".suiteLayerName").draggable,"Locked layer draggable");lockTop();
+  {
+   const emit=window.obsEmit,packets=[];
+   window.obsEmit=async(event,data,target)=>packets.push({event,data,target});
+   const settle=()=>new Promise(r=>setTimeout(r,450));
+   el("suiteProjectOBS").click();
+   el("obsDesignMode").value="sync";el("testMatching").click();await settle();
+   check(packets[0]?.event==="OverlayStudioLive"&&packets[0].target===packets[0].data.design.sourceId,"Live design target");
+   lockTop();await settle();
+   check(packets.length===2,"Missing live layer change");
+   el("designSyncToggle").click();lockTop();await settle();
+   check(packets.length===2,"Endless did not hold artwork");
+   el("designSyncToggle").click();await settle();
+   check(packets.length===3,"Live sync did not resume");
+   el("designSyncStop").click();await settle();
+   check(packets.at(-1).data.stop&&packets.at(-1).data.session===packets[0].data.session,"OBS stop missing");
+   window.obsEmit=emit;
+   console.log("Editor geometry verified OBS Live sync, Endless hold, resume and stop");
+  }
   checkWheel("thumbnail");reorderLayers("thumbnail");
   const gridStyle=()=>getComputedStyle(el("suiteCanvas"),"::after");
   el("suiteGuides").click();await frame();

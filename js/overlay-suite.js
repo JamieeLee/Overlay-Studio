@@ -521,7 +521,7 @@
    if(!project&&file.size>smallLimit)throw Error("Custom HTML is limited to 2 MiB.");
    const target=!!(project?.alert||project?.collection);
    if((target===notifications?dirty():other?.dirty)&&!confirm("Replace the unsaved "+(target?"alert collection":"design")+"?"))return;
-   busy=false;switchWorkspace(target?"notifications":"overlays");busy=true;
+   stopDesign();busy=false;switchWorkspace(target?"notifications":"overlays");busy=true;
    layerView=freshView();
    if(project){waitingForViewer=false;mode="visual";doc=project;field.value="";selected=null;if(target)focusEvent();note("Visual overlay opened. All editable layers restored.")}
    else{mode="custom";doc=M.create();field.value=html;selected=null;note("Custom HTML opened. Export a new copy to preserve the original.")}
@@ -1211,6 +1211,7 @@
   if(busy||drag||pan)return false;
   cancelDrawing();
   if(notifications!==on){
+   stopDesign();
    extras.clear();
    waitingForViewer=false;
    const previous=capture(),next=other;
@@ -1266,6 +1267,7 @@
   if(message||visual)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");
   document.querySelector('[data-workspace="overlays"]').setAttribute("aria-pressed",String(!notifications&&activeWorkspace==="overlays"));
   if(!message&&!visual)return;
+  if(message)stopDesign();
   lastNotification=message?"design":"notifications";
   const ads=message||(!waitingForViewer&&doc.alert?.type==="ad");
   if(ads)lastAd=lastNotification;
@@ -1687,6 +1689,72 @@
  }
  el("setFrame").onclick=()=>editFrame(false);el("removeFrame").onclick=()=>editFrame(true);
  const testSheet=el("projectTestDialog"),result=el("testResult");
+ // Sample only while explicitly enabled. One in-flight request bounds the queue
+ // during drags and a missed connection never backlogs stale canvas states.
+ let liveDesign=null;
+ const syncButton=el("designSyncToggle"),syncStop=el("designSyncStop"),choice=el("obsDesignMode");
+ function stopDesign(){
+  const s=liveDesign;if(!s)return;
+  liveDesign=null;clearInterval(s.timer);
+  syncButton.hidden=syncStop.hidden=true;
+  el("suiteProjectOBS").hidden=false;
+  note("OBS preview stopped.");
+  enqueueOBS(()=>obsEmit("OverlayStudioLive",{session:s.id,stop:true},s.target))
+   .catch(()=>{if(!liveDesign)note("Stop could not reach OBS. Preview expires within 20 seconds of the last update.")});
+ }
+ function syncLabel(s){
+  syncButton.setAttribute("aria-pressed",String(s.sync));
+  syncButton.textContent=s.retry?"OBS retrying…":s.sync?"Live sync · Endless":"Endless · Sync off";
+  syncButton.title=s.sync?"Pause edits and keep the current OBS preview":"Resume live edits in OBS";
+ }
+ syncStop.onclick=stopDesign;
+ syncButton.onclick=()=>{if(liveDesign){liveDesign.sync=!liveDesign.sync;syncLabel(liveDesign);tickDesign(liveDesign)}};
+ function previewDoc(){
+  if(!drawing||drawing.points.length<2||doc.layers.length>=100)return doc;
+  return {...doc,layers:[...doc.layers,M.layer("path",{...strokeProps(drawing),id:"draft-stroke"})]};
+ }
+ async function tickDesign(s){
+  if(s!==liveDesign||s.pending||Date.now()<s.retry)return;
+  if(mode!=="visual"||notifications||doc.sourceId!==s.source||activeWorkspace!=="overlays"){stopDesign();return}
+  const state=s.sync?M.snapshot(previewDoc()):s.held;
+  const changed=!s.sent||!M.sameSnapshot(s.sent,state);
+  if(!changed&&Date.now()-s.last<5000)return;
+  s.pending=true;
+  try{
+   const packet={session:s.id};
+   if(changed||s.retry||Date.now()-s.full>=15000){
+    const draft=M.restore(state);
+    draft.variants=[];
+    for(const l of draft.layers){
+     if(!l.source)continue;
+     if(s.saved.get(l.id)===l.source){l.source="";l.savedMedia=true}
+    }
+    if(new Blob([JSON.stringify(draft)]).size>smallLimit){
+     stopDesign();note("Live preview exceeds 2 MiB. Save the design, refresh its matching HTML in OBS and select that source.");return;
+    }
+    packet.design=draft;
+    packet.revision=changed?s.revision+1:s.revision;
+   }
+   await enqueueOBS(()=>s===liveDesign&&obsEmit("OverlayStudioLive",packet,s.target));
+   if(s!==liveDesign)return;
+   if(packet.design){s.full=Date.now();s.revision=packet.revision}
+   if(!s.sent||s.retry)note("OBS preview sent. Check the selected browser source for visibility.");
+   s.sent=state;s.held=state;s.last=Date.now();s.retry=0;syncLabel(s);
+  }catch(e){
+   if(s!==liveDesign)return;
+   s.retry=Date.now()+3000;syncLabel(s);note("OBS preview retrying in 3 seconds. "+e.message);
+  }finally{s.pending=false}
+ }
+ function startDesign(target){
+  const saved=new Map();
+  if(target===doc.sourceId){
+   const original=M.restore(baseline).doc;
+   if(original.sourceId===target)for(const l of original.layers)if(l.source)saved.set(l.id,l.source);
+  }
+  const s=liveDesign={target,source:doc.sourceId,id:crypto.randomUUID(),saved,sync:choice.value==="sync",held:M.snapshot(doc),retry:0,revision:0};
+  testSheet.close();syncButton.hidden=syncStop.hidden=false;el("suiteProjectOBS").hidden=true;
+  syncLabel(s);s.timer=setInterval(()=>tickDesign(s),160);tickDesign(s);
+ }
  let receiverFile=null;
  const receiverKey="studio.previewReceiver";
  function receiverId(){
@@ -1695,6 +1763,8 @@
   return id;
  }
  el("suiteProjectOBS").onclick=()=>{
+  el("obsDesignModes").hidden=notifications||!!doc.alert;
+  choice.value="once";
   el("batchLabel").hidden=!doc.variants.length;el("testBatch").value="one";
   result.textContent="";el("testReceiver").disabled=!localStorage.getItem(receiverKey);
   testSheet.showModal();
@@ -1715,6 +1785,7 @@
  async function sendDraft(target){
   if(busy||mode!=="visual")return;
   try{
+   if(!notifications&&!doc.alert&&choice.value!=="once")return startDesign(target);
    const draft=M.normalize(doc);
    const all=el("testBatch").value==="all"&&draft.variants.length>0;
    if(!all)draft.variants=[];
@@ -1888,10 +1959,14 @@
   if(!drawing)return;
   const {points,tool}=drawing;cancelDrawing();
   if(points.length<2){note("Draw at least two points.");return}
+  const props=strokeProps({points,tool});
+  if(Math.max(props.w,props.h)>7680){note("Drawing extends beyond the supported layer size.");return}
+  add("path",props);
+ }
+ function strokeProps({points,tool}){
   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);
   const w=Math.max(8,Math.max(...xs)-x),h=Math.max(8,Math.max(...ys)-y);
-  if(Math.max(w,h)>7680){note("Drawing extends beyond the supported layer size.");return}
-  add("path",{name:tool==="pencil"?"Freehand":"Path",x,y,w,h,border:5,stroke:"#85f1d6",points:points.map(([a,b])=>[(a-x)*10000/w,(b-y)*10000/h])});
+  return {name:tool==="pencil"?"Freehand":"Path",x,y,w,h,border:5,stroke:"#85f1d6",points:points.map(([a,b])=>[(a-x)*10000/w,(b-y)*10000/h])};
  }
  el("panTool").onclick=()=>{
   cancelDrawing();

@@ -135,3 +135,31 @@ for(const key of ['chatpulse','chatfrost','chatvolt']){
  receive({duration_seconds:30,started_at:new Date(Date.now()-60000).toISOString()},"ad");
  timeout.fn();assert.equal(shown,before);
 }
+
+// Continuous design previews bypass the timed queue and restore on stop or loss.
+{
+ const handlers={},frames=[],pending=new Map();
+ let serial=0;
+ const sandbox=vm.createContext({console,document:{documentElement:{dataset:{}}},
+  addEventListener:(key,fn)=>handlers[key]=fn,clearInterval(){},
+  setTimeout:(fn,delay)=>{pending.set(++serial,{fn,delay});return serial},
+  clearTimeout:key=>pending.delete(key)});
+ vm.runInContext(read('js/overlay-render.js'),sandbox);
+ sandbox.renderOverlayDocument=(_stage,d)=>frames.push(d);
+ const saved=M.create("blank");
+ saved.layers.push(M.layer("video",{source:"data:video/webm;base64,AAAA"}));
+ sandbox.runStudioOutput({style:{},replaceChildren(){}},saved,M);
+ const design={...saved,layers:[{...saved.layers[0],x:40,source:"",savedMedia:true}]};
+ const send=data=>handlers.OverlayStudioLive({detail:{target:saved.sourceId,session:"a",...data}});
+ send({design,target:"wrong"});assert.equal(frames.length,1);
+ send({design,revision:1});assert.equal(frames.at(-1).layers[0].x,40);
+ assert.equal(frames.at(-1).layers[0].source,saved.layers[0].source);
+ send({});send({design,revision:1});send({session:"old",stop:true});
+ assert.equal(frames.length,2);assert.equal(pending.size,1);
+ handlers.OverlayStudioPreview({detail:{target:saved.sourceId,design:saved}});
+ assert.equal(frames.length,2);
+ send({stop:true});assert.equal(pending.size,0);assert.equal(frames.at(-1),saved);
+ send({design,revision:2});assert.equal(pending.get(serial).delay,20000);
+ pending.get(serial).fn();assert.equal(frames.at(-1),saved);
+ console.log("OBS design targeting, media reuse, lease, stop and recovery passed.");
+}

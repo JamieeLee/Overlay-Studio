@@ -374,6 +374,37 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
   fit(design);
   renderOverlayDocument(stage,eventDesign(design,event));
  }
+ // A continuous design preview owns only a non-alert source. A short lease
+ // returns it to disk content if Studio closes or the connection disappears.
+ let session=null,expiry,cancelTest,revision,repeat;
+ function stopSession(){
+  clearTimeout(expiry);clearInterval(repeat);session=null;render(project);
+ }
+ if(!project.alert&&!still)addEventListener("OverlayStudioLive",e=>{
+  try{
+   const d=typeof e.detail==="string"?JSON.parse(e.detail):e.detail;
+   if(d?.target!==project.sourceId||!d.session)return;
+   if(d.stop){if(session===d.session)stopSession();return}
+   if(d.design&&(session!==d.session||revision!==d.revision)){
+    if(d.design.alert||d.design.sourceId!==project.sourceId&&project.layers.length)return;
+    const layers=d.design.layers.map(l=>{
+     if(!l.savedMedia)return l;
+     const original=project.layers.find(a=>a.id===l.id&&a.type===l.type);
+     if(!original?.source)throw Error("Refresh saved media in OBS");
+     return {...l,source:original.source};
+    });
+    const design=model.normalize({...d.design,layers});
+    if(design.alert)return;
+    cancelTest?.();queue.length=0;playing=false;
+    clearInterval(repeat);render(design);session=d.session;revision=d.revision;
+    const end=Math.max(0,...(stage.getAnimations?.({subtree:true})||[]).map(a=>a.effect?.getComputedTiming().endTime).filter(Number.isFinite));
+    if(end&&design.layers.some(l=>l.motion.frames.length||l.motion.exit!=="none"&&l.motion.hold>0))
+     repeat=setInterval(()=>render(design),Math.max(500,end));
+   }
+   if(session!==d.session)return;
+   clearTimeout(expiry);expiry=setTimeout(stopSession,20000);
+  }catch{console.warn("Invalid Studio live preview")}
+ });
  function next(){
   playing=false;stage.stopTickers?.();stage.replaceChildren();
   if(queue.length){
@@ -385,7 +416,7 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
     setTimeout(next,remaining*1000);return;
    }
    playing=true;render(design,event);
-   afterAlert(stage,design,next);
+   cancelTest=afterAlert(stage,design,next);
   }else if(!project.alert)render(project);
  }
  function enqueue(design,event,live=false){
@@ -406,7 +437,7 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
    const d=typeof e.detail==="string"?JSON.parse(e.detail):e.detail;
    if(d?.target!==project.sourceId)return;
    if(!project.alert){
-    if(d.type==="replay"&&!playing)render(project);
+    if(d.type==="replay"&&!playing&&!session)render(project);
     return;
    }
    for(const design of designs){
@@ -418,7 +449,7 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
  addEventListener("OverlayStudioPreview",e=>{
   try{
    const d=typeof e.detail==="string"?JSON.parse(e.detail):e.detail;
-   if(d?.target!==project.sourceId||!d.design)return;
+   if(session||d?.target!==project.sourceId||!d.design)return;
    const design=model.normalize(d.design);
    if(design.sourceId!==project.sourceId&&project.layers.length)return;
    const batch=d.all===true?model.alertDesigns(design):[design];

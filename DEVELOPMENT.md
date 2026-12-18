@@ -80,3 +80,7 @@ Run `npm run test:studio` after installing dependencies to exercise collection e
 An exported collection accepts a browser CustomEvent named `OverlayStudioTrigger`. With OBS WebSocket, send a single obs-browser `emit_event` vendor request with that event name. Its event data is an object with `target` (the saved project's sourceId), `type` (follow, subscribe, resub, gift, cheer, raid, ad or all) and optional `event` (Twitch-shaped event data). Missing event data uses a sample. Each trigger joins the same local FIFO as Twitch notifications. No WebSocket service is required for playback inside the source. OBS WebSocket is used for remote test commands. Do not include credentials in vendor events.
 
 Twitch EventSub uses a single session per loaded collection. The browser source registers each configured type on welcome and routes by subscription type. On a Twitch-requested reconnect the new session inherits subscriptions. A fresh connection after a disconnect subscribes again. Browser storage is scoped to the source ID and public client ID.
+
+## OBS preview verification
+
+Design Studio sends targeted continuous previews separately from the alert queue. Use a freshly exported browser source. Automated tests cover target filtering, hold, resume, saved media reuse, expiry and Stop. Before promotion, check real OBS with rapid drags, strokes, idle playback, large saved media, source refresh and WebSocket loss. Confirm saved artwork returns on Stop and alerts remain independent.
