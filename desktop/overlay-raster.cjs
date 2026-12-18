@@ -2,6 +2,16 @@
 // Render a generated visual export in an isolated, network-disabled offscreen renderer.
 const {encodeClip,isClip}=require('./overlay-media.cjs');
 const {randomUUID}=require('node:crypto');
+// Serve one document in a private session. Chromium limits navigation URL
+// length, so keep the project bytes in the response body, off disk.
+const renderURL='https://render.invalid/overlay.html';
+async function loadArtwork(wc,html){
+ const protocol=wc.session.protocol;
+ protocol.handle('https',request=>request.url===renderURL&&request.method==='GET'
+  ?new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}})
+  :Response.error());
+ try{await wc.loadURL(renderURL)}finally{protocol.unhandle('https')}
+}
 function dimensions(o){
  const width=Number(o?.width),height=Number(o?.height);
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<160||width>7680||height<90||height>4320)throw Error('Unsupported output resolution.');
@@ -15,7 +25,7 @@ async function renderRaster(html,output,format,electron,destination){
  const isolated=session.fromPartition('suite-raster-'+randomUUID(),{cache:false});
  isolated.setPermissionRequestHandler((_wc,_p,callback)=>callback(false));
  isolated.setPermissionCheckHandler(()=>false);
- isolated.webRequest.onBeforeRequest((details,callback)=>callback({cancel:! /^(data:|about:blank$)/i.test(details.url)}));
+ isolated.webRequest.onBeforeRequest((details,callback)=>callback({cancel:details.url!==renderURL&&! /^(data:|about:blank$)/i.test(details.url)}));
  const win=new BrowserWindow({width,height,useContentSize:true,show:false,frame:false,transparent:true,backgroundColor:'#00000000',webPreferences:{session:isolated,offscreen:{deviceScaleFactor:1},contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true,backgroundThrottling:false}});
  let timer;
  try{
@@ -44,8 +54,7 @@ async function renderRaster(html,output,format,electron,destination){
   };
   const src=html.replace(/<html\b/i,clip?'<html data-suite-still="motion"':'<html data-suite-still="true"').replace(/<head>/i,'<head>'+policy);
   const task=(async()=>{
-   // Load via a data URL to avoid granting filesystem access to this renderer.
-   await wc.loadURL('data:text/html;base64,'+Buffer.from(src).toString('base64'));
+   await loadArtwork(wc,src);
    wc.setZoomFactor(1);
    await wc.executeJavaScript("Promise.all([("+seekVideos+")(0),document.fonts.ready,...Array.from(document.images,i=>i.decode().catch(()=>{}))]).then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))");
    if(clip){
@@ -70,4 +79,4 @@ async function renderRaster(html,output,format,electron,destination){
   return await Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Rendering timed out.')),clip?1200000:30000)})]);
  }finally{controller.abort();clearTimeout(timer);if(!win.isDestroyed())win.destroy();isolated.webRequest.onBeforeRequest(null);await isolated.clearStorageData().catch(()=>{})}
 }
-module.exports={dimensions,renderRaster};
+module.exports={dimensions,renderRaster,loadArtwork,renderURL};

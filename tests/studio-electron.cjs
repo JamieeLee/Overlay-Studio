@@ -3,13 +3,13 @@
 const {app,BrowserWindow,session}=require('electron');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {renderRaster}=require('../desktop/overlay-raster.cjs');
+const {renderRaster,loadArtwork,renderURL}=require('../desktop/overlay-raster.cjs');
 app.disableHardwareAcceleration();
 const timer=setTimeout(()=>{console.error("Studio desktop tests exceeded three minutes");app.exit(1)},180000);
 app.whenReady().then(async()=>{
  const win=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{partition:'studio-smoke',sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
  const wc=win.webContents;
- wc.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:/^https?:/.test(d.url)}));
+ wc.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:d.url!==renderURL&&/^https?:/.test(d.url)}));
  wc.on('console-message',event=>{if(event.level==='error')console.error(event.message);else if(event.message?.startsWith('Editor geometry'))console.log(event.message)});
  await win.loadFile(path.join(__dirname,'../Setup.html'));
  // Measure the composited grid, independent of its CSS values.
@@ -496,7 +496,7 @@ app.whenReady().then(async()=>{
   check(combined&&OverlayModel.decode(combined).variants.length===2,"Message replaced other events");
   return [files[0],files[2],exportVisualOverlay(sampleDoc),combined,mediaHtml];
  })()`);
- await wc.loadURL('data:text/html;base64,'+Buffer.from(artwork).toString('base64'));
+ await loadArtwork(wc,artwork);
  assert(await wc.executeJavaScript(`document.querySelector(".suitePathText")?.children.length===14&&document.querySelector("video")?.parentElement.style.clipPath.startsWith("path(")`));
  console.log("Editor geometry verified nested groups, animation tracks, editable curves, text on path and masked video playback");
  assert(html&&html.includes('function listenForAlert'));
