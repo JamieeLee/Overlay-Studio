@@ -16,6 +16,23 @@ const html=(w)=>'<script type="application/json" id="twitch-overlay-project">'+J
  await writeOverlay(design,large,async()=>false);
  const store=new FileStore(path.join(dir,'state'));await store.init();
  const folder=await store.remember(dir,'directory');
+ // Exercise the desktop IPC handler with the OS dialog replaced by a test double.
+ const src=await fs.readFile(path.join(__dirname,'../desktop/main.cjs'),'utf8');
+ const picker=src.slice(src.indexOf(' let picking=false'),src.indexOf(" handler('suite-export'"));
+ const dialog={};let open;
+ const bind=new Function('handler','dialog','app','win','store','fs','path','randomUUID','savedSuiteFiles','isMarquee','visualLimit',picker);
+ bind((name,fn)=>{if(name==='suite-open')open=fn},dialog,{getPath:()=>dir},{},store,fs,path,require('node:crypto').randomUUID,new Map(),require('../desktop/file-store.cjs').isMarquee,MAX);
+ for(let i=0;i<20;i++){
+  let release;
+  dialog.showOpenDialog=()=>new Promise(resolve=>{release=resolve});
+  const pending=open(false,folder.id);
+  assert.equal(await open(false),null);release({canceled:true});assert.equal(await pending,null);
+  dialog.showOpenDialog=async()=>({filePaths:[f]});
+  assert.equal(Buffer.from((await open(false)).bytes).toString(),'unrelated');
+  dialog.showOpenDialog=async()=>{throw Error('dialog closed')};
+  await assert.rejects(open(false),/dialog closed/);
+ }
+ console.log('Native picker re-entry, cancellation and recovery passed.');
  const entry=(await store.list(folder.id)).find(e=>e.name==='Large.html');
  await assert.rejects(store.read(entry.id),/oversized/);
  assert.equal((await store.read(entry.id,MAX)).text,large);

@@ -328,7 +328,11 @@ app.whenReady().then(async()=>{
   el("suiteGuides").click();await frame();
   check(el("suiteGuidePanel").matches(":popover-open")&&rect("suiteGuidePanel").right<=innerWidth,"Guides panel unavailable");
   el("suiteGrid").click();pick("suiteGridStep","32");el("suiteSnap").click();
-  check(gridStyle().pointerEvents==="none"&&gridStyle().backgroundSize.includes("32px")&&!el("suiteSnap").checked,"Grid cannot be used independently");
+  // At compact window sizes minor lines are thinned, without changing snap spacing.
+  const visibleStep=32*2**Math.max(0,Math.ceil(Math.log2(8/(32*visualScale()))));
+  check(gridStyle().pointerEvents==="none"&&parseFloat(gridStyle().backgroundSize)===visibleStep&&+el("suiteGridStep").value===32&&!el("suiteSnap").checked,"Grid cannot be used independently: "+gridStyle().backgroundSize+" at "+visualScale());
+  el("gridOpacity").value="30";el("gridOpacity").oninput();
+  check(Math.abs(+gridStyle().opacity-.3)<.01,"Grid opacity ignored");
   check(Math.abs(parseFloat(gridStyle().backgroundPosition)-parseFloat(getComputedStyle(el("suiteCanvasSpace")).getPropertyValue("--origin-x")))<.1,"Grid origin does not follow artwork");
   el("suiteAlignGuides").click();el("suiteGuidePanel").hidePopover();
   check(!el("suiteGuidePanel").matches(":popover-open")&&el("suiteAlignGuides").checked,"Alignment preference lost");

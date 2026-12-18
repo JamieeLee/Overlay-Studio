@@ -590,3 +590,10 @@ html body :is(button,a.action):not(.inlineLink):not(:disabled):not([aria-disable
  #generalOverlayPanel #sharedZoomSlider,#generalOverlayPanel #suiteZoomReadout{display:none}
  #generalOverlayPanel .suiteCanvasFooter button:not([hidden]){padding-inline:4px;font-size:11px}
 }
+@container (max-width:580px){
+ .studio-desktop #generalOverlayPanel .suiteCanvasFooter #sharedZoom button.alt,
+ .studio-desktop #generalOverlayPanel .suiteCanvasFooter button:is(#designEndless,#designSyncToggle,#designSyncStop,#designSettings,#suiteMotionStop,#suiteMotionPreview,#suiteProjectOBS){
+  min-width:0;font-size:11px;padding:2px 4px;white-space:nowrap
+ }
+ #generalOverlayPanel .suiteCanvasFooter .suiteToolbarSpacer{display:none}
+}
