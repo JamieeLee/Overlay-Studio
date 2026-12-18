@@ -1,45 +1,75 @@
-// Original, dependency-free effects. Material remains the base; effects are layered on top.
+// Filter the rendered alpha, including glyph holes, path strokes and masked video.
+// The same function is serialized into the self-contained OBS document.
 function applyOverlayEffects(node,layer,effects){
  const active=(effects||[]).filter(e=>e.enabled&&e.intensity>0);
  if(!active.length)return;
- const animate=(n,frames,options)=>{if(typeof n.animate==="function")n.animate(frames,options)};
- const make=(style)=>{const n=document.createElement("div");n.dataset.suiteEffect="true";Object.assign(n.style,{position:"absolute",pointerEvents:"none",boxSizing:"border-box",...style});node.append(n);return n};
- const filters=[];
- for(const e of active){
-  const i=e.intensity/100,c=e.color,t=100000/e.speed;
-  if(e.kind==="glow"||e.kind==="shadow"){
-   filters.push(e.kind==="glow"?"drop-shadow(0 0 "+(3+18*i)+"px "+c+")":"drop-shadow("+(8*i)+"px "+(10*i)+"px "+(6+12*i)+"px "+c+")");
-   continue;
+ const ns="http://www.w3.org/2000/svg";
+ const make=(parent,tag,attrs={})=>{
+  const n=document.createElementNS(ns,tag);
+  for(const [key,value] of Object.entries(attrs))n.setAttribute(key,String(value));
+  parent.append(n);return n;
+ };
+ const id="studioFx"+(applyOverlayEffects.serial=(applyOverlayEffects.serial||0)+1);
+ const svg=make(node,"svg",{width:0,height:0,"aria-hidden":"true","data-suite-effect":"true"});
+ Object.assign(svg.style,{position:"absolute",pointerEvents:"none"});
+ const pad=85;
+ const filter=make(make(svg,"defs"),"filter",{id,filterUnits:"userSpaceOnUse",x:-pad,y:-pad,width:layer.w+2*pad,height:layer.h+2*pad,"color-interpolation-filters":"sRGB"});
+ const op=(tag,attrs)=>make(filter,"fe"+tag,attrs);
+ const back=[],front=[];
+ function place(e,name){
+  if(!e.area){(e.kind==="shimmer"?front:back).push(name);return}
+  const result=name+"Placed";
+  if(e.area==="outline"){
+   op("Morphology",{in:"SourceAlpha",operator:"dilate",radius:4,result:"outer"});
+   op("Morphology",{in:"SourceAlpha",operator:"erode",radius:2,result:"inner"});
+   op("Composite",{in:"outer",in2:"inner",operator:"out",result:"contour"});
   }
-  if(e.kind==="pulse"){
-   const rim=make({inset:"0",borderRadius:"inherit",boxShadow:"0 0 "+(4+30*i)+"px "+c,opacity:".15"});
-   animate(rim,[{opacity:.1},{opacity:i},{opacity:.1}],{duration:t*2,iterations:Infinity,easing:"ease-in-out"});continue;
-  }
-  if(e.kind==="shimmer"){
-   const shine=make({inset:"0",borderRadius:(layer.type==="camera"||layer.type==="chatframe")?(layer.layout==="round"?"50%":layer.radius+"px"):"inherit",background:"linear-gradient(110deg,transparent 30%,"+c+" 48%,transparent 65%)",backgroundSize:"300% 100%",mixBlendMode:"screen",opacity:String(i*.5)});
-   // Keep the opening of frames transparent.
-   if((layer.type==="camera"||layer.type==="chatframe")&&(!node.dataset.suitePart||node.dataset.suitePart==="border"||node.dataset.suitePart==="corners")){shine.style.mask="linear-gradient(#fff 0 0) padding-box,linear-gradient(#fff 0 0)";shine.style.maskComposite="exclude";shine.style.padding=Math.max(2,layer.border||4)+"px"}
-   animate(shine,[{backgroundPosition:"180% 0"},{backgroundPosition:"-100% 0"}],{duration:t*2.5,iterations:Infinity});continue;
-  }
-  if(e.kind==="electric"){
-   const rim=make({inset:"-2px",border:"2px solid "+c,borderRadius:"inherit",boxShadow:"0 0 "+(8+14*i)+"px "+c,opacity:String(i*.8)});
-   const sparks=Array.from({length:10},(_,j)=>({opacity:j%3===0?.25*i:i,transform:"translate("+(Math.sin(j*7)*2*i)+"px,"+(Math.cos(j*5)*2*i)+"px)"}));
-   animate(rim,sparks,{duration:t*.8,iterations:Infinity,easing:"steps(1,end)"});continue;
-  }
-  if(e.kind==="fire"){
-   // Individual flame tongues rise from the upper edge, leaving the artwork visible.
-   const count=Math.max(5,Math.min(20,Math.round(layer.w/55)));
-   const holder=make({left:"0",right:"0",top:"0",height:Math.max(14,Math.min(90,layer.h*.55))*i+"px",transform:"translateY(-88%)",overflow:"visible",mixBlendMode:"screen",opacity:String(.35+i*.6)});
-   for(let j=0;j<count;j++){
-    const n=document.createElement("div"),phase=(j*37%97)/97;
-    Object.assign(n.style,{position:"absolute",pointerEvents:"none",left:(j/count*100)+"%",bottom:"0",width:(170/count)+"%",height:(55+phase*45)+"%",borderRadius:"52% 48% 42% 46% / 80% 78% 22% 20%",background:"radial-gradient(ellipse at 50% 88%,#fff4c1 0%,#ffcc4b 21%,"+c+" 50%,transparent 77%)",transformOrigin:"50% 100%",filter:"blur("+Math.max(1,2*i)+"px)"});
-    holder.append(n);
-    animate(n,[{transform:"scale(.7,.55) skewX(-10deg)",opacity:.5},{transform:"scale(1,1.1) skewX(13deg)",opacity:1},{transform:"scale(.8,.7) skewX(-5deg)",opacity:.65}],{duration:t*(.65+phase*.6),delay:-phase*t,iterations:Infinity,direction:"alternate",easing:"ease-in-out"});
-   }
-   filters.push("drop-shadow(0 0 "+(3+10*i)+"px "+c+")");
-  }
+  op("Composite",{in:name,in2:e.area==="outline"?"contour":"SourceAlpha",operator:e.area==="ambient"?"out":"in",result});
+  (e.area==="ambient"?back:front).push(result);
  }
- if(filters.length)node.style.filter=[node.style.filter,...filters].filter(Boolean).join(" ");
+ for(const [index,e] of active.entries()){
+  const i=e.intensity/100,kind=e.kind,name="paint"+index;
+  const cycle=(n,k,values,seconds=1)=>make(n,"animate",{attributeName:k,values,dur:seconds*100/e.speed+"s",repeatCount:"indefinite"});
+  const tint=(input,color,result,opacity=1)=>{
+   op("Flood",{"flood-color":color,"flood-opacity":opacity,result:"color"});
+   op("Composite",{in:"color",in2:input,operator:"in",result});
+  };
+  if(kind==="shimmer"){
+   // Slide a narrow band across the artwork, then cut it to the actual ink.
+   const w=Math.max(6,layer.w*.12);
+   const band=op("Flood",{x:0,y:-pad,width:w,height:layer.h+2*pad,"flood-color":e.color,"flood-opacity":i,result:"band"});
+   cycle(band,"x",[-w,layer.w+w].join(";"),2.5);
+   op("GaussianBlur",{in:"band",stdDeviation:w*.32,result:"shine"});
+   if(e.area==="ambient"){
+    op("GaussianBlur",{in:"SourceAlpha",stdDeviation:10,result:"spread"});
+    op("Composite",{in:"shine",in2:"spread",operator:"in",result:name});
+   }else op("Composite",{in:"shine",in2:"SourceAlpha",operator:"in",result:name});
+   place(e,name);continue;
+  }
+  if(kind==="fire"||kind==="electric"){
+   const fire=kind==="fire",rise=fire?5+19*i:1;
+   op("Morphology",{in:"SourceAlpha",operator:"dilate",radius:fire?"1 "+rise*.52:1+i,result:"rim"});
+   const lifted=op("Offset",{in:"rim",dy:-rise*.58,result:"lift"});
+   if(fire)cycle(lifted,"dy",[-rise*.55,-rise*.87,-rise*.55].join(";"),.72);
+   const noise=op("Turbulence",{type:"fractalNoise",baseFrequency:fire?".072 .025":".12 .12",numOctaves:2,seed:7,result:"noise"});
+   cycle(noise,"baseFrequency",fire?".072 .025;.055 .045;.072 .025":".12 .12;.23 .19;.12 .12",fire?1.1:.28);
+   op("DisplacementMap",{in:"lift",in2:"noise",scale:(fire?34:13)*i,xChannelSelector:"R",yChannelSelector:"G",result:"edge"});
+   op("GaussianBlur",{in:"edge",stdDeviation:fire?1.6:.65,result:"soft"});
+   tint("soft",e.color,name,i);place(e,name);
+   op("GaussianBlur",{in:"SourceAlpha",stdDeviation:2+3*i,result:"hot"});
+   tint("hot",fire?"#ffce63":e.color,name+"core",i);place(e,name+"core");continue;
+  }
+  const shadow=kind==="shadow";
+  const blur=op("GaussianBlur",{in:"SourceAlpha",stdDeviation:shadow?3+9*i:3+13*i,result:"halo"});
+  if(kind==="pulse")cycle(blur,"stdDeviation",[2,5+20*i,2].join(";"),1.8);
+  op("Offset",{in:"halo",dx:shadow?8*i:0,dy:shadow?10*i:0,result:"shift"});
+  const transfer=op("ComponentTransfer",{in:"shift",result:"boost"});
+  make(transfer,"feFuncA",{type:"linear",slope:i*(shadow?1.4:3.5)});
+  tint("boost",e.color,name);place(e,name);
+ }
+ const merge=op("Merge");
+ for(const input of [...back,"SourceGraphic",...front])make(merge,"feMergeNode",{in:input});
+ node.style.filter=[node.style.filter,"url(#"+id+")"].filter(Boolean).join(" ");
 }
 function componentStyle(l){
  const a=l.accent||"#a970ff",b=l.fill||"#24243b";
@@ -236,6 +266,15 @@ function renderOverlayLayer(layer,editing=false){
   }
  }
  if(layer.parts&&typeof node.querySelectorAll==="function"){for(const n of node.querySelectorAll("[data-suite-part]")){const p=layer.parts[n.dataset.suitePart];if(p?.effects?.length)applyOverlayEffects(n,{...layer,...p},p.effects)}}
+ // Clip on an inner surface so the outer silhouette filter can extend past it.
+ if((node.style.clipPath||["image","video"].includes(layer.type))&&layer.effects?.some(e=>e.enabled&&e.intensity)){
+  const face=document.createElement("div");
+  Object.assign(face.style,{position:"absolute",inset:"0",boxSizing:"border-box"});
+  for(const prop of ["clipPath","background","border","borderRadius","boxShadow","overflow"]){
+   face.style[prop]=node.style[prop];node.style[prop]="";
+  }
+  face.append(...node.childNodes);node.append(face);
+ }
  applyOverlayEffects(node,layer,layer.effects);
  return node;
 }

@@ -37,7 +37,7 @@ app.whenReady().then(async()=>{
  assert(bright>50&&dark>200,"Grid at 5% or smaller not painted: "+bright+" bright, "+dark+" dark");
  await wc.executeJavaScript(`el("suiteCanvasWell").style.maxHeight="";el("suiteUndo").click();el("suiteGrid").click();el("suiteBackdrop").value="midnight";el("suiteBackdrop").onchange();el("suiteZoomFit").click();`);
  console.log("Editor geometry verified grid pixels at minimum zoom");
- const [html,thumbnail,clip,combined,artwork]=await wc.executeJavaScript(`(async()=>{
+ const [html,thumbnail,clip,combined,artwork,glowProof,fireProof]=await wc.executeJavaScript(`(async()=>{
   const check=(ok,msg)=>{if(!ok)throw Error(msg)};
   const pick=(id,value)=>{el(id).value=value;el(id).dispatchEvent(new Event('change'))};
   document.documentElement.classList.add("studio-desktop");StudioView.mount();
@@ -304,7 +304,7 @@ app.whenReady().then(async()=>{
    const emit=window.obsEmit,packets=[];
    window.obsEmit=async(event,data,target)=>packets.push({event,data,target});
    const settle=()=>new Promise(r=>setTimeout(r,450));
-   el("suiteProjectOBS").click();
+   el("designSettings").click();
    el("obsDesignMode").value="sync";el("testMatching").click();await settle();
    check(packets[0]?.event==="OverlayStudioLive"&&packets[0].target===packets[0].data.design.sourceId,"Live design target");
    lockTop();await settle();
@@ -315,6 +315,11 @@ app.whenReady().then(async()=>{
    check(packets.length===3,"Live sync did not resume");
    el("designSyncStop").click();await settle();
    check(packets.at(-1).data.stop&&packets.at(-1).data.session===packets[0].data.session,"OBS stop missing");
+   el("designEndless").click();await settle();
+   check(!el("projectTestDialog").open&&packets.at(-1).data.design&&el("designEndless").getAttribute("aria-pressed")==="true","One-click Endless failed");
+   el("designSyncStop").click();await settle();
+   el("suiteProjectOBS").click();await settle();
+   check(!el("projectTestDialog").open&&packets.at(-1).event==="OverlayStudioPreview","One-click test failed");
    window.obsEmit=emit;
    console.log("Editor geometry verified OBS Live sync, Endless hold, resume and stop");
   }
@@ -512,8 +517,66 @@ app.whenReady().then(async()=>{
   await window.overlaySuite.export();
   const combined=files.findLast(f=>OverlayModel.decode(f)?.alert?.type==="ad");
   check(combined&&OverlayModel.decode(combined).variants.length===2,"Message replaced other events");
-  return [files[0],files[2],exportVisualOverlay(sampleDoc),combined,mediaHtml];
+  switchWorkspace("overlays");await frame();
+  const emptyDoc=OverlayModel.create("blank");
+  const data=new TextEncoder().encode(exportVisualOverlay(emptyDoc));
+  let calls=0;
+  window.studioDesktop.openArtwork=async media=>{
+   if(media)return {bytes:new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><circle cx="24" cy="24" r="24" fill="blue"/></svg>'),name:"test.svg",type:"image/svg+xml"};
+   calls++;
+   return calls%2?null:{bytes:data,name:"blank.html",id:"opened",type:"text/html"};
+  };
+  for(let i=0;i<6;i++)await window.overlaySuite.open();
+  check(calls===6&&!canvas.querySelector(".suite-layer"),"Open after cancellation");
+  await el("suiteImport").onclick();check(canvas.querySelector("img")?.src.startsWith("data:image/"),"SVG import");
+  el("suiteUndo").click();
+  document.querySelector('[data-suite-add="arrow"]').click();await frame();
+  el("viewLock").click();
+  const beforeZoom=visualScale();
+  viewport.dispatchEvent(new WheelEvent("wheel",{deltaY:-300,bubbles:true,cancelable:true}));
+  check(beforeZoom===visualScale(),"View lock failed");
+  const box=()=>canvas.querySelector(".suiteSelection").getBoundingClientRect();
+  const grip=canvas.querySelector('[data-side="rotate"]').getBoundingClientRect();
+  const cx=grip.left+grip.width/2,cy=grip.top+grip.height/2;
+  check(document.elementFromPoint(cx,cy)?.dataset.side==="rotate","Rotation grip unreachable");
+  const moveFrom=(x,y,toX,toY)=>{
+   const hit=document.elementFromPoint(x,y);
+   for(const [type,target,X,Y] of [["pointerdown",hit,x,y],["pointermove",canvas,toX,toY],["pointerup",canvas,toX,toY]])
+    target.dispatchEvent(new PointerEvent(type,{pointerId:1,button:0,clientX:X,clientY:Y,bubbles:true,cancelable:true}));
+  };
+  const capture=canvas.setPointerCapture;canvas.setPointerCapture=()=>{};
+  const b=box();moveFrom(b.left+b.width*.25,b.top+b.height*.17,b.left+b.width*.25+44,b.top+b.height*.17);
+  check(box().left>b.left+20,"Transparent arrow bounds did not move object");
+  const rot=canvas.querySelector('[data-side="rotate"]').getBoundingClientRect();
+  moveFrom(rot.left+rot.width/2,rot.top+rot.height/2,box().right+10,box().top+box().height/2);
+  check(!layer().style.transform.includes("rotate(0deg)"),"Rotation drag had no effect");
+  canvas.setPointerCapture=capture;el("viewLock").click();
+  el("suiteEffectsTab").click();
+  document.querySelector('#suiteEffectChoices [data-effect="glow"]').click();
+  check(layer().querySelector("filter")&&layer().firstElementChild.style.clipPath.startsWith("polygon"),"Arrow filter clipped");
+  el("animateLayer").click();document.querySelector('[data-pose="pop"]').click();await frame();
+  check(!el("motionScrub").hidden&&el("layerTimeline").querySelectorAll(".poseMark").length===3,"Animate preset");
+  el("suiteMotionStop").click();
+  console.log("Editor geometry verified repeated picker cancellation, SVG import, locked view, arrow drag, rotation, effects and keyframes");
+  const proof=OverlayModel.create("blank");
+  proof.width=320;proof.height=180;
+  proof.layers=[OverlayModel.layer("arrow",{x:40,y:40,w:240,h:100,fill:"#ffffff",effects:[{kind:"glow",intensity:95,color:"#00ff00"}]})];
+  const glowProof=exportVisualOverlay(proof);
+  proof.layers=[OverlayModel.layer("text",{x:0,y:35,w:320,h:110,text:"I",size:66,fill:"#ffffff",effects:[{kind:"fire",intensity:95,color:"#ff4500"}]})];
+  const fireProof=exportVisualOverlay(proof);
+  return [files[0],files[2],exportVisualOverlay(sampleDoc),combined,mediaHtml,glowProof,fireProof];
  })()`);
+ for(const [source,kind] of [[glowProof,"glow"],[fireProof,"fire"]]){
+  const pixels=require('electron').nativeImage.createFromBuffer(await renderRaster(source,{width:320,height:180},"png",{BrowserWindow,session})).getBitmap();
+  let ink=0,stray=0;
+  for(let j=0;j<pixels.length;j+=4){
+   const x=j/4%320;
+   if(pixels[j+3]>12&&(kind==="glow"?pixels[j+1]>pixels[j+2]+10:pixels[j+2]>pixels[j]+10))ink++;
+   if(kind==="fire"&&(x<60||x>260)&&pixels[j+3]>12)stray++;
+  }
+  console.log("Editor geometry",kind,ink,stray);
+  assert(ink>50&&!stray,kind+" silhouette rendering failed");
+ }
  await loadArtwork(wc,artwork);
  assert(await wc.executeJavaScript(`document.querySelector(".suitePathText")?.children.length===14&&document.querySelector("video")?.parentElement.style.clipPath.startsWith("path(")`));
  console.log("Editor geometry verified nested groups, animation tracks, editable curves, text on path and masked video playback");

@@ -22,12 +22,18 @@
  const note=t=>{status.textContent=t};
  function actions(){
   el("suiteProjectOBS").disabled=busy||!doc.layers.length;
+  for(const id of ["designSyncToggle","designEndless"]){
+   el(id).hidden=notifications||!!doc.alert;el(id).disabled=busy||!doc.layers.length;
+  }
   el("folderOpen").disabled=busy;
   el("suiteTestAll").hidden=!doc.variants.length;el("suiteTestAll").disabled=busy;
   eventControls();
   el("suiteMotionPreview").textContent=doc.alert?.type==="ad"?"Test ad":doc.alert?"Test alert":"Preview motion";
   const obsFile=!!savedFile&&savedFile.purpose==="stream";el("suiteDragQuick").hidden=!obsFile;el("suiteRevealQuick").hidden=!savedFile;el("suiteRevealQuick").disabled=busy||!savedFile;el("suiteDragQuick").disabled=!obsFile||busy;el("suiteDragSaved").disabled=!obsFile||busy;el("suiteRevealSaved").disabled=!obsFile||busy; el("suiteInstallNote").textContent=obsFile?(savedFile.name+" · "+(savedFile.kind==="html"?"Browser source":isClip(savedFile.kind)?"Media source":"Image source")+(savedFile.width?" · "+savedFile.width+" × "+savedFile.height:"")+(dirty()?" · Unsaved changes are not in this file.":"")+". Drag into the OBS Sources panel."):"Design and save an overlay first, then drag the saved file into OBS.";
   el("suiteExport").dataset.ready=String(dirty()&&!busy);el("suiteDiscard").disabled=!dirty()||busy;el("suiteExport").disabled=busy||(notifications&&!doc.alert&&!dirty())||(mode==="custom"&&!field.value.trim());
+  el("suiteSaveAs").disabled=el("suiteExport").disabled;
+  el("suiteMediaExport").disabled=mode!=="visual"||el("suiteExport").disabled;
+  el("suiteImport").disabled=busy||mode!=="visual"||(notifications&&!doc.alert);
   for(const id of ["startThumbnail","suiteNew","suiteOpen","suiteMode","suiteTemplate","suiteAddImage"])el(id).disabled=busy;for(const card of el("suiteComponents").children)card.disabled=busy;
   field.readOnly=busy;paintHistory();
  }
@@ -88,7 +94,7 @@
   surface.dataset.grid=String(gridToggle.checked);
   surface.style.setProperty("--grid-step",shown+"px");
   surface.style.setProperty("--grid-line",1/scale+"px");
-  surface.style.setProperty("--grid-color",["daylight","forest","neutral"].includes(surface.dataset.backdrop)?"#10223b":"#bbe7ff");
+  surface.style.setProperty("--grid-color",["daylight","forest","neutral","transparent"].includes(surface.dataset.backdrop)?"#10223b":"#bbe7ff");
  }
  gridStep.oninput=paintGrid;
  alignToggle.onchange=gridToggle.onchange=gridStep.onchange=snapToggle.onchange=()=>{
@@ -96,6 +102,7 @@
   try{localStorage.setItem(gridKey,JSON.stringify({align:alignToggle.checked,show:gridToggle.checked,snap:snapToggle.checked,step:gridStep.value}))}catch{}
  };
  // Only the view moves. Keep the center offset in document units, separate from undo and export.
+ let frozen=false;
  let originX=0,originY=0,pan=null,hand=false,panTool=false;
  function resetView(exact=false){camera().exactFrame=exact;camera().zoomChoice=camera().viewX=camera().viewY=0}
 
@@ -123,8 +130,8 @@
    control.max=String(g.ceiling*100);
    if(control.type==="range"||document.activeElement!==control)control.value=String(percent);
   }
-  el("suiteZoomOut").disabled=scale<=g.fit;
-  el("suiteZoomIn").disabled=scale>=g.ceiling;
+  el("suiteZoomOut").disabled=frozen||scale<=g.fit;
+  el("suiteZoomIn").disabled=frozen||scale>=g.ceiling;
   target.style.width=g.w/scale+"px";target.style.height=g.h/scale+"px";target.style.transform="scale("+scale+")";
   space.style.width=g.w+"px";space.style.height=g.h+"px";
   if(ad){
@@ -147,6 +154,16 @@
   const l=extras.size?selectionBounds(selection()):current();if(!l||!selectionBox)return;
   Object.assign(selectionBox.style,{left:l.x+"px",top:l.y+"px",width:l.w+"px",height:l.h+"px",transform:"rotate("+l.rotation+"deg)",borderWidth:(1.5/scale)+"px"});
   selectionBox.style.setProperty("--unit",1/scale+"px");
+  const turn=selectionBox.querySelector('[data-side="rotate"]');
+  if(turn){
+   const v=well.getBoundingClientRect();
+   if(!drag){
+    turn.style.top="calc(-30 * var(--unit))";
+    const b=turn.getBoundingClientRect();
+    if(b.top<v.top||b.left<v.left||b.right>v.right||b.bottom>v.bottom)
+     turn.style.top="calc(28 * var(--unit))";
+   }
+  }
   selectionBox.classList.toggle("compact",Math.min(l.w,l.h)*scale<24);
  }
  // Curve data belongs to each layer. A template path can be hidden or deleted after use.
@@ -327,7 +344,7 @@
    const handles=extras.size?["se","sw","ne","nw","rotate"]:["se","sw","ne","nw","n","s","w","e","rotate"];
    for(const side of handles){
     const h=document.createElement("div"),turn=side==="rotate";
-    h.className="suiteResize";h.dataset.resize=l.id;h.dataset.side=side;
+    if(turn){h.textContent="↻";h.setAttribute("aria-label","Rotate selection")}h.className="suiteResize";h.dataset.resize=l.id;h.dataset.side=side;
     h.style.left=turn?"50%":side.includes("w")?"0":side.includes("e")?"100%":"50%";
     h.style.top=turn?"calc(-26 * var(--unit))":side.includes("n")?"0":side.includes("s")?"100%":"50%";
     h.style.cursor=turn?"grab":side.length===1?("ns".includes(side)?"ns-resize":"ew-resize"):["se","nw"].includes(side)?"nwse-resize":"nesw-resize";
@@ -500,7 +517,23 @@
  }
  function change(mut,msg){if(busy||mode!=="visual")return;remember();mut();paint(msg||"Unsaved changes.")}
  function replaceAllowed(){return !busy&&(!dirty()||confirm("Replace the current unsaved overlay?"))}
- function open(){if(!busy)el("suiteFile").click()}
+ let picking=false;
+ async function chooseArtwork(media=false,replace=null){
+  if(busy||picking)return;
+  if(!window.studioDesktop?.openArtwork){
+   replacement=replace;el(media?"suiteImageFile":"suiteFile").click();return;
+  }
+  picking=true;
+  try{
+   const item=await window.studioDesktop.openArtwork(media,projectFolder?.id);
+   if(!item)return;
+   const file=new File([item.bytes],item.name,{type:item.type});
+   if(media)await importMedia(file,null,replace);
+   else await importFile(file,item.id);
+  }catch(error){note("Could not open file. "+error.message)}
+  finally{picking=false}
+ }
+ function open(){return chooseArtwork()}
  function restoreSnapshot(s){const v=M.restore(s);mode=v.mode;doc=v.doc;field.value=v.raw||"";selected=null;selectedPart="";undo=[];redo=[]}
  function discard(){if(busy)return;restoreSnapshot(baseline);newDraft=false;paint("Edits discarded. Original files were not modified.")}
  function newOverlay(kind=el("suiteTemplate").value){
@@ -509,9 +542,9 @@
  }
  function add(type,extra={}){
   if(busy||(notifications&&!doc.alert)||doc.layers.length>=100)return;
-  change(()=>{const l=M.layer(type,{x:Math.round(doc.width*.16),y:Math.round(doc.height*.16),...extra});if(type==="text")l.fill="#ffffff";doc.layers.push(l);extras.clear();selected=l.id;selectedPart=""},"Layer added.");
+  change(()=>{const l=M.layer(type,{x:Math.round(doc.width*.16),y:Math.round(doc.height*.16),...extra});if(type==="text")l.fill="#ffffff";else if(["arrow","line","triangle","diamond","hexagon","rectangle","ellipse"].includes(type))l.fill="#a3b8f5";doc.layers.push(l);extras.clear();selected=l.id;selectedPart=""},"Layer added.");
  }
- async function importFile(file){
+ async function importFile(file,openedId=null){
   if(!file||busy)return;
   if(!/\.html?$/i.test(file.name)||file.size>limit){note("Choose a visual project up to 32 MiB.");return}
   busy=true;actions();note("Reading HTML…");
@@ -525,12 +558,12 @@
    layerView=freshView();
    if(project){waitingForViewer=false;mode="visual";doc=project;field.value="";selected=null;if(target)focusEvent();note("Visual overlay opened. All editable layers restored.")}
    else{mode="custom";doc=M.create();field.value=html;selected=null;note("Custom HTML opened. Export a new copy to preserve the original.")}
-   savedFile=null;baseline=snap();newDraft=false;undo=[];redo=[];name=project?file.name:file.name.replace(/\.html?$/i,"-edited.html");
+   savedFile=project&&openedId?{id:openedId,name:file.name,kind:"html",purpose:doc.purpose}:null;baseline=snap();newDraft=false;undo=[];redo=[];name=project?file.name:file.name.replace(/\.html?$/i,"-edited.html");
   }catch(e){note("Import failed: "+e.message)}
   finally{busy=false;paint()}
  }
  function source(){return mode==="visual"?exportVisualOverlay(doc):field.value}
- async function exportHTML(format="html"){
+ async function exportHTML(format="html",update=false){
   if(busy)return false;
   let html;try{html=source()}catch(e){note("Export failed: "+e.message);return false}
   if(!html.trim()||new Blob([html]).size>(mode==="visual"?limit:smallLimit)){
@@ -538,8 +571,8 @@
   }
   busy=true;paint("Exporting…");
   try{
-   if(window.studioDesktop?.exportOverlay){const saved=await window.studioDesktop.exportOverlay(name,html,format,mode==="visual"?{...doc.output,seconds:Number(el("clipSeconds").value),fps:Number(el("clipRate").value)}:null,projectFolder?.id);if(!saved){note("Save cancelled.");return false}
-    savedFile={...saved,purpose:doc.purpose};if(format==="html"){baseline=snap();newDraft=false;name=mode==="visual"?saved.name:saved.name.replace(/\.html?$/i,"-edited.html")}
+   if(window.studioDesktop?.exportOverlay){const saved=await window.studioDesktop.exportOverlay(name,html,format,mode==="visual"?{...doc.output,seconds:Number(el("clipSeconds").value),fps:Number(el("clipRate").value)}:null,projectFolder?.id,update&&mode==="visual"&&savedFile?.kind==="html"?savedFile.id:null);if(!saved){note("Save cancelled.");return false}
+    if(format==="html"){savedFile={...saved,purpose:doc.purpose};baseline=snap();newDraft=false;name=mode==="visual"?saved.name:saved.name.replace(/\.html?$/i,"-edited.html")}
     note("Saved "+saved.name+(doc.purpose==="stream"?" · Drag to OBS":"")+(format!=="html"?" · Save HTML separately to retain editable layers.":""));return format==="html"}
    const a=document.createElement("a"),url=URL.createObjectURL(new Blob([html],{type:"text/html"}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);note("Download requested. Verify the file before closing.");return false;
   }catch(e){note("Export failed: "+e.message);return false}
@@ -602,14 +635,33 @@
  category.onchange=librarySearch.oninput=filterLibrary;
  const effectLabels={glow:"Neon glow",pulse:"Pulsing glow",fire:"Fire",electric:"Electric edge",shimmer:"Light sweep",shadow:"Drop shadow"};
  function effectList(l){return selectedPart?(l.parts?.[selectedPart]?.effects||[]):(l.effects||[])}
- function setEffects(l,list){if(selectedPart)setPart(l,"effects",M.normalizeEffects(list));else l.effects=M.normalizeEffects(list)}
+ function setEffects(l,list){
+  if(selectedPart)return setPart(l,"effects",M.normalizeEffects(list));
+  const next=M.normalizeEffects(list);
+  // A selection edit changes only the targeted effects. Keep unrelated stacks.
+  if(extras.size){
+   const changed=next.filter(f=>JSON.stringify(f)!==JSON.stringify(l.effects.find(old=>old.kind===f.kind)));
+   const removed=l.effects.filter(f=>!next.some(n=>n.kind===f.kind));
+   for(const other of selection())if(other!==l&&!other.locked){
+    other.effects=M.normalizeEffects([...other.effects.filter(f=>![...changed,...removed].some(n=>n.kind===f.kind)),...changed]);
+   }
+  }
+  l.effects=next;
+ }
  function paintEffects(){
   const l=current(),target=el("suiteEffectTarget"),has=!!l&&M.components.includes(l.type),enabled=!!l&&!l.locked&&!busy;
   el("suiteEffectTargetRow").hidden=!has;target.replaceChildren(...["",...partsOf(l)].map(k=>{const o=document.createElement("option");o.value=k;o.textContent=k?partNames[k]:"Entire component";return o}));target.value=selectedPart;target.disabled=!enabled;
   const list=l?effectList(l):[],stack=el("suiteEffectStack");stack.replaceChildren();el("suiteEffectHint").textContent=!l?"Select an object first.":l.locked?"Unlock the layer to edit effects.":list.length?"Applied effects · "+list.length:"No effects applied.";
+  if(extras.size)el("suiteEffectHint").textContent="Editing "+selection().filter(item=>!item.locked).length+" unlocked layers";
   for(const b of el("suiteEffectChoices").children){b.disabled=!enabled||list.some(e=>e.kind===b.dataset.effect);b.dataset.selected=String(list.some(e=>e.kind===b.dataset.effect))}
   for(const fx of list){
    const box=document.createElement("section");box.className="suiteEffectItem";const top=document.createElement("div");top.className="suiteEffectHead";const title=document.createElement("strong");title.textContent=effectLabels[fx.kind];const toggle=button(fx.enabled?"On":"Off","alt",()=>change(()=>setEffects(l,list.map(e=>e.kind===fx.kind?{...e,enabled:!e.enabled}:e))),"Toggle effect");toggle.setAttribute("aria-pressed",String(fx.enabled));const remove=button("×","alt",()=>change(()=>setEffects(l,list.filter(e=>e.kind!==fx.kind))),"Remove effect");toggle.disabled=remove.disabled=!enabled;top.append(title,toggle,remove);box.append(top);
+   const placement=document.createElement("label"),area=document.createElement("select");
+   placement.textContent="Apply to";
+   for(const [key,title] of [["auto","Automatic"],["surface","Surface"],["outline","Outline"],["ambient","Ambient"]])area.add(new Option(title,key));
+   area.value=fx.area||"auto";area.disabled=!enabled;
+   area.onchange=()=>change(()=>setEffects(l,list.map(f=>f===fx?{...f,area:area.value}:f)),"Effect placement changed.");
+   placement.append(area);box.append(placement);
    for(const [key,label,type,min,max] of [["color","Color","color"],["intensity","Intensity","range",0,100],["speed","Speed","range",10,200]]){
     if(key==="speed"&&["glow","shadow"].includes(fx.kind))continue;
     const row=document.createElement("label");row.textContent=label;const input=document.createElement("input");input.type=type;if(min!==undefined){input.min=min;input.max=max}input.value=fx[key];input.disabled=!enabled;const val=document.createElement("output");val.textContent=type==="range"?input.value:"";row.append(input,val);box.append(row);
@@ -705,17 +757,17 @@
   retouch.close();change(()=>l.source=src,"Image updated. Undo restores the previous image.");
  };
  let replacement=null;
- el("suiteAddImage").onclick=()=>{replacement=null;if(!busy)el("suiteImageFile").click()};
- el("replaceMedia").onclick=()=>{replacement=current();if(!busy)el("suiteImageFile").click()};
+ el("suiteImport").onclick=el("suiteAddImage").onclick=()=>chooseArtwork(true);
+ el("replaceMedia").onclick=()=>chooseArtwork(true,current());
  async function importMedia(f,point,replace){
   if(!f||busy||mode!=="visual"||(notifications&&!doc.alert))return;
   if(replace&&(replace.locked||!doc.layers.includes(replace)))return;
   const video=/^video\/(webm|mp4)$/.test(f.type);
-  const still=/^image\/(png|jpeg|webp|avif|bmp)$/.test(f.type);
+  const still=/^image\/(png|jpeg|webp|avif|bmp|svg\+xml)$/.test(f.type);
   if((!video&&!still&&f.type!=="image/gif")||f.size>(video?M.videoBytes:still?32000000:1000000)){
    note("Use WebM or MP4 up to 16 MiB, GIF up to 1 MB or a still image up to 32 MB.");return;
   }
-  const optimize=still&&(f.size>1000000||["image/avif","image/bmp"].includes(f.type));
+  const optimize=still&&(f.size>1000000||["image/avif","image/bmp","image/svg+xml"].includes(f.type));
   if(optimize&&!confirm("Create an optimized still copy for this project? Large images will be resized and animations will be flattened. Your original file stays unchanged."))return;
   busy=true;actions();
   try{
@@ -1020,16 +1072,26 @@
    stage.dataset.guides="true";
   }else delete stage.dataset.guides;
  }
+ // Use the selected rectangle in its own axes, even on clear pixels of a
+ // clipped polygon. Modifier clicks still reach overlapping layers.
+ function selectedHit(e){
+  if(!selectionBox||e.ctrlKey||e.shiftKey||e.metaKey||pointLayer||selectedPart||current()?.locked)return false;
+  const l=extras.size?selectionBounds(selection()):current();
+  if(!l)return false;
+  const r=selectionBox.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
+  const a=(l.rotation||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  return Math.abs(x*c+y*s)<=l.w*scale/2&&Math.abs(y*c-x*s)<=l.h*scale/2;
+ }
  stage.onpointerdown=e=>{
   if(busy||mode!=="visual"||e.button!==0||drag)return;
   if(typeof stopMotion==="function")stopMotion();
-  const resize=e.target.closest("[data-resize]"),hit=e.target.closest("[data-layer-id]"),id=resize?.dataset.resize||hit?.dataset.layerId;
+  const resize=e.target.closest("[data-resize]"),hit=e.target.closest("[data-layer-id]"),id=resize?.dataset.resize||(selectedHit(e)?selected:hit?.dataset.layerId);
   if(!id){select(null);return}
   const l=doc.layers.find(item=>item.id===id);if(!l||!l.visible)return;
   if(!resize&&(e.shiftKey||e.ctrlKey||e.metaKey)){e.preventDefault();pickLayer(l,e);return}
   if(!resize&&extras.has(id)){extras.delete(id);extras.add(selected);select(id,"",true)}
   else if(!resize&&l.group&&!extras.size)pickLayer(l,e);
-  const hitPart=e.target.closest("[data-suite-part]")?.dataset.suitePart;
+  const hitPart=hit?.dataset.layerId===id?e.target.closest("[data-suite-part]")?.dataset.suitePart:null;
   const clickPart=!resize&&id===selected&&partsOf(l).includes(hitPart)?hitPart:"";
   const previous={id:selected,part:selectedPart};
   // Select a new object immediately, but defer part selection until a stationary click ends.
@@ -1569,7 +1631,37 @@
  el("folderReset").onclick=()=>{projectFolder=null;localStorage.removeItem("studio.designFolder");void showFolder()};
 
  const frameInputs=[...document.querySelectorAll("[data-frame]")];
- let frameLayer=null;
+ let frameLayer=null,playingTrack=0;
+ function pauseTrack(){
+  cancelAnimationFrame(playingTrack);playingTrack=0;el("posePlay").textContent="Play";
+ }
+ for(const b of el("posePresets").children)b.onclick=()=>{
+  const l=current();if(!l||busy||l.locked||selectedPart)return;
+  if(l.motion.frames.length&&!confirm("Replace keyframes on "+l.name+"? You can undo this change."))return;
+  const frames={slide:[{time:0,x:-Math.min(360,doc.width*.25),opacity:0},{time:.8}],
+   pop:[{time:0,scale:30,opacity:0},{time:.38,scale:115},{time:.6}],
+   turn:[{time:0,angle:-360,scale:60},{time:1}]}[b.dataset.pose];
+  change(()=>{l.motion=M.normalizeMotion({...l.motion,easing:"ease-out",frames})},"Motion applied. Drag diamonds to retime.");
+  loadFrame(l.motion.frames[0]);el("motionTime").value=0;el("posePlay").click();
+ };
+ for(const [id,direction] of [["poseBack",-1],["poseNext",1]])el(id).onclick=()=>{
+  pauseTrack();const l=current(),frames=l?.motion.frames;if(!frames?.length)return;
+  const here=Number(el("motionTime").value);
+  const f=direction<0?frames.findLast(f=>f.time<here)||frames[0]:frames.find(f=>f.time>here)||frames.at(-1);
+  loadFrame(f);seekMotion(f.time);
+ };
+ el("posePlay").onclick=()=>{
+  if(playingTrack)return pauseTrack();
+  const slider=el("motionTime"),end=Number(slider.max);if(!end||busy||drag)return;
+  const start=Number(slider.value)>=end?0:Number(slider.value);
+  seekMotion(start);const epoch=performance.now();el("posePlay").textContent="Pause";
+  function play(now){
+   const t=Math.min(end,start+Math.max(0,now-epoch)/1000);
+   seekMotion(t);frameInputs[0].value=t.toFixed(2);
+   if(t<end)playingTrack=requestAnimationFrame(play);else pauseTrack();
+  }
+  playingTrack=requestAnimationFrame(play);
+ };
  function loadFrame(f){
   for(const input of frameInputs)input.value=f?.[input.dataset.frame]??input.defaultValue;
  }
@@ -1587,6 +1679,12 @@
    const name=button(l.name,"alt",()=>select(l.id),l.name);
    name.setAttribute("aria-pressed",String(l===current()));
    row.append(name,lane);timeline.append(row);
+   lane.onclick=e=>{
+    if(e.target!==lane||l.locked||busy)return;
+    const r=lane.getBoundingClientRect();
+    const time=Math.max(0,Math.min(duration,Math.round(100*duration*(e.clientX-r.left)/r.width)/100));
+    pauseTrack();select(l.id);frameInputs[0].value=time;seekMotion(time);
+   };
    for(const f of l.motion.frames){
     const mark=button("","poseMark",e=>{if(!e.detail)selectPose(l,f)},l.name+" · "+f.time+"s · Drag to change time");
     mark.setAttribute("aria-label",mark.title);
@@ -1666,6 +1764,7 @@
   const locked=busy||!l||l.locked||!!selectedPart;
   if(l?.id!==frameLayer){frameLayer=l?.id;loadFrame(null)}
   const duration=Math.max(0,...doc.layers.map(layer=>layer.motion.frames.at(-1)?.time||0));
+  for(const b of el("posePresets").children)b.disabled=locked;
   el("motionScrub").hidden=locked||!duration;
   el("motionTime").max=String(duration);
   el("capturePose").disabled=locked||!l?.visible||!!extras.size;
@@ -1696,7 +1795,10 @@
  function stopDesign(){
   const s=liveDesign;if(!s)return;
   liveDesign=null;clearInterval(s.timer);
-  syncButton.hidden=syncStop.hidden=true;
+  syncStop.hidden=true;
+  syncButton.textContent="Live sync";syncButton.setAttribute("aria-pressed","false");
+  el("designEndless").setAttribute("aria-pressed","false");
+  el("designSettings").disabled=false;
   el("suiteProjectOBS").hidden=false;
   note("OBS preview stopped.");
   enqueueOBS(()=>obsEmit("OverlayStudioLive",{session:s.id,stop:true},s.target))
@@ -1704,11 +1806,16 @@
  }
  function syncLabel(s){
   syncButton.setAttribute("aria-pressed",String(s.sync));
-  syncButton.textContent=s.retry?"OBS retrying…":s.sync?"Live sync · Endless":"Endless · Sync off";
+  syncButton.textContent=s.retry?"Retrying…":"Live sync";
+  el("designEndless").setAttribute("aria-pressed","true");
   syncButton.title=s.sync?"Pause edits and keep the current OBS preview":"Resume live edits in OBS";
  }
  syncStop.onclick=stopDesign;
- syncButton.onclick=()=>{if(liveDesign){liveDesign.sync=!liveDesign.sync;syncLabel(liveDesign);tickDesign(liveDesign)}};
+ syncButton.onclick=()=>{
+  if(!liveDesign)return quickTest("sync");
+  liveDesign.sync=!liveDesign.sync;syncLabel(liveDesign);tickDesign(liveDesign);
+ };
+ el("designEndless").onclick=()=>liveDesign?stopDesign():quickTest("hold");
  function previewDoc(){
   if(!drawing||drawing.points.length<2||doc.layers.length>=100)return doc;
   return {...doc,layers:[...doc.layers,M.layer("path",{...strokeProps(drawing),id:"draft-stroke"})]};
@@ -1752,7 +1859,7 @@
    if(original.sourceId===target)for(const l of original.layers)if(l.source)saved.set(l.id,l.source);
   }
   const s=liveDesign={target,source:doc.sourceId,id:crypto.randomUUID(),saved,sync:choice.value==="sync",held:M.snapshot(doc),retry:0,revision:0};
-  testSheet.close();syncButton.hidden=syncStop.hidden=false;el("suiteProjectOBS").hidden=true;
+  if(testSheet.open)testSheet.close();el("designSettings").disabled=true;syncButton.hidden=syncStop.hidden=false;el("suiteProjectOBS").hidden=true;
   syncLabel(s);s.timer=setInterval(()=>tickDesign(s),160);tickDesign(s);
  }
  let receiverFile=null;
@@ -1762,9 +1869,18 @@
   if(!id){id=crypto.randomUUID();localStorage.setItem(receiverKey,id)}
   return id;
  }
- el("suiteProjectOBS").onclick=()=>{
+ const targetKey=()=>"studio.obs.target."+(notifications?"alerts":"design");
+ function quickTest(play){
+  const target=localStorage.getItem(targetKey());
+  if(!target||target==="receiver"&&!localStorage.getItem(receiverKey))return settings(play);
+  choice.value=play;el("testBatch").value="one";
+  return sendDraft(target==="receiver"?receiverId():doc.sourceId);
+ }
+ el("suiteProjectOBS").onclick=()=>quickTest("once");
+ el("designSettings").onclick=()=>settings("once");
+ function settings(play){
   el("obsDesignModes").hidden=notifications||!!doc.alert;
-  choice.value="once";
+  choice.value=play;
   el("batchLabel").hidden=!doc.variants.length;el("testBatch").value="one";
   result.textContent="";el("testReceiver").disabled=!localStorage.getItem(receiverKey);
   testSheet.showModal();
@@ -1785,6 +1901,7 @@
  async function sendDraft(target){
   if(busy||mode!=="visual")return;
   try{
+   localStorage.setItem(targetKey(),target===doc.sourceId?"matching":"receiver");
    if(!notifications&&!doc.alert&&choice.value!=="once")return startDesign(target);
    const draft=M.normalize(doc);
    const all=el("testBatch").value==="all"&&draft.variants.length>0;
@@ -1803,7 +1920,9 @@
     ?obsEmit("OverlayStudioTrigger",{type:all?"all":draft.alert?.type||"replay"},target)
     :obsEmit("OverlayStudioPreview",{design:draft,all},target));
    result.textContent=(all?"Sequence sent.":"Test sent.")+" OBS does not confirm visibility.";
-  }catch(e){result.textContent="OBS test failed: "+e.message}
+   if(testSheet.open)testSheet.close();
+   note(result.textContent);
+  }catch(e){result.textContent="OBS test failed: "+e.message;note(result.textContent)}
  }
  const isClip=format=>["webm","mov","gif","mp4","mkv","avi","flv","ts"].includes(format);
  function formatChanged(){
@@ -1850,7 +1969,9 @@
  function applyOutput(){const x=Number(ow.value),y=Number(oh.value);if(!Number.isInteger(x)||!Number.isInteger(y)||x<160||x>7680||y<90||y>4320){el("suiteOutputNote").textContent="Enter a supported integer resolution (160–7680 × 90–4320).";return false}const next=M.output({width:x,height:y,fit:of.value});if(JSON.stringify(next)!==JSON.stringify(doc.output)||purpose.value!==doc.purpose){remember();doc.output=next;doc.purpose=purpose.value;paint("Output settings updated.")}return true}
  purpose.onchange=()=>{if(window.studioDesktop)fmt.value=purpose.value==="stream"?"html":"png";formatChanged()};res.onchange=()=>{if(res.value!=="custom"){const [x,y]=res.value.split("x");ow.value=x;oh.value=y}paintOutputNote()};ow.oninput=oh.oninput=()=>{res.value="custom";paintOutputNote()};of.onchange=paintOutputNote;
  el("suiteOutputSettings").onclick=showOutput;el("suiteOutputCancel").onclick=()=>outputDialog.close();el("suiteOutputApply").onclick=()=>{if(applyOutput())outputDialog.close()};el("suiteExportConfirm").onclick=()=>{if(isClip(fmt.value)&&!el("clipSeconds").reportValidity())return;if(applyOutput()){const format=fmt.value;outputDialog.close();void exportHTML(format)}};
- el("suiteExport").onclick=()=>{if(mode==="visual")showOutput();else void exportHTML()};el("suiteDiscard").onclick=()=>{if(confirm("Discard unsaved overlay edits?"))discard()};el("suiteMode").onclick=toggleMode;
+ el("suiteExport").onclick=()=>exportHTML("html",true);
+ el("suiteSaveAs").onclick=()=>exportHTML();
+ el("suiteMediaExport").onclick=showOutput;el("suiteDiscard").onclick=()=>{if(confirm("Discard unsaved overlay edits?"))discard()};el("suiteMode").onclick=toggleMode;
  const workspace=el("suiteVisual"),handle=el("suiteDockResize");let {width:dockWidth,hidden:dockHidden}=StudioView.getDock(),dockDrag=null;
  function paintDock(){workspace.style.setProperty("--suite-inspector-width",dockWidth+"px");workspace.dataset.inspectorHidden=String(dockHidden);handle.setAttribute("aria-valuenow",String(dockWidth));el("suiteShowInspector").hidden=!dockHidden;fit()}
  function saveDock(){StudioView.setDock(dockWidth,dockHidden)}
@@ -1868,7 +1989,18 @@
  el("statusTwitch").onclick=()=>{switchWorkspace("connect");selectSetupPage("Twitch")};
  const twitchState=el("navTwitchState"),syncTwitch=()=>{el("statusTwitch").textContent="Twitch · "+twitchState.textContent};syncTwitch();if(typeof MutationObserver==="function")new MutationObserver(syncTwitch).observe(twitchState,{childList:true,characterData:true,subtree:true});
  el("suiteZoomOutput").onclick=()=>zoom("canvas-fit-exact");
+
+ el("viewLock").onclick=()=>{
+  if(drag||pan)return;
+  frozen=!frozen;
+  if(frozen&&panTool)el("panTool").click();
+  el("viewLock").setAttribute("aria-pressed",String(frozen));
+  el("viewLock").textContent=frozen?"Unlock view":"Lock view";
+  for(const id of ["panTool","suiteZoomOut","suiteZoomIn","suiteZoomFit","suiteZoomOutput","suiteZoomValue","sharedZoomSlider"])el(id).disabled=frozen;
+  fit();
+ };
  function zoomAt(next,x=0,y=0){
+  if(frozen)return;
   if(pointDrag||drag||pan||busy||!Number.isFinite(next))return;
   const art=isMessage()?adSize:doc;
   const {fit:minimum,scale:value}=StudioView.geometry(well.clientWidth,well.clientHeight,art.width,art.height,next);
@@ -1888,6 +2020,7 @@
   zoomAt(Math.min((well.clientWidth-64)/(right-left),(well.clientHeight-64)/(bottom-top)));
  }
  function zoom(cmd){
+  if(frozen)return;
   if(drag||pan||busy||!navigable())return;
   if(isMessage()&&["canvas-all","canvas-selection"].includes(cmd))cmd="canvas-fit";
   if(cmd==="canvas-fit"||cmd==="canvas-fit-exact"){resetView(cmd==="canvas-fit-exact");fit();return}
@@ -1986,7 +2119,8 @@
    addPoint(e);return;
   }
   if(testCanvas?.dataset.record||plain&&testCanvas)return;
-  if(plain&&e.target.closest("[data-layer-id],[data-resize]"))return;
+  if((plain||frozen)&&(e.target.closest("[data-layer-id],[data-resize],.curveGrip")||!isMessage()&&selectedHit(e)))return;
+  if(frozen){e.preventDefault();e.stopPropagation();return}
   e.stopPropagation();e.preventDefault();
   pan={plain,moved:false,id:e.pointerId,x:e.clientX,y:e.clientY,startX:camera().viewX,startY:camera().viewY,startZoom:camera().zoomChoice,exact:camera().exactFrame};
   well.setPointerCapture(e.pointerId);handCursor();
@@ -2020,16 +2154,40 @@
  });
  window.addEventListener("keyup",e=>{if(e.code==="Space"){hand=false;handCursor()}});
  window.addEventListener("blur",()=>{hand=false;endPan();handCursor()});
- el("suiteBackdrop").onchange=()=>{stage.dataset.backdrop=well.dataset.backdrop=el("suiteBackdrop").value;paintGrid()};stage.dataset.backdrop=well.dataset.backdrop="midnight";
+ // Background is an editing preference. It never enters the design model.
+ const backgrounds={charcoal:"#303030",daylight:"#eeeeec",transparent:"repeating-conic-gradient(#ddd 0 25%,#aaa 0 50%) 0 0 / 28px 28px",midnight:"radial-gradient(ellipse at 40% 70%,#252446,#0a0c17)",forest:"#5d7057",neutral:"#777",black:"#000",custom:"#303030"};
+ const labels={charcoal:"Dark gray",daylight:"Light gray",transparent:"Checkerboard",midnight:"Midnight",forest:"Forest",neutral:"Neutral",black:"Black",custom:"Custom"};
+ const back=el("back"),visualBack=el("suiteBackdrop"),custom=el("customBackdrop"),density=el("gridOpacity");
+ custom.value=localStorage.getItem("studio.back.color")||"#303030";
+ density.value=localStorage.getItem("studio.grid.opacity")||"18";
+ function backdrop(key){
+  if(!Object.hasOwn(labels,key))key="charcoal";
+  backgrounds.custom=custom.value;
+  visualBack.replaceChildren();back.replaceChildren();
+  for(const [k,label] of Object.entries(labels)){
+   visualBack.add(new Option(label,k,false,key===k));back.add(new Option(label,backgrounds[k],false,key===k));
+  }
+  for(const surface of [stage,well,el("stage"),testCanvas].filter(Boolean)){
+   surface.dataset.backdrop=key;surface.style.background=backgrounds[key];
+  }
+  space.style.background=backgrounds[key];
+  localStorage.setItem("studio.back",key);paintGrid();
+ }
+ visualBack.onchange=()=>backdrop(visualBack.value);
+ back.addEventListener("change",()=>backdrop(Object.keys(labels)[back.selectedIndex]));
+ custom.oninput=()=>{localStorage.setItem("studio.back.color",custom.value);backdrop("custom")};
+ density.oninput=()=>{well.style.setProperty("--grid-opacity",density.value/100);localStorage.setItem("studio.grid.opacity",density.value)};
+ density.oninput();backdrop(localStorage.getItem("studio.back"));
 
  function stopMotion(){
+  pauseTrack();
   testCanvas?.stopTickers?.();
   scrubbing=false;
   el("motionTime").value="0";el("motionReadout").textContent="0.00 s";
   cancelAlert?.();cancelAlert=null;clearTimeout(alertTimer);testCanvas?.remove();testCanvas=null;stage.style.visibility="";for(const a of motionPreview)a?.cancel?.();motionPreview=[];el("suiteMotionStop").disabled=true}
  function previewSurface(){
   stopMotion();
-  testCanvas=document.createElement("div");testCanvas.className="suiteArtboard";testCanvas.dataset.backdrop=stage.dataset.backdrop;
+  testCanvas=document.createElement("div");testCanvas.className="suiteArtboard";testCanvas.dataset.backdrop=stage.dataset.backdrop;testCanvas.style.background=stage.style.background;
   testCanvas.title="Click to return to editing";testCanvas.onclick=stopMotion;
   stage.style.visibility="hidden";space.append(testCanvas);fit();
   el("suiteMotionStop").disabled=false;
@@ -2046,6 +2204,9 @@
    scrubbing=true;
   }
   for(const animation of motionPreview)animation.currentTime=time*1000;
+  for(const svg of testCanvas.querySelectorAll("svg[data-suite-effect]")){
+   svg.pauseAnimations();svg.setCurrentTime(time);
+  }
   for(const video of testCanvas.querySelectorAll("video")){
    video.pause();
    const seek=()=>{if(Number.isFinite(video.duration)&&video.duration>0)video.currentTime=time%video.duration};
@@ -2055,6 +2216,7 @@
   el("motionReadout").textContent=time.toFixed(2)+" s";
  }
  el("motionTime").oninput=e=>{
+  pauseTrack();
   const time=Number(e.target.value);
   const f=current()?.motion.frames.find(k=>k.time===time);
   if(f)loadFrame(f);else frameInputs[0].value=time;

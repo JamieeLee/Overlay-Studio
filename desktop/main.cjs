@@ -214,7 +214,32 @@ function register(){
   }
   throw Error('Too many copies. Rename or move an existing copy and retry.');
  });
- handler('suite-export',async(name,html,format='html',outputSize=null,folderId=null)=>{
+ let picking=false,lastFolder;
+ const types={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',svg:'image/svg+xml',webp:'image/webp',gif:'image/gif',avif:'image/avif',bmp:'image/bmp',mp4:'video/mp4',webm:'video/webm'};
+ function rememberDesign(file){
+  const id=randomUUID();savedSuiteFiles.set(id,file);
+  if(savedSuiteFiles.size>64)savedSuiteFiles.delete(savedSuiteFiles.keys().next().value);
+  return id;
+ }
+ handler('suite-open',async(media,folderId)=>{
+  if(picking)return null;
+  picking=true;
+  try{
+   const folder=lastFolder||(folderId?store.get(folderId,'directory').path:app.getPath('documents'));
+   const chosen=await dialog.showOpenDialog(win,{title:media?'Import media':'Open design',defaultPath:folder,properties:['openFile'],
+    filters:[{name:media?'Artwork and video':'Overlay Studio HTML',extensions:media?Object.keys(types):['html','htm']}]});
+   const file=chosen.filePaths?.[0];if(chosen.canceled||!file)return null;
+   const ext=path.extname(file).slice(1).toLowerCase();
+   if(media?!Object.hasOwn(types,ext):!['html','htm'].includes(ext))throw Error('Unsupported file type.');
+   const stat=await store.stat(file);
+   if(!stat.isFile()||stat.size>visualLimit)throw Error('Choose a file up to 32 MiB.');
+   const bytes=await fs.readFile(file);
+   if(!media&&isMarquee(bytes.toString('utf8')))throw Error('Open linked marquees from Ads to preserve pairing.');
+   lastFolder=path.dirname(file);
+   return {name:path.basename(file),type:media?types[ext]:'text/html',bytes:new Uint8Array(bytes),id:media?null:rememberDesign(file)};
+  }finally{picking=false}
+ });
+ handler('suite-export',async(name,html,format='html',outputSize=null,folderId=null,existingId=null)=>{
   checkSize(html);
   if(!isClip(format)&&!['html','png','webp','jpg'].includes(format))throw Error('Unsupported format.');
   const raster=format!=='html';
@@ -222,10 +247,11 @@ function register(){
   const size=outputSize?dimensions(outputSize):null;
   if(raster&&!size)throw Error('Choose an image resolution.');
   const safe=assertDesignName((name||'Overlay Studio.html').replace(/\.(html?|png|webp)$/i,'')+'.'+format,format);
-  const folder=folderId?store.get(folderId,'directory').path:path.join(app.getPath('documents'),'Twitch Overlay');
+  const folder=folderId?store.get(folderId,'directory').path:lastFolder||path.join(app.getPath('documents'),'Twitch Overlay');
   if(folderId){if(!(await store.stat(folder)).isDirectory())throw Error('Choose an available project folder.')}
   else await fs.mkdir(folder,{recursive:true});
-  const chosen=await dialog.showSaveDialog(win,{title:'Save design',defaultPath:path.join(folder,safe),filters:[{name:format.toUpperCase(),extensions:format==='html'?['html','htm']:[format]}]});
+  const existing=format==='html'&&savedSuiteFiles.get(existingId);
+  const chosen=existing?{filePath:existing}:await dialog.showSaveDialog(win,{title:raster?'Export media':'Save design',defaultPath:path.join(folder,safe),filters:[{name:format.toUpperCase(),extensions:format==='html'?['html','htm']:[format]}]});
   if(chosen.canceled||!chosen.filePath)return null;
   const ext=path.extname(chosen.filePath).toLowerCase();
   const output=(format==='html'?['.html','.htm'].includes(ext):ext==='.'+format)?chosen.filePath:chosen.filePath+'.'+format;
@@ -244,8 +270,8 @@ function register(){
    return r.response===1;
   });
   if(!saved)return null;
-  const id=randomUUID();savedSuiteFiles.set(id,output);
-  if(savedSuiteFiles.size>64)savedSuiteFiles.delete(savedSuiteFiles.keys().next().value);
+  lastFolder=path.dirname(output);
+  const id=rememberDesign(output);
   return {id,name:path.basename(output),kind:format,...(size||{})};
  });
  handler('reveal-overlay',id=>{const file=savedSuiteFiles.get(id);if(file)shell.showItemInFolder(file)});

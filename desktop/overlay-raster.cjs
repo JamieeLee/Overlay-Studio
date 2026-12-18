@@ -36,6 +36,9 @@ async function renderRaster(html,output,format,electron,destination){
   isolated.on('will-download',e=>e.preventDefault());
   const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; media-src data:; font-src data:; connect-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">';
   const seekVideos=async ms=>{
+   for(const svg of document.querySelectorAll("svg[data-suite-effect]")){
+    svg.pauseAnimations();svg.setCurrentTime(ms/1000);
+   }
    await Promise.all([...document.querySelectorAll("video")].map(async video=>{
     video.pause();
     if(video.error)throw Error("Video decoding failed.");

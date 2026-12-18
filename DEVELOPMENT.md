@@ -84,3 +84,19 @@ Twitch EventSub uses a single session per loaded collection. The browser source 
 ## OBS preview verification
 
 Design Studio sends targeted continuous previews separately from the alert queue. Use a freshly exported browser source. Automated tests cover target filtering, hold, resume, saved media reuse, expiry and Stop. Before promotion, check real OBS with rapid drags, strokes, idle playback, large saved media, source refresh and WebSocket loss. Confirm saved artwork returns on Stop and alerts remain independent.
+
+## Nightly editor checklist
+
+Read [handoff](HANDOFF.md), [QA](QA.md) and [architecture](ARCHITECTURE.md) before starting. Carry unresolved items forward. An implementation or an automated test alone does not constitute manual sign-off.
+
+| Area | Implemented on nightly | Verification still needed |
+| --- | --- | --- |
+| File operations | Native Open and Import, project Save, Save As and Export, repeated cancellation, drop support, SVG converted to pixels | Repeated Windows shell operations, slow folders, focus after What's New |
+| Selection | Transparent hit areas, resize and stretch, rotation grip and Shift snapping, viewport lock | Multi-monitor scaling and rotated groups in both workspaces |
+| Background | Shared charcoal, light, checkerboard, original theme and custom color, grid opacity | Contrast against real artwork |
+| Effects | Rendered alpha for six effects, placement control, selection propagation, scrubbing and export | Group union compositing and complex part masks need separate evaluation |
+| Animation | Layer presets, timeline playback, pose navigation, lane seeking, record, scrub and retime | Test real streamer designs and frame timing |
+| OBS | Quick test, Live sync, Endless hold, Stop, settings and remembered target type | Real OBS session, scene changes, connection loss and large saved clips |
+| Existing workflows | Thumbnail, visual overlays, alerts, linked ads, updater, pairing and quick drag | Recheck after every cross-editor change |
+
+Run the repository checks on the exact Nightly commit. Record follow-ups before the next cycle. Leave release promotion and the separate DEFCON audit pending maintainer review.

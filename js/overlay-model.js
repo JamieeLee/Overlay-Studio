@@ -232,7 +232,7 @@ function createOverlayModel(){
  function normalizeEffects(raw){
   if(!Array.isArray(raw))return [];
   const seen=new Set(),out=[];
-  for(const e of raw){if(!e||!effectKinds.includes(e.kind)||seen.has(e.kind))continue;seen.add(e.kind);out.push({kind:e.kind,color:color(e.color,e.kind==="fire"?"#ff762c":"#85f1d6"),intensity:clamp(e.intensity,0,100,60),speed:clamp(e.speed,10,200,100),enabled:e.enabled!==false});}
+  for(const e of raw){if(!e||!effectKinds.includes(e.kind)||seen.has(e.kind))continue;seen.add(e.kind);out.push({kind:e.kind,...(["surface","outline","ambient"].includes(e.area)?{area:e.area}:{}),color:color(e.color,e.kind==="fire"?"#ff762c":"#85f1d6"),intensity:clamp(e.intensity,0,100,60),speed:clamp(e.speed,10,200,100),enabled:e.enabled!==false});}
   return out;
  }
  const alertLooks=[

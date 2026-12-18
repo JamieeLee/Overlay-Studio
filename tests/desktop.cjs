@@ -55,7 +55,7 @@ assert.deepEqual(restoreBounds(pref,[{workArea:{x:0,y:0,width:1920,height:1080}}
 assert.deepEqual(restoreBounds(pref,[{workArea:{x:9000,y:0,width:1920,height:1080}}]),{});
 const {buildStudioMenu}=require('../desktop/menu.cjs');
 const menus=buildStudioMenu(cmd=>commands.push(cmd),()=>commands.push('close'));
-menus[0].submenu[1].click();assert.equal(commands.at(-1),'save');
+for(const [index,key] of ['import','media','save','save-as','export'].entries()){menus[0].submenu[index].click();assert.equal(commands.at(-1),key)}
 for(const [index,key] of ["undo","redo"].entries()){
  menus[1].submenu[index].click();assert.equal(commands.at(-1),key);
 }
