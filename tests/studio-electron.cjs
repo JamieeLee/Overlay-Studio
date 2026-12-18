@@ -24,14 +24,17 @@ app.whenReady().then(async()=>{
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   el("suiteZoomValue").value="1";el("suiteZoomValue").dispatchEvent(new Event("change"));
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-  if(Math.abs(new DOMMatrix(getComputedStyle(el("suiteCanvas")).transform).a-.05)>.0001)throw Error("8K Fit floor");
+  const well=el("suiteCanvasWell"),floor=Math.min(well.clientWidth/7680,well.clientHeight/4320);
+  const actual=new DOMMatrix(getComputedStyle(el("suiteCanvas")).transform).a;
+  console.log("Editor geometry 8K",well.clientWidth,well.clientHeight,floor,actual);
+  if(Math.abs(actual-floor)>.0001||floor>.0501)throw Error("8K Fit floor "+floor+" actual "+actual);
   const r=el("suiteCanvasWell").getBoundingClientRect();
   return {x:Math.round(r.left+r.width/2-32),y:Math.round(r.top+r.height/2-32),width:64,height:64};
  })()`);
  const grid=(await wc.capturePage(region)).getBitmap();
  let bright=0,dark=0;
  for(let i=0;i<grid.length;i+=4){if(grid[i]>13)bright++;if(grid[i]<6)dark++}
- assert(bright>50&&dark>200,"5% grid not painted: "+bright+" bright, "+dark+" dark");
+ assert(bright>50&&dark>200,"Grid at 5% or smaller not painted: "+bright+" bright, "+dark+" dark");
  await wc.executeJavaScript(`el("suiteCanvasWell").style.maxHeight="";el("suiteUndo").click();el("suiteGrid").click();el("suiteBackdrop").value="midnight";el("suiteBackdrop").onchange();el("suiteZoomFit").click();`);
  console.log("Editor geometry verified grid pixels at minimum zoom");
  const [html,thumbnail,clip,combined]=await wc.executeJavaScript(`(async()=>{
@@ -173,7 +176,8 @@ app.whenReady().then(async()=>{
   check(+el("suiteZoomValue").value===50&&Math.abs(rect("previewCanvas").width-960)<1,"Ad slider scaling");
   el("stage").dispatchEvent(new WheelEvent("wheel",{deltaY:100,bubbles:true,cancelable:true}));
   check(+el("suiteZoomValue").value<50,"Ad wheel zoom");
-  pick("suiteZoomValue","23");viewport.style.maxHeight="";await frame();
+  viewport.style.maxHeight="100px";await frame();
+  pick("suiteZoomValue","10");viewport.style.maxHeight="";await frame();
   const adFloor=Math.min(viewport.clientWidth/1920,viewport.clientHeight/1080);
   check(Math.abs(new DOMMatrix(getComputedStyle(el("stage")).transform).a-adFloor)<.001,"Ad resize floor");
   el("suiteZoomFit").click();
