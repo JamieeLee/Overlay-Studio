@@ -12,7 +12,7 @@ app.whenReady().then(async()=>{
  wc.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:/^https?:/.test(d.url)}));
  wc.on('console-message',event=>{if(event.level==='error')console.error(event.message);else if(event.message?.startsWith('Editor geometry'))console.log(event.message)});
  await win.loadFile(path.join(__dirname,'../Setup.html'));
- const [html,thumbnail]=await wc.executeJavaScript(`(async()=>{
+ const [html,thumbnail,clip]=await wc.executeJavaScript(`(async()=>{
   const check=(ok,msg)=>{if(!ok)throw Error(msg)};
   const pick=(id,value)=>{el(id).value=value;el(id).dispatchEvent(new Event('change'))};
   document.documentElement.classList.add("studio-desktop");StudioView.mount();
@@ -116,7 +116,16 @@ app.whenReady().then(async()=>{
   el("openAlerts").click();
   check(!el("edit").hidden&&el("notificationEditor").value==="ads","Ad Designer should open immediately");
   await frame();
-  check(el("stage").parentElement===viewport,"Ad preview did not reuse the editor viewport");
+  check(el("stage").parentElement===el("suiteCanvasSpace")&&viewport.contains(el("stage")),"Ad preview did not reuse the editor viewport");
+  check(el("edit").contains(el("sharedZoom"))&&el("edit").contains(el("suiteGuides")),"Missing shared controls");
+  el("sharedZoomSlider").value="50";el("sharedZoomSlider").dispatchEvent(new Event("input"));
+  check(+el("suiteZoomValue").value===50&&Math.abs(rect("previewCanvas").width-960)<1,"Ad slider scaling");
+  el("stage").dispatchEvent(new WheelEvent("wheel",{deltaY:100,bubbles:true,cancelable:true}));
+  check(+el("suiteZoomValue").value<50,"Ad wheel zoom");
+  el("suiteZoomFit").click();
+  el("suiteCanvasSize").click();pick("canvasPreset","1280x720");el("canvasApply").click();
+  check(el("previewCanvas").style.width==="1280px","Marquee size ignored");
+  el("suiteCanvasSize").click();pick("canvasPreset","1920x1080");el("canvasApply").click();
   check(Math.abs(fontWidth("font")-fontSize)<2,"Marquee font size differs");
   check(el("saveProject").parentElement===el("marqueeToolbar"),"Marquee save control stayed in navigation");
   const geometry=JSON.stringify({visual:{fontTop,typeTop,toolbarTop:toolbarTop.top,toolbarHeight:toolbarTop.height,dockTop},marquee:{fontTop:rect("font").top,typeTop:el("edit").querySelector(".editorTypography").getBoundingClientRect().top,toolbarTop:rect("marqueeToolbar").top,toolbarHeight:rect("marqueeToolbar").height,dockTop:rect("live").top}});console.log("Editor geometry",geometry);
@@ -202,7 +211,13 @@ app.whenReady().then(async()=>{
   check(files.length===2&&!window.overlaySuite.dirty(),"Exit save missed an inactive draft");
   check(OverlayModel.decode(files[1]).layers[0].id===first,"Inactive draft saved incorrectly");
   switchWorkspace("overlays");
-  el("suiteTemplate").value="thumbnail";el("suiteNew").click();
+  el("startThumbnail").click();
+  check(el("suiteCanvasSize").textContent.includes("1280"),"Thumbnail shortcut");
+  el("suiteCanvasSize").click();el("artWidth").value="1440";el("canvasApply").click();
+  check(el("suiteCanvasSize").textContent.includes("1440"),"Canvas resize");
+  el("suiteUndo").click();
+  check(el("suiteCanvasSize").textContent.includes("1280"),"Undo canvas resize");
+  for(const b of document.querySelectorAll(".suiteLayerActions button"))check(b.scrollWidth<=b.clientWidth,"Clipped "+b.textContent);
   const lockTop=()=>el("suiteLayers").querySelector(".suiteLayerRow .suiteLayerToggle:last-child").click();
   lockTop();check(!el("suiteLayers").querySelector(".suiteLayerName").draggable,"Locked layer draggable");lockTop();
   reorderLayers("thumbnail");
@@ -214,6 +229,9 @@ app.whenReady().then(async()=>{
   check(Math.abs(parseFloat(gridStyle().backgroundPosition)-parseFloat(getComputedStyle(el("suiteCanvasSpace")).getPropertyValue("--origin-x")))<.1,"Grid origin does not follow artwork");
   el("suiteAlignGuides").click();el("suiteGuidePanel").hidePopover();
   check(!el("suiteGuidePanel").matches(":popover-open")&&el("suiteAlignGuides").checked,"Alignment preference lost");
+  pick("suiteZoomValue","5");
+  check(gridStyle().zIndex==="-1"&&parseFloat(gridStyle().backgroundSize)*visualScale()>=8,"Low zoom grid density or stacking");
+  el("suiteZoomFit").click();
   const grips=el("suiteCanvas").querySelectorAll("[data-side]");
   check(grips.length===9,"Missing text handles");
   const arcButton=document.querySelector('[data-arc="180"]');
@@ -244,6 +262,12 @@ app.whenReady().then(async()=>{
   viewport.setPointerCapture=()=>{};
   const panEvent=(type,x)=>viewport.dispatchEvent(new PointerEvent(type,{pointerId:4,clientX:x,clientY:50,button:1,bubbles:true}));
   panEvent("pointerdown",100);panEvent("pointermove",142);panEvent("pointerup",142);
+  const freePan=(target,from,to)=>{
+   for(const [type,x] of [["pointerdown",from],["pointermove",to],["pointerup",to]])target.dispatchEvent(new PointerEvent(type,{pointerId:5,clientX:x,clientY:70,button:0,bubbles:true}));
+  };
+  freePan(canvas,100,130);
+  check(Math.abs(layer().getBoundingClientRect().left-beforePan-72)<1,"Empty space drag failed");
+  el("panTool").click();freePan(layer(),130,100);el("panTool").click();
   delete viewport.setPointerCapture;
   check(Math.abs(layer().getBoundingClientRect().left-beforePan-42)<1,"Pan moved the wrong distance");
   viewport.focus();press("z",true);
@@ -263,7 +287,14 @@ app.whenReady().then(async()=>{
   check(!window.overlaySuite.dirty()&&layer().style.transform==="rotate(-21deg)"&&canvas.querySelectorAll(".suite-layer").length===2,"Failed to reopen rotated design");
   checkWheel("reopened design");check(!window.overlaySuite.dirty(),"View marked project dirty");
   console.log("Editor geometry verified wheel anchors, pan, rotated bounds, shortcuts, history, save and reopen");
-  return [files[0],files[2]];
+  // Synthetic 32px blue VP8 swatch, no network or codecs installed on the runner.
+  const bytes=Uint8Array.from(atob("GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAIXEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggIB7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAf0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIzVF1Qod3zSWcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QO5rKA4JCwgSC6gSCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIzVF1Qod3zSVnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjUwMDAwMDAwMAAfQ7Z12eeBAKO9gQAAgNACAJ0BKiAAIAAARwiFhYiFhIgCAgJ1qgP4AgghCD0A/v9NEv/8WFfxYV/FhX/xYV/8/M7txfzmAKOVgQD6ALEBAAUQrAAYABhYL/QACHAAHFO7a5G7j7OBALeK94EB8YIBo/CBAw=="),c=>c.charCodeAt(0));
+  await el("suiteImageFile").onchange({target:{files:[new File([bytes],"blue.webm",{type:"video/webm"})]}});
+  const video=canvas.querySelector("video");
+  check(video&&video.muted&&video.loop&&video.autoplay,"Video layer import failed");
+  const sampleDoc=OverlayModel.create("blank");
+  sampleDoc.layers.push(OverlayModel.layer("video",{x:0,y:0,w:1920,h:1080,source:video.src,imageFit:"fill"}));
+  return [files[0],files[2],exportVisualOverlay(sampleDoc)];
  })()`);
  assert(html&&html.includes('function listenForAlert'));
  await wc.loadURL('data:text/html;base64,'+Buffer.from(html).toString('base64'));
@@ -292,6 +323,9 @@ app.whenReady().then(async()=>{
  assert(png.length>1500);
  await wc.loadURL('data:text/html;base64,'+Buffer.from(thumbnail).toString('base64'));
  assert(await wc.executeJavaScript(`document.querySelector('.suiteArc')?.children.length===6&&document.querySelector('.suiteArc').style.scale==="1.5 1"`));
+ const still=await renderRaster(clip,{width:320,height:180},'png',{BrowserWindow,session});
+ const pixel=require('electron').nativeImage.createFromBuffer(still).getBitmap();
+ assert(pixel[0]>180&&pixel[2]<60,"Video first frame missing in PNG");
  const image=await renderRaster(thumbnail,{width:1280,height:720},'png',{BrowserWindow,session});
  assert.equal(image.readUInt32BE(16),1280);assert.equal(image.readUInt32BE(20),720);
  console.log("Curved thumbnail text, stretch, undo, HTML playback and 1280x720 PNG passed.");

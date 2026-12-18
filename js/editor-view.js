@@ -49,21 +49,30 @@ const StudioView=(()=>{
   document.querySelector("main").append(el("suiteFontDialog"));
   const viewport=el("suiteCanvasWell"),center=viewport.parentElement,footer=viewport.nextElementSibling;
   const slot=el("canvasWell"),ticker=el("stage"),layers=el("suiteCanvasSpace");
+  const zoom=el("sharedZoom"),size=el("suiteCanvasSize"),guide=el("suiteGuides"),panel=el("suiteGuidePanel");
+  const strip=live.querySelector(".canvasStrip");
+  ticker.classList.add("suiteArtboard");
   // Reuse the viewport, including its resize observers. Keep inactive content mounted.
   showCanvas=name=>{
    const ad=name==="design";
    if(ad===(viewport.parentElement===slot))return;
    viewport.classList.toggle("canvasWell",ad);
    viewport.scrollLeft=viewport.scrollTop=0;
-   layers.hidden=ad;
+   el("suiteCanvas").hidden=ad;
+   (ad?strip:footer).prepend(zoom);
+   (ad?el("messageMotionLabel"):el("suiteDocumentName")).after(size);
+   (ad?el("animateMessage"):el("animateLayer")).after(guide,panel);
+   for(const id of ["suiteSnap","suiteAlignGuides"])el(id).parentElement.hidden=ad;
+   panel.querySelector("small").hidden=ad;
+   if(ad)window.overlaySuite?.stopMotion();
    if(ad){
     slot.append(viewport);
-    viewport.append(ticker);
+    layers.append(ticker);
     viewport.style.background=el("back").value;
    }else{
     slot.append(ticker);
     center.insertBefore(viewport,footer);
-    viewport.style.background="";
+    viewport.style.background="";layers.style.background="";
     delete viewport.dataset.pannable;
    }
   };

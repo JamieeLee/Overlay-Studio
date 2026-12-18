@@ -157,3 +157,16 @@ assert.equal(guideTest.state().layer.x,910);assert.equal(guideTest.state().layer
 guideTest.stage.onpointerup(guideTest.event(455,250));
 assert.equal(guideTest.stage.dataset.guides,undefined);
 console.log("Layer guides, rotated edges, frame centers, hidden layers and Alt bypass passed.");
+
+{
+ const project=M.create("gaming"),first=project.layers[0],x=first.x,y=first.y;
+ project.variants.push({layers:[{x:10,y:20}]});
+ M.resizeCanvas(project,1080,1920);
+ assert.equal(first.x,x-420);assert.equal(first.y,y+420);
+ assert.deepEqual(project.variants[0].layers[0],{x:-410,y:440});
+ M.resizeCanvas(project,160,90,false,false);
+ assert.equal(project.output.width,1080);assert.equal(first.x,x-420);
+ assert.throws(()=>M.resizeCanvas(project,159,90));
+ assert.equal(M.layer("video",{source:"https://example.org/demo.webm"}).source,"");
+ assert.equal(M.layer("video",{source:"data:video/webm;base64,AAAA"}).source,"data:video/webm;base64,AAAA");
+}

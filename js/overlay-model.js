@@ -5,13 +5,14 @@ function createOverlayModel(){
  const str=(v,n=120)=>typeof v==="string"?v.slice(0,n):"";
  const components=["camera","lowerthird","social","scoreboard","goal","banner","chatframe","screen"];
  const shapes=["rectangle","ellipse","line","triangle","diamond","hexagon","arrow","ring"];
- const types=["text","image",...shapes,...components];
+ const types=["text","image","video",...shapes,...components];
  const materials=["classic","chrome","synth","gold","molten","aurora","comic","ice","vhs","neon","spectrum","toxic","carbon","vapor","ocean","contrast"];
+ const video=v=>typeof v==="string"&&v.length<=1500000&&/^data:video\/(webm|mp4);base64,[a-z0-9+/=]+$/i.test(v)?v:"";
  const image=v=>typeof v==="string"&&v.length<=1500000&&/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(v)?v:"";
  const id=()=>globalThis.crypto?.randomUUID?.()||"layer-"+Math.random().toString(36).slice(2);
  function layer(type,props={}){
   type=types.includes(type)?type:"rectangle";
-  const a={id:id(),type,name:{text:"Text",rectangle:"Rectangle",ellipse:"Ellipse",line:"Divider",triangle:"Triangle",diamond:"Diamond",hexagon:"Hexagon",arrow:"Arrow",ring:"Ring",camera:"Camera frame",image:"Image",lowerthird:"Lower third",social:"Social card",scoreboard:"Scoreboard",goal:"Goal bar",banner:"Stream banner",chatframe:"Chat frame",screen:"Stream screen"}[type],x:100,y:100,w:type==="camera"?480:type==="line"?480:type==="ring"?160:360,h:type==="text"?110:type==="camera"?270:type==="line"?12:160,rotation:0,opacity:100,visible:true,locked:false,fill:"#24243b",stroke:"#a970ff",border:type==="camera"?8:type==="ring"?8:0,radius:type==="camera"?20:8,text:"Your text",font:"Arial",size:64,weight:"700",align:"center",material:"classic",source:"",subtitle:"",value:"0",target:"100",right:"AWAY",rightValue:"0",accent:"#a970ff",ink:"#ffffff",style:"classic",progress:50,layout:"standard"};
+  const a={id:id(),type,name:{text:"Text",rectangle:"Rectangle",ellipse:"Ellipse",line:"Divider",triangle:"Triangle",diamond:"Diamond",hexagon:"Hexagon",arrow:"Arrow",ring:"Ring",camera:"Camera frame",image:"Image",video:"Video",lowerthird:"Lower third",social:"Social card",scoreboard:"Scoreboard",goal:"Goal bar",banner:"Stream banner",chatframe:"Chat frame",screen:"Stream screen"}[type],x:100,y:100,w:type==="camera"?480:type==="line"?480:type==="ring"?160:360,h:type==="text"?110:type==="camera"?270:type==="line"?12:160,rotation:0,opacity:100,visible:true,locked:false,fill:"#24243b",stroke:"#a970ff",border:type==="camera"?8:type==="ring"?8:0,radius:type==="camera"?20:8,text:"Your text",font:"Arial",size:64,weight:"700",align:"center",material:"classic",source:"",subtitle:"",value:"0",target:"100",right:"AWAY",rightValue:"0",accent:"#a970ff",ink:"#ffffff",style:"classic",progress:50,layout:"standard"};
   return normalizeLayer({...a,...props,type});
  }
  const finishes=["classic","glass","neon","gold","carbon","ice","ocean","molten","chrome","minimal"];
@@ -41,7 +42,7 @@ function createOverlayModel(){
    stretchX:clamp(a.stretchX,1,10000,100),stretchY:clamp(a.stretchY,1,10000,100),
    arc:clamp(a.arc,-180,180,0)
   }:{};
-  return {...lettering,id:str(a.id,100)||id(),type:a.type,name:str(a.name)||"Layer",x:clamp(a.x,-7680,7680,0),y:clamp(a.y,-7680,7680,0),w:clamp(a.w,8,7680,360),h:clamp(a.h,8,7680,160),rotation:clamp(a.rotation,-360,360,0),opacity:clamp(a.opacity,0,100,100),visible:a.visible!==false,locked:a.locked===true,fill:color(a.fill,"#24243b"),stroke:color(a.stroke,"#a970ff"),border:clamp(a.border,0,100,0),radius:clamp(a.radius,0,1000,8),text:str(a.text,500),font:str(a.font,100)||"Arial",size:clamp(a.size,8,500,64),weight:["400","700","900"].includes(a.weight)?a.weight:"700",align:["left","center","right"].includes(a.align)?a.align:"center",material:materials.includes(a.material)?a.material:"classic",source:image(a.source),subtitle:str(a.subtitle,160),value:str(a.value,40),target:str(a.target,40),right:str(a.right,80),rightValue:str(a.rightValue,40),accent:color(a.accent,color(a.stroke,"#a970ff")),ink:color(a.ink,"#ffffff"),style:["classic","glass","neon","gold","carbon","ice","ocean","molten","chrome","minimal"].includes(a.style)?a.style:"classic",progress:clamp(a.progress,0,100,50),layout:["standard","compact","round","wide"].includes(a.layout)?a.layout:"standard",parts:normalizeParts(a.type,a.parts),imageFit:["contain","cover","fill"].includes(a.imageFit)?a.imageFit:"contain",imageX:clamp(a.imageX,0,100,50),imageY:clamp(a.imageY,0,100,50),effects:normalizeEffects(a.effects),slant:a.slant==="italic"?"italic":"normal",motion:normalizeMotion(a.motion)};
+  return {...lettering,id:str(a.id,100)||id(),type:a.type,name:str(a.name)||"Layer",x:clamp(a.x,-7680,7680,0),y:clamp(a.y,-7680,7680,0),w:clamp(a.w,8,7680,360),h:clamp(a.h,8,7680,160),rotation:clamp(a.rotation,-360,360,0),opacity:clamp(a.opacity,0,100,100),visible:a.visible!==false,locked:a.locked===true,fill:color(a.fill,"#24243b"),stroke:color(a.stroke,"#a970ff"),border:clamp(a.border,0,100,0),radius:clamp(a.radius,0,1000,8),text:str(a.text,500),font:str(a.font,100)||"Arial",size:clamp(a.size,8,500,64),weight:["400","700","900"].includes(a.weight)?a.weight:"700",align:["left","center","right"].includes(a.align)?a.align:"center",material:materials.includes(a.material)?a.material:"classic",source:a.type==="video"?video(a.source):image(a.source),subtitle:str(a.subtitle,160),value:str(a.value,40),target:str(a.target,40),right:str(a.right,80),rightValue:str(a.rightValue,40),accent:color(a.accent,color(a.stroke,"#a970ff")),ink:color(a.ink,"#ffffff"),style:["classic","glass","neon","gold","carbon","ice","ocean","molten","chrome","minimal"].includes(a.style)?a.style:"classic",progress:clamp(a.progress,0,100,50),layout:["standard","compact","round","wide"].includes(a.layout)?a.layout:"standard",parts:normalizeParts(a.type,a.parts),imageFit:["contain","cover","fill"].includes(a.imageFit)?a.imageFit:"contain",imageX:clamp(a.imageX,0,100,50),imageY:clamp(a.imageY,0,100,50),effects:normalizeEffects(a.effects),slant:a.slant==="italic"?"italic":"normal",motion:normalizeMotion(a.motion)};
  }
  const triggers={
   follow:["New follower","channel.follow","moderator:read:followers","followed!"],
@@ -95,7 +96,16 @@ function createOverlayModel(){
     variants.push({alert:{...next,client:alert.client},layers:normalizeLayers(item.layers)});
    }
   }
-  return {version:1,...(doc.collection===true?{collection:true}:{}),sourceId:/^[a-z0-9-]{8,80}$/i.test(str(doc.sourceId))?doc.sourceId:id(),alert,variants,name:str(doc.name)||"Untitled overlay",width:clamp(doc.width,160,3840,1920),height:clamp(doc.height,90,2160,1080),purpose:["stream","channel","social"].includes(doc.purpose)?doc.purpose:"stream",output:output(doc.output),layers};
+  return {version:1,...(doc.collection===true?{collection:true}:{}),sourceId:/^[a-z0-9-]{8,80}$/i.test(str(doc.sourceId))?doc.sourceId:id(),alert,variants,name:str(doc.name)||"Untitled overlay",width:clamp(doc.width,160,7680,1920),height:clamp(doc.height,90,4320,1080),purpose:["stream","channel","social"].includes(doc.purpose)?doc.purpose:"stream",output:output(doc.output),layers};
+ }
+ function resizeCanvas(doc,width,height,center=true,match=true){
+  if(!Number.isInteger(width)||!Number.isInteger(height)||width<160||height<90||width>7680||height>4320)throw Error("Invalid canvas dimensions");
+  const dx=center?(width-doc.width)/2:0,dy=center?(height-doc.height)/2:0;
+  const layers=[doc,...doc.variants].flatMap(d=>d.layers);
+  if(layers.some(l=>Math.abs(l.x+dx)>7680||Math.abs(l.y+dy)>7680))throw Error("Choose Keep X and Y positions to keep distant layers in range.");
+  for(const l of layers){l.x+=dx;l.y+=dy}
+  doc.width=width;doc.height=height;
+  if(match)doc.output=output({...doc.output,width,height});
  }
  function output(o={}){
   return {width:Math.round(clamp(o?.width,160,7680,1920)),height:Math.round(clamp(o?.height,90,4320,1080)),fit:o?.fit==="stretch"?"stretch":"fit"};
@@ -244,7 +254,7 @@ function createOverlayModel(){
  function move(doc,id,delta){const i=doc.layers.findIndex(l=>l.id===id),j=i+delta;if(i<0||j<0||j>=doc.layers.length)return false;const [l]=doc.layers.splice(i,1);doc.layers.splice(j,0,l);return true}
  function encode(doc){return JSON.stringify(normalize(doc)).replace(/</g,"\\u003c")}
  function decode(html){const m=html.match(/<script type="application\/json" id="twitch-overlay-project">([\s\S]*?)<\/script>/);if(!m)return null;try{return normalize(JSON.parse(m[1]))}catch{return null}}
- return {alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
+ return {resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
 }
 const OverlayModel=createOverlayModel();
 if(typeof module!=="undefined"&&module.exports)module.exports=OverlayModel;

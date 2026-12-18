@@ -16,13 +16,16 @@ function previewViewport(w,h){
  const scale=w/1920;
  return {width:1920,height:h/scale,scale};
 }
+function inlineViewport(area){
+ return area.dataset?.artWidth?{width:+area.dataset.artWidth,height:+area.dataset.artHeight,scale:1}:previewViewport(area.clientWidth,area.clientHeight);
+}
 function fitInlineCanvas(){
  const area=el("stage"),canvas=el("previewCanvas");
- const viewport=previewViewport(area.clientWidth,area.clientHeight);
+ const viewport=inlineViewport(area);
  if(!viewport)return null;
  canvas.style.width=viewport.width+"px";
  canvas.style.height=viewport.height+"px";
- canvas.style.transform="translate(-50%,-50%) scale("+viewport.scale+")";
+ canvas.style.transform=area.dataset?.artWidth?"none":"translate(-50%,-50%) scale("+viewport.scale+")";
  return viewport;
 }
 function resizeInlinePreview(){
@@ -42,7 +45,7 @@ function playInlinePreview(c=config(),elapsed=0){
  const area=el("stage"),canvas=el("previewCanvas"),text=el("sample");
  if(!fitInlineCanvas())return;
  const full=c.seconds,channel=previewChannel(c);
- inlineGroup=createTickerGroup(canvas,text,c,channel,full,elapsed,false,()=>previewViewport(area.clientWidth,area.clientHeight)||{width:1920,height:1080});
+ inlineGroup=createTickerGroup(canvas,text,c,channel,full,elapsed,false,()=>inlineViewport(area)||{width:1920,height:1080});
  inlineStarted=Date.now()-elapsed*1000;
  // Repeat the actual test length, not an arbitrary accelerated preview.
  canvas.style.animation="none";void canvas.offsetWidth;

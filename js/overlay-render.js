@@ -153,8 +153,16 @@ function renderOverlayLayer(layer,editing=false){
   node.append(face);
  }else if(["camera","lowerthird","social","scoreboard","goal","banner","chatframe","screen"].includes(layer.type)){
   renderStreamComponent(node,layer,editing);
- }else if(layer.type==="image"){
-  if(layer.source){const img=document.createElement("img");img.src=layer.source;img.alt="";img.draggable=false;Object.assign(img.style,{width:"100%",height:"100%",objectFit:layer.imageFit||"contain",objectPosition:(layer.imageX??50)+"% "+(layer.imageY??50)+"%",pointerEvents:"none"});node.append(img)}
+ }else if(layer.type==="image"||layer.type==="video"){
+  const video=layer.type==="video";
+  if(layer.source&&(!video||/^data:video\/(webm|mp4);base64,[a-z0-9+/=]+$/i.test(layer.source))){
+   const img=document.createElement(video?"video":"img");
+   if(video){
+    img.muted=img.defaultMuted=img.loop=img.playsInline=true;
+    img.preload="auto";img.autoplay=!document.documentElement?.dataset?.suiteStill;
+   }else img.alt="";
+   img.src=layer.source;img.draggable=false;
+   Object.assign(img.style,{width:"100%",height:"100%",objectFit:layer.imageFit||"contain",objectPosition:(layer.imageX??50)+"% "+(layer.imageY??50)+"%",pointerEvents:"none"});node.append(img)}
  }else{
   Object.assign(node.style,{background:layer.type==="camera"?"transparent":layer.style==="classic"?layer.fill:componentStyle(layer).bg,border:layer.border+"px solid "+(layer.style==="classic"?layer.stroke:componentStyle(layer).edge),boxShadow:layer.style==="classic"?"none":componentStyle(layer).shadow,borderRadius:layer.type==="ellipse"?"50%":layer.radius+"px"});
   if(layer.type==="ring"){node.style.background="transparent";node.style.borderRadius="50%";node.style.border=Math.max(1,layer.border)+"px solid "+(layer.style==="classic"?layer.stroke:componentStyle(layer).edge)}

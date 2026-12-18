@@ -191,7 +191,7 @@ html[data-suite-workspace=overlays] #adInstallShortcut{display:none!important}
 #generalOverlayPanel .suiteArtboard[data-backdrop=midnight]{background:radial-gradient(ellipse at 40% 70%,#252446,#0a0c17)}
 #generalOverlayPanel .suiteArtboard[data-backdrop=daylight]{background:#eeeeec}
 #generalOverlayPanel .suiteArtboard[data-backdrop=black]{background:#000}
-#generalOverlayPanel #suiteCanvasSpace{box-shadow:none;outline:none}
+#suiteCanvasSpace{box-shadow:none;outline:none}
 #generalOverlayPanel .suiteCanvasActions{display:flex;gap:4px;align-items:center}
 #generalOverlayPanel .suiteCanvasActions button{min-height:23px;padding:2px 7px;font-size:11px}
 #generalOverlayPanel .suiteCanvasActions label{flex-direction:row;align-items:center;gap:3px}
@@ -370,7 +370,7 @@ html[data-editor-chrome=shared][data-suite-workspace=overlays] #studioStatus #su
  margin-left:var(--origin-x,0px);
  margin-top:var(--origin-y,0px);
 }
-#generalOverlayPanel .editorViewport[data-output=true] #suiteCanvasSpace{outline:1px solid #77798a66}
+.editorViewport[data-output=true] #suiteCanvasSpace{outline:1px solid #77798a66}
 #generalOverlayPanel .suiteArtboard[data-backdrop=forest]{background:#5d7057}
 #generalOverlayPanel .suiteArtboard[data-backdrop=neutral]{background:#777}
 #generalOverlayPanel .editorViewport[data-fit=false]{background:#151621}
@@ -410,8 +410,8 @@ html[data-editor-chrome=shared][data-suite-workspace=overlays] #studioStatus #su
 .studio-desktop[data-editor-chrome=shared] #generalOverlayPanel #suiteTypeToolbar{margin:0}
 
 #generalOverlayPanel .editorViewport{overflow:hidden;overscroll-behavior:contain}
-#generalOverlayPanel #suiteCanvasWell[data-hand] :is(.suiteArtboard,.suiteArtboard *){cursor:grab!important}
-#generalOverlayPanel #suiteCanvasWell[data-hand=drag] :is(.suiteArtboard,.suiteArtboard *){cursor:grabbing!important}
+#suiteCanvasWell[data-hand] :is(.suiteArtboard,.suiteArtboard *){cursor:grab!important}
+#suiteCanvasWell[data-hand=drag] :is(.suiteArtboard,.suiteArtboard *){cursor:grabbing!important}
 /* Transform grips stay the same screen size at every zoom. */
 .suiteSelection .suiteResize{
  box-sizing:border-box;right:auto;bottom:auto;transform:translate(-50%,-50%);
@@ -429,24 +429,24 @@ html[data-editor-chrome=shared][data-suite-workspace=overlays] #studioStatus #su
 /* Curved lettering can extend outside its original straight text box. */
 #suiteCanvas .suite-edit-layer>.suiteArc{pointer-events:auto}
 #suiteGuides[data-active=true]::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#9eead6;margin-right:6px;vertical-align:middle}
-#generalOverlayPanel #suiteGuidePanel{
+:is(#generalOverlayPanel,#edit) #suiteGuidePanel{
  position:fixed;inset:auto;margin:0;width:min(260px,95vw);max-height:90vh;overflow:auto;box-sizing:border-box;
  background:#222330;color:#f2f2fb;border:1px solid #515365;border-radius:8px;
  box-shadow:0 8px 24px #0006;padding:10px 14px;font-size:12px;
 }
-#generalOverlayPanel #suiteGuidePanel label{display:flex;justify-content:space-between;align-items:center;height:30px;cursor:pointer}
+:is(#generalOverlayPanel,#edit) #suiteGuidePanel label{display:flex;justify-content:space-between;align-items:center;height:30px;cursor:pointer}
 #suiteGuidePanel small{display:block;white-space:normal;line-height:1.45;color:#c2c3d8;padding-top:6px}
 #suiteGuidePanel output{color:#9eead6;font-variant-numeric:tabular-nums}
-#generalOverlayPanel #suiteGridStep{display:block;box-sizing:border-box;width:100%;height:20px;padding:0;margin:0 0 6px;accent-color:#9eead6}
-#generalOverlayPanel #suiteGuidePanel input[role=switch]{
+:is(#generalOverlayPanel,#edit) #suiteGridStep{display:block;box-sizing:border-box;width:100%;height:20px;padding:0;margin:0 0 6px;accent-color:#9eead6}
+:is(#generalOverlayPanel,#edit) #suiteGuidePanel input[role=switch]{
  appearance:none;cursor:pointer;width:32px;height:18px;box-sizing:border-box;border:0;border-radius:12px;margin:0;
  background:radial-gradient(circle at 9px 50%,#fff 5.5px,transparent 6.5px),#606077;
 }
-#generalOverlayPanel #suiteGuidePanel input[role=switch]:checked{background:radial-gradient(circle at 23px 50%,#15302b 5.5px,transparent 6.5px),#9eead6}
+:is(#generalOverlayPanel,#edit) #suiteGuidePanel input[role=switch]:checked{background:radial-gradient(circle at 23px 50%,#15302b 5.5px,transparent 6.5px),#9eead6}
 #suiteGuidePanel input:focus-visible{outline:2px solid #c2acff;outline-offset:2px}
-/* Editor-only guides sit above artwork and below selection handles. */
-#suiteCanvas[data-grid=true]::after{
- content:"";position:absolute;inset:0;z-index:9999;pointer-events:none;
+/* Isolated artboards paint the grid over the backdrop, behind every layer. */
+.suiteArtboard[data-grid=true]::after{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
  background-image:linear-gradient(to right,var(--grid-color) var(--grid-line),transparent var(--grid-line)),
   linear-gradient(to bottom,var(--grid-color) var(--grid-line),transparent var(--grid-line));
  background-size:var(--grid-step) var(--grid-step);
@@ -475,3 +475,40 @@ html[data-editor-chrome=shared][data-suite-workspace=overlays] #studioStatus #su
 }
 #suiteLayers [data-insert=before]::after{top:-2px}
 #suiteLayers [data-insert=after]::after{bottom:-2px}
+
+.studio-desktop[data-editor-chrome=shared] #edit #suiteCanvasWell{display:flex;overflow:hidden;padding:0;touch-action:none}
+.studio-desktop[data-editor-chrome=shared] #edit #stage{position:absolute;left:0;top:0;transform-origin:0 0;aspect-ratio:auto;border:0;box-shadow:none}
+#suiteCanvasSpace>.suiteArtboard[hidden],#suiteGuidePanel [hidden]{display:none!important}
+#sharedZoom{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}
+.studio-desktop :is(#edit,#generalOverlayPanel) #sharedZoom button.alt{height:26px;min-height:26px;padding:3px 7px;font-size:12px;margin:0}
+#sharedZoom label{display:flex;flex-direction:row;align-items:center;gap:4px;font-size:12px;margin:0}
+:is(#edit,#generalOverlayPanel) #sharedZoom #suiteZoomValue{width:54px;height:24px;padding:2px 4px;text-align:center;margin:0}
+:is(#edit,#generalOverlayPanel) #sharedZoom #sharedZoomSlider{width:clamp(60px,6vw,110px);height:20px;accent-color:#9eead6;padding:0;margin:0}
+#suiteZoomReadout{font-size:12px;color:#bdbbcd}
+#canvasSettings #canvasMatchLabel{display:flex;align-items:center;gap:7px}
+#canvasSettings #canvasMatch{width:auto}
+#canvasSettings [hidden]{display:none!important}
+
+/* Use the existing semantic colors, including selected controls and pending updates. */
+:is(button,a.action):not(:disabled):not([aria-disabled=true]){cursor:pointer}
+html body :is(button,a.action):not(.inlineLink):not(:disabled):not([aria-disabled=true]):not([data-update-pending=true]){
+ background-image:linear-gradient(#ffffff10,transparent 48%,#00000012)!important;
+ box-shadow:inset 0 1px 0 #ffffff36,inset 0 -2px 0 #0003,0 1px 2px #0005;
+}
+html body :is(button,a.action):not(.inlineLink):not(:disabled):not([aria-disabled=true]):not([data-update-pending=true]):hover{
+ box-shadow:inset 0 1px 0 #ffffff55,inset 0 -2px 0 #0003,0 0 0 1px #b9dfed77,0 2px 3px #0006;
+}
+html body :is(button,a.action):not(.inlineLink):not(:disabled):not([aria-disabled=true]):active{
+ box-shadow:inset 0 2px 4px #0007,inset 0 -1px #ffffff26!important;
+ background-image:linear-gradient(#0002,transparent)!important;
+}
+:is(button,a.action):focus-visible{outline:2px solid #a5efde;outline-offset:2px}
+:is(button:disabled,a.action[aria-disabled=true]){box-shadow:none;cursor:default}
+.studio-desktop #generalOverlayPanel .suiteLayerActions{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;flex:none}
+.studio-desktop #generalOverlayPanel .suiteLayerActions button{padding:3px 2px;min-height:26px;white-space:nowrap}
+#suiteCanvasWell,#suiteCanvasWell .suiteArtboard{cursor:grab;touch-action:none}
+#suiteCanvasWell[data-hand=drag]{cursor:grabbing}
+#suiteCanvasWell .suite-layer[data-locked=false]{cursor:move}
+#suiteCanvasWell .suite-layer[data-locked=true]{cursor:default}
+#suiteCanvasWell[data-hand] .suite-layer{cursor:grab!important}
+#suiteCanvasWell[data-hand=drag] .suite-layer{cursor:grabbing!important}

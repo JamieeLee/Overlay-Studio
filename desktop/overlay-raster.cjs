@@ -24,18 +24,35 @@ async function renderRaster(html,output,format,electron,destination){
   wc.on('will-navigate',e=>e.preventDefault());
   wc.on('will-frame-navigate',(e,details)=>{if(details?.isMainFrame===false)e.preventDefault()});
   isolated.on('will-download',e=>e.preventDefault());
-  const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; font-src data:; connect-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">';
+  const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; media-src data:; font-src data:; connect-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">';
+  const seekVideos=async ms=>{
+   await Promise.all([...document.querySelectorAll("video")].map(async video=>{
+    video.pause();
+    if(video.error)throw Error("Video decoding failed.");
+    if(video.readyState<2)await new Promise((resolve,reject)=>{
+     video.onloadeddata=resolve;
+     video.onerror=()=>reject(Error("Video decoding failed."));
+    });
+    const time=ms/1000%(video.duration||Infinity);
+    if(Math.abs(video.currentTime-time)<.0001)return;
+    await new Promise((resolve,reject)=>{
+     video.onseeked=resolve;
+     video.onerror=()=>reject(Error("Video seeking failed."));
+     video.currentTime=time;
+    });
+   }));
+  };
   const src=html.replace(/<html\b/i,clip?'<html data-suite-still="motion"':'<html data-suite-still="true"').replace(/<head>/i,'<head>'+policy);
   const task=(async()=>{
    // Load via a data URL to avoid granting filesystem access to this renderer.
    await wc.loadURL('data:text/html;base64,'+Buffer.from(src).toString('base64'));
    wc.setZoomFactor(1);
-   await wc.executeJavaScript("Promise.all([document.fonts.ready,...Array.from(document.images,i=>i.decode().catch(()=>{}))]).then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))");
+   await wc.executeJavaScript("Promise.all([("+seekVideos+")(0),document.fonts.ready,...Array.from(document.images,i=>i.decode().catch(()=>{}))]).then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))");
    if(clip){
     // Seek every Web Animation to the same clock, independent of encoding speed.
     await wc.executeJavaScript("document.getAnimations().forEach(a=>a.pause())");
     return encodeClip(destination,format,output,async ms=>{
-     await wc.executeJavaScript("document.getAnimations().forEach(a=>a.currentTime="+ms+");new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))");
+     await wc.executeJavaScript("document.getAnimations().forEach(a=>a.currentTime="+ms+");("+seekVideos+")("+ms+").then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))");
      const image=await wc.capturePage();
      if(image.isEmpty())throw Error('Could not capture animation frame.');
      return image.resize({width,height,quality:'best'}).toPNG();
