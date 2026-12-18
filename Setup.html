@@ -77,7 +77,7 @@
   <div id="alertBar" hidden>
  <div id="notificationTools" data-ui-only>
   <label class="eventPicker">Editor<select id="notificationEditor"><option value="alerts">Alerts</option><option value="ads">Ads</option></select></label>
-  <label class="eventPicker">Template<select id="adTemplate"><option value="scroll">Scrolling marquee</option><option value="static">Stationary message</option><option value="ad">Animated card</option></select></label>
+  <label class="eventPicker">Template<select id="adTemplate"><option value="scroll">Scrolling marquee</option><option value="static">Stationary message</option><option value="ad">Ad artwork</option><option value="linked">Linked OBS source</option></select></label>
   <label class="eventPicker">Event<select id="alertType"></select></label>
  </div>
  <label title="Display time for static and looping designs">Duration (s)<input id="alertSeconds" type="number" min="1" max="60" step="any" required></label>
@@ -95,6 +95,7 @@
    <button type="button" class="alt" id="layersAll">Select all</button><button type="button" class="alt" id="layersNone">Deselect</button>
    <button type="button" class="alt" id="layersGroup">Group</button><button type="button" class="alt" id="layersUngroup">Ungroup</button>
    <button type="button" class="alt" id="layersCopy">Copy</button><button type="button" class="alt" id="layersPaste">Paste</button>
+   <button type="button" class="alt" id="innerGroup">Inner group</button><button type="button" class="alt" id="outerGroup">Outer group</button>
    <button type="button" class="alt" id="myAssets">My assets…</button><small>Align within the selection</small>
    <button type="button" class="alt" data-arrange="x0">Left</button><button type="button" class="alt" data-arrange="y0">Top</button>
    <button type="button" class="alt" data-arrange="x1">Center X</button><button type="button" class="alt" data-arrange="y1">Center Y</button>
@@ -122,6 +123,8 @@
   <input id="motionTime" type="range" min="0" step=".01" value="0" aria-label="Preview animation time in seconds">
  </div>
  <label>Between poses<select data-suite-motion="easing"><option value="linear">Linear</option><option value="ease-in-out">Ease in and out</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option><option value="steps(1, end)">Hold</option></select></label>
+ <div id="layerTimeline" aria-label="Animation tracks"></div>
+ <div class="artTools"><button type="button" class="alt" id="capturePose">Record pose</button><button type="button" class="alt" id="duplicatePose">Copy +1s</button><button type="button" class="alt" id="reversePoses">Reverse</button></div>
  <div id="frameTrack" aria-label="Keyframes by time"></div>
  <div class="suiteFields"><label>Time (s)<input type="number" data-frame="time" min="0" max="60" step=".01" value="0"></label><label>Scale (%)<input type="number" data-frame="scale" min="0" max="500" value="100"></label>
  <label>Offset X<input type="number" data-frame="x" min="-7680" max="7680" value="0"></label><label>Offset Y<input type="number" data-frame="y" min="-4320" max="4320" value="0"></label>
@@ -135,9 +138,17 @@
     <label>Angle<input type="range" min="0" max="360" data-suite-prop="paintAngle"><output data-suite-value="paintAngle"></output></label>
     <div class="suiteFields" id="textEdge"><label>Outline<input type="color" data-suite-prop="stroke"></label><label>Width<input type="range" min="0" max="16" data-suite-prop="border"><output data-suite-value="border"></output></label></div>
   </details>
+  <div id="nodeTools" hidden>
+   <div class="suiteDockTitle">Edit curve</div>
+   <div class="artTools"><button type="button" class="alt" id="editNodes">Edit points</button><button type="button" class="alt" id="smoothNodes">Smooth</button><button type="button" class="alt" id="cornerNodes">Corners</button></div>
+   <div id="pointActions" hidden><small>Drag a point or its handles. Alt breaks the tangent. Esc finishes.</small>
+    <div class="artTools"><button type="button" class="alt" id="addNode">Insert</button><button type="button" class="alt" id="removeNode">Remove</button><button type="button" class="alt" id="smoothNode">Bend</button><button type="button" class="alt" id="cornerNode">Corner</button></div>
+   </div>
+  </div>
   <div id="suiteTextProps"><div class="suiteDockTitle">Typography</div>
-   <label>Curve (°)<input type="range" min="-180" max="180" data-suite-prop="arc"><output data-suite-value="arc"></output></label>
-   <div class="suiteArcTools"><button type="button" class="alt" data-arc="180">Arch</button><button type="button" class="alt" data-arc="0">Straight</button><button type="button" class="alt" data-arc="-180">Bowl</button></div>
+   <label>Follow path<select id="textPath"><option value="">Free text</option></select></label>
+   <div id="arcPanel"><label>Curve (°)<input type="range" min="-180" max="180" data-suite-prop="arc"><output data-suite-value="arc"></output></label>
+   <div class="suiteArcTools"><button type="button" class="alt" data-arc="180">Arch</button><button type="button" class="alt" data-arc="0">Straight</button><button type="button" class="alt" data-arc="-180">Bowl</button></div></div>
    <div class="suiteFields"><label>Stretch X %<input type="number" min="1" max="10000" step="any" data-suite-prop="stretchX"></label><label>Stretch Y %<input type="number" min="1" max="10000" step="any" data-suite-prop="stretchY"></label></div>
    <label>Font<span class="suiteFontControl"><input data-suite-prop="font" list="fontFamilies" autocomplete="off"><button type="button" class="alt suiteFontBrowse" title="Browse installed and bundled fonts" aria-label="Browse fonts">▾</button></span></label><div class="suiteFields"><label>Size<input type="range" min="8" max="500" data-suite-prop="size"><output data-suite-value="size"></output></label><label>Weight<select data-suite-prop="weight"><option value="400">Regular</option><option value="700">Bold</option><option value="900">Heavy</option></select></label><label>Align<select data-suite-prop="align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label>Color<input type="color" data-suite-prop="fill"></label></div></div>
   <div id="tickerProps" hidden>
@@ -145,17 +156,36 @@
    <label>Message motion<select data-ticker="motion"><option value="scroll">Scroll</option><option value="static">Stationary</option></select></label>
    <label>Direction<select data-ticker="direction"><option value="rtl">Right to left</option><option value="ltr">Left to right</option><option value="up">Up</option><option value="down">Down</option></select></label>
    <label>Seconds per pass<input type="number" min="2" max="300" data-ticker="seconds"></label>
+   <details><summary>Placement and timing</summary>
+    <label>Position<select data-ticker="position"></select></label>
+    <label>Padding<input type="range" min="0" max="500" data-ticker="padding"></label>
+    <label>Dim background<input type="range" min="0" max="1" step=".01" data-ticker="dimOpacity"></label>
+    <div class="artTools"><button type="button" class="alt" data-mirror="mirrorHorizontal">Mirror sides</button><button type="button" class="alt" data-mirror="mirrorVertical">Mirror ends</button></div>
+    <label>Entrance<select data-ticker="enterEffect"></select></label>
+    <label>Time (s)<input type="number" min=".2" max="10" step=".1" data-ticker="enterSeconds"></label>
+    <label>Exit<select data-ticker="exitEffect"></select></label>
+    <label>Time (s)<input type="number" min=".2" max="10" step=".1" data-ticker="exitSeconds"></label>
+   </details>
    <small>Resize this layer to change the area the message travels through.</small>
   </div>
   <div id="pathProps" hidden>
-    <div class="suiteDockTitle">Path</div>
+    <div class="suiteDockTitle">Path</div><button type="button" class="alt" id="typeOnPath">Add text on this path</button>
     <label>Stroke<input type="color" data-suite-prop="stroke"></label>
     <label>Width<input type="range" min="1" max="100" data-suite-prop="border"><output data-suite-value="border"></output></label>
     <label>Close and fill<input type="checkbox" id="closePath"></label>
     <label>Fill<input type="color" data-suite-prop="fill"></label>
    </div>
    <div id="suiteShapeProps"><div class="suiteDockTitle">Appearance</div><div class="suiteFields"><label id="suiteShapeFill">Fill<input type="color" data-suite-prop="fill"></label><label>Border<input type="color" data-suite-prop="stroke"></label><label>Border px<input type="number" min="0" max="100" data-suite-prop="border"></label><label>Radius<input type="number" min="0" max="1000" data-suite-prop="radius"></label></div></div>
-  <div id="suiteImageProps" hidden><div class="suiteDockTitle">Media</div><label>Fit<select data-suite-prop="imageFit"><option value="contain">Contain</option><option value="cover">Crop to fill</option><option value="fill">Stretch</option></select></label><label>Horizontal crop<input type="range" min="0" max="100" data-suite-prop="imageX"><output data-suite-value="imageX"></output></label><label>Vertical crop<input type="range" min="0" max="100" data-suite-prop="imageY"><output data-suite-value="imageY"></output></label></div>
+  <div id="suiteImageProps" hidden><div class="suiteDockTitle">Media</div>
+   <label>Mask<select id="mediaMask"></select></label>
+   <div class="artTools"><button type="button" class="alt" id="flipX">Flip X</button><button type="button" class="alt" id="flipY">Flip Y</button><button type="button" class="alt" id="resetMedia">Reset media</button></div>
+   <details><summary>Color and focus</summary>
+    <label>Brightness<input type="range" min="0" max="200" data-suite-prop="brightness"><output data-suite-value="brightness"></output></label>
+    <label>Contrast<input type="range" min="0" max="200" data-suite-prop="contrast"><output data-suite-value="contrast"></output></label>
+    <label>Saturation<input type="range" min="0" max="300" data-suite-prop="saturation"><output data-suite-value="saturation"></output></label>
+    <label>Hue (°)<input type="range" min="-180" max="180" data-suite-prop="hue"><output data-suite-value="hue"></output></label>
+    <label>Blur (px)<input type="range" min="0" max="30" data-suite-prop="soften"><output data-suite-value="soften"></output></label>
+   </details><label>Zoom (%)<input type="range" min="100" max="500" data-suite-prop="magnify"><output data-suite-value="magnify"></output></label><label>Fit<select data-suite-prop="imageFit"><option value="contain">Contain</option><option value="cover">Crop to fill</option><option value="fill">Stretch</option></select></label><label>Horizontal crop<input type="range" min="0" max="100" data-suite-prop="imageX"><output data-suite-value="imageX"></output></label><label>Vertical crop<input type="range" min="0" max="100" data-suite-prop="imageY"><output data-suite-value="imageY"></output></label></div>
  </div></div><div id="suitePartProps" hidden><div class="suiteDockTitle">Selected element</div><label id="suitePartTextRow">Text<input id="suitePartText" maxlength="500"></label><div id="suitePartTextControls"><label>Font<span class="suiteFontControl"><input data-suite-part-prop="font" list="fontFamilies" autocomplete="off"><button type="button" class="alt suiteFontBrowse" title="Browse installed and bundled fonts" aria-label="Browse fonts">▾</button></span></label><label>Size<input type="range" min="8" max="500" data-suite-part-prop="size"><output data-suite-part-value="size"></output></label><label>Weight<select data-suite-part-prop="weight"><option value="400">Regular</option><option value="700">Bold</option><option value="900">Heavy</option></select></label><label>Text color<input type="color" data-suite-part-prop="ink"></label></div><div id="suitePartSurfaceControls"><label>Fill<input type="color" data-suite-part-prop="fill"></label><label>Accent<input type="color" data-suite-part-prop="accent"></label><label>Thickness<input type="range" min="0" max="40" data-suite-part-prop="border"><output data-suite-part-value="border"></output></label><label>Radius<input type="range" min="0" max="100" data-suite-part-prop="radius"><output data-suite-part-value="radius"></output></label></div><label>Opacity<input type="range" min="0" max="100" data-suite-part-prop="opacity"><output data-suite-part-value="opacity"></output></label><label class="suiteCheck"><input type="checkbox" data-suite-part-prop="visible"> Visible</label></div>
  </div><section id="suiteQuickMaterials" hidden><div class="suiteDockTitle">Materials <button type="button" id="suiteAllMaterials" class="inlineLink">All materials ›</button></div><div id="suiteQuickGallery" class="suiteQuickGallery"></div></section></div><div id="suiteMaterialsPane" class="suiteMaterialsPane" hidden><div id="suiteMaterialTarget" hidden><label>Apply to<select id="suiteMaterialPart"></select></label></div><p class="suiteMaterialHint" id="suiteMaterialHint">Select text to apply a material.</p><div id="suiteMaterials" class="suiteMaterials"></div><div id="suiteComponentMaterials" class="suiteMaterials" hidden></div></div><div id="suiteEffectsPane" hidden><div class="suiteEffectsTools"><label id="suiteEffectTargetRow">Apply to<select id="suiteEffectTarget"></select></label><p class="hint">Effects stack on top of your material. Select an effect to add it.</p><div id="suiteEffectChoices" class="suiteEffectChoices"></div><p id="suiteEffectHint" role="status"></p></div><div id="suiteEffectStack"></div></div></aside>
  </div>
@@ -169,7 +199,7 @@
 <div id="live">
 <div class="suiteToolbar editorToolbar" id="marqueeToolbar" role="toolbar" aria-label="Ad editor">
  <button type="button" class="alt" id="marqueeOpenHTML">Open HTML</button>
- <button type="button" class="alt" id="messageToLayers" title="Copy this message into the ad event as an editable layer. Keeps the original linked file.">Add to collection</button>
+ <button type="button" class="alt" id="messageToLayers" title="Copy this message into the ad event as an editable layer. Keeps the original linked file.">Edit as layers</button>
 </div>
 <div class="typeToolbar editorTypography" role="group" aria-label="Typography and preview"><label>Font<span class="suiteFontControl"><input id="font" list="fontFamilies" value="Arial" maxlength="200" autocomplete="off" title="Choose or type an installed font family"><datalist id="fontFamilies"><option value="Arial"><option value="Arial Black"><option value="Impact"><option value="Verdana"><option value="Trebuchet MS"><option value="Segoe UI"><option value="Georgia"><option value="Consolas"><option value="Arial Rounded MT Bold"><option value="Segoe Script"><option value="Segoe UI Light"><option value="Coiny">Bundled</option></datalist><button type="button" class="alt suiteFontBrowse" id="marqueeFontBrowse" aria-label="Browse fonts">▾</button></span></label><label>Weight<select id="weight"><option value="700">Bold</option><option value="400">Regular</option><option value="900">Heavy</option></select></label><label>Style<select id="slant"><option value="normal">Normal</option><option value="italic">Italic</option></select></label><label>Size (px)<input type="number" min="12" max="500" id="size" value="110"></label><label>Color<input id="color" type="color" value="#ffffff"></label><div class="bar canvasHeader"><div class="panelHeading"><span class="panelKicker">Preview</span><strong id="lookTitle"></strong></div><select style="max-width:55%" aria-label="Preview background" id="back"><option value="radial-gradient(ellipse at 40% 70%,#252446,#0a0c17)">Midnight</option><option value="#eeeeec">Daylight</option><option value="#5d7057">Forest</option><option value="#777">Neutral</option><option value="#000">Black</option></select></div><button id="restoreDock" type="button" class="alt" aria-label="Show inspector" data-tip="Show inspector|Restore the properties and materials panel." hidden>Show inspector</button></div>
 <div id="marqueeCanvasBar" class="suiteCanvasBar" hidden><strong>Ad preview</strong><span id="messageMotionLabel"></span><span class="suiteToolbarSpacer"></span><button id="animateMessage" type="button" class="alt">Animate</button></div>

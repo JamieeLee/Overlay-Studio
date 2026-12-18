@@ -52,20 +52,40 @@ function createOverlayModel(){
   }
   return out;
  }
+ // Geometry is local to the layer. Copies and reusable assets own their curves.
+ function geometryData(a){
+  const points=(Array.isArray(a.points)?a.points:[]).slice(0,4096)
+   .filter(p=>Array.isArray(p)&&p.length===2).map(p=>p.map(v=>Math.round(clamp(v,0,10000,0))));
+  const handles={};
+  for(let i=0;i<points.length;i++){
+   const h=a.handles?.[i];
+   if(Array.isArray(h)&&h.length===4)handles[i]=h.map(v=>Math.round(clamp(v,-20000,30000,0)));
+  }
+  return {points,closed:a.closed===true,handles};
+ }
+ function mediaData(a){
+  return {
+   mask:["oval","rounded","diamond","path"].includes(a.mask)?a.mask:"none",
+   ...(a.mask==="path"&&a.maskPath?.points?{maskPath:geometryData(a.maskPath)}:{}),
+   mirrorX:a.mirrorX===true,mirrorY:a.mirrorY===true,
+   magnify:clamp(a.magnify,100,500,100),brightness:clamp(a.brightness,0,200,100),
+   contrast:clamp(a.contrast,0,200,100),saturation:clamp(a.saturation,0,300,100),
+   hue:clamp(a.hue,-180,180,0),soften:clamp(a.soften,0,30,0)
+  };
+ }
  function normalizeLayer(a){
   if(!a||!types.includes(a.type))throw Error("Unknown layer type");
   const lettering=a.type==="text"?{
    stretchX:clamp(a.stretchX,1,10000,100),stretchY:clamp(a.stretchY,1,10000,100),
    arc:clamp(a.arc,-180,180,0)
   }:{};
-  const drawing=a.type==="path"?{
-   points:(Array.isArray(a.points)?a.points:[]).slice(0,4096).filter(p=>Array.isArray(p)&&p.length===2).map(p=>p.map(v=>Math.round(clamp(v,0,10000,0)))),
-   closed:a.closed===true
-  }:{};
+  const drawing=a.type==="path"||a.type==="text"&&a.points?.length>=2?geometryData(a):{};
+  const media=["image","video"].includes(a.type)?mediaData(a):{};
+  const parents=a.group&&Array.isArray(a.parents)?[...new Set(a.parents.map(k=>str(k,80)).filter(k=>k&&k!==a.group))].slice(0,15):[];
   const paint=a.type==="text"||shapes.includes(a.type)?{
    paint:["linear","radial"].includes(a.paint)?a.paint:"material",endColor:color(a.endColor,"#8969fb"),paintAngle:clamp(a.paintAngle,0,360,90)
   }:{};
-  return {...paint,...drawing,...lettering,...(a.type==="text"&&a.marquee?{marquee:messageStyle(a.marquee)}:{}),...(str(a.group,80)?{group:str(a.group,80)}:{}),id:str(a.id,100)||id(),type:a.type,name:str(a.name)||"Layer",x:clamp(a.x,-7680,7680,0),y:clamp(a.y,-7680,7680,0),w:clamp(a.w,8,7680,360),h:clamp(a.h,8,7680,160),rotation:clamp(a.rotation,-360,360,0),opacity:clamp(a.opacity,0,100,100),visible:a.visible!==false,locked:a.locked===true,fill:color(a.fill,"#24243b"),stroke:color(a.stroke,"#a970ff"),border:clamp(a.border,0,100,0),radius:clamp(a.radius,0,1000,8),text:str(a.text,500),font:str(a.font,100)||"Arial",size:clamp(a.size,8,500,64),weight:["400","700","900"].includes(a.weight)?a.weight:"700",align:["left","center","right"].includes(a.align)?a.align:"center",material:materials.includes(a.material)?a.material:"classic",source:a.type==="video"?video(a.source):image(a.source),subtitle:str(a.subtitle,160),value:str(a.value,40),target:str(a.target,40),right:str(a.right,80),rightValue:str(a.rightValue,40),accent:color(a.accent,color(a.stroke,"#a970ff")),ink:color(a.ink,"#ffffff"),style:["classic","glass","neon","gold","carbon","ice","ocean","molten","chrome","minimal"].includes(a.style)?a.style:"classic",progress:clamp(a.progress,0,100,50),layout:["standard","compact","round","wide"].includes(a.layout)?a.layout:"standard",parts:normalizeParts(a.type,a.parts),imageFit:["contain","cover","fill"].includes(a.imageFit)?a.imageFit:"contain",imageX:clamp(a.imageX,0,100,50),imageY:clamp(a.imageY,0,100,50),effects:normalizeEffects(a.effects),slant:a.slant==="italic"?"italic":"normal",motion:normalizeMotion(a.motion)};
+  return {...paint,...drawing,...media,...lettering,...(parents.length?{parents}:{}),...(a.type==="text"&&a.marquee?{marquee:messageStyle(a.marquee)}:{}),...(str(a.group,80)?{group:str(a.group,80)}:{}),id:str(a.id,100)||id(),type:a.type,name:str(a.name)||"Layer",x:clamp(a.x,-7680,7680,0),y:clamp(a.y,-7680,7680,0),w:clamp(a.w,8,7680,360),h:clamp(a.h,8,7680,160),rotation:clamp(a.rotation,-360,360,0),opacity:clamp(a.opacity,0,100,100),visible:a.visible!==false,locked:a.locked===true,fill:color(a.fill,"#24243b"),stroke:color(a.stroke,"#a970ff"),border:clamp(a.border,0,100,0),radius:clamp(a.radius,0,1000,8),text:str(a.text,500),font:str(a.font,100)||"Arial",size:clamp(a.size,8,500,64),weight:["400","700","900"].includes(a.weight)?a.weight:"700",align:["left","center","right"].includes(a.align)?a.align:"center",material:materials.includes(a.material)?a.material:"classic",source:a.type==="video"?video(a.source):image(a.source),subtitle:str(a.subtitle,160),value:str(a.value,40),target:str(a.target,40),right:str(a.right,80),rightValue:str(a.rightValue,40),accent:color(a.accent,color(a.stroke,"#a970ff")),ink:color(a.ink,"#ffffff"),style:["classic","glass","neon","gold","carbon","ice","ocean","molten","chrome","minimal"].includes(a.style)?a.style:"classic",progress:clamp(a.progress,0,100,50),layout:["standard","compact","round","wide"].includes(a.layout)?a.layout:"standard",parts:normalizeParts(a.type,a.parts),imageFit:["contain","cover","fill"].includes(a.imageFit)?a.imageFit:"contain",imageX:clamp(a.imageX,0,100,50),imageY:clamp(a.imageY,0,100,50),effects:normalizeEffects(a.effects),slant:a.slant==="italic"?"italic":"normal",motion:normalizeMotion(a.motion)};
  }
  const triggers={
   follow:["New follower","channel.follow","moderator:read:followers","followed!"],

@@ -111,6 +111,18 @@ function renderStreamComponent(node,l,editing=false){
  }
 }
 // Shared visual-layer renderer: the editor and exported OBS document use the same DOM and material engine.
+// All path consumers share the same cubic geometry in editor and exported HTML.
+function studioCurve(layer,w,h){
+ const {points,handles,closed}=layer;
+ if(!points?.length)return "";
+ const xy=p=>p[0]*w/10000+","+p[1]*h/10000;
+ let d="M"+xy(points[0]);
+ for(let i=1;i<points.length+(closed?1:0);i++){
+  const j=i%points.length,a=handles?.[i-1],b=handles?.[j];
+  d+=a||b?" C"+xy(a?a.slice(2):points[i-1])+" "+xy(b||points[j])+" "+xy(points[j]):" L"+xy(points[j]);
+ }
+ return d+(closed?" Z":"");
+}
 function renderOverlayLayer(layer,editing=false){
  const node=document.createElement("div");
  node.className="suite-layer"+(editing?" suite-edit-layer":"");
@@ -135,7 +147,29 @@ function renderOverlayLayer(layer,editing=false){
   }
   const arc=(layer.arc||0)*Math.PI/180;
   let face;
-  if(!arc||!layer.text)face=typeset(layer.text);
+  if(layer.points?.length>=2&&layer.text){
+   // Use the SVG arc length to position styled graphemes along any open or closed curve.
+   const route=document.createElementNS("http://www.w3.org/2000/svg","path");
+   const w=layer.w*100/layer.stretchX,h=layer.h*100/layer.stretchY;
+   route.setAttribute("d",studioCurve(layer,w,h));
+   const distance=route.getTotalLength();
+   const chars=Array.from(new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(layer.text.replace(/\s/g," ")),s=>s.segment);
+   const ctx=document.createElement("canvas").getContext("2d");
+   ctx.font=(layer.slant||"normal")+" "+layer.weight+" "+layer.size+"px "+cssFontFamily(layer.font);
+   const widths=chars.map(c=>Math.max(1,ctx.measureText(c).width+(config.fx.tracking||0)));
+   const length=widths.reduce((a,b)=>a+b,0),ratio=Math.min(1,distance/length);
+   let advance=(distance-length*ratio)*({left:0,center:.5,right:1}[layer.align]??.5);
+   face=document.createElement("span");face.className="suitePathText";
+   Object.assign(face.style,{position:"relative",display:"block",flex:"none",width:w+"px",height:h+"px"});
+   if(distance>0)chars.forEach((c,i)=>{
+    const at=advance+widths[i]*ratio/2,p=route.getPointAtLength(at);
+    const a=route.getPointAtLength(at-.5),b=route.getPointAtLength(at+.5);
+    advance+=widths[i]*ratio;
+    const letter=typeset(c,true);
+    Object.assign(letter.style,{position:"absolute",left:p.x+"px",top:p.y+"px",transform:"translate(-50%,-50%) rotate("+Math.atan2(b.y-a.y,b.x-a.x)+"rad) scale("+ratio+")"});
+    face.append(letter);
+   });
+  }else if(!arc||!layer.text)face=typeset(layer.text);
   else{
    // Use advances instead of equal angles so narrow letters and spaces keep their widths.
    const chars=Array.from(new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(layer.text.replace(/\r?\n/g," ")),s=>s.segment);
@@ -155,7 +189,7 @@ function renderOverlayLayer(layer,editing=false){
     place.append(typeset(c,true));face.append(place);
    });
   }
-  face.style.transformOrigin=layer.align+" center";
+  face.style.transformOrigin=layer.points?"center":layer.align+" center";
   face.style.scale=(layer.stretchX||100)/100+" "+(layer.stretchY||100)/100;
   node.append(face);
  }else if(["camera","lowerthird","social","scoreboard","goal","banner","chatframe","screen"].includes(layer.type)){
@@ -165,7 +199,7 @@ function renderOverlayLayer(layer,editing=false){
   const path=document.createElementNS(svg.namespaceURI,"path");
   svg.setAttribute("viewBox","0 0 10000 10000");svg.setAttribute("preserveAspectRatio","none");
   Object.assign(svg.style,{width:"100%",height:"100%",overflow:"visible",pointerEvents:"none"});
-  if(layer.points.length>1)path.setAttribute("d","M"+layer.points.map(p=>p.join(",")).join(" L")+(layer.closed?" Z":""));
+  if(layer.points.length>1)path.setAttribute("d",studioCurve(layer,10000,10000));
   path.setAttribute("fill",layer.closed?layer.fill:"none");
   path.setAttribute("stroke",layer.stroke);
   path.setAttribute("stroke-width",layer.border);
@@ -182,6 +216,15 @@ function renderOverlayLayer(layer,editing=false){
     img.preload="auto";img.autoplay=!document.documentElement?.dataset?.suiteStill;
    }else img.alt="";
    img.src=layer.source;img.draggable=false;
+   node.style.overflow="hidden";
+   const masks={oval:"ellipse(50% 50% at center)",rounded:"inset(0 round 12%)",diamond:"polygon(50% 0,100% 50%,50% 100%,0 50%)"};
+   if(masks[layer.mask])node.style.clipPath=masks[layer.mask];
+   if(layer.mask==="path"&&layer.maskPath?.points.length>=3)
+    node.style.clipPath='path("'+studioCurve(layer.maskPath,layer.w,layer.h)+'")';
+   const z=(layer.magnify||100)/100;
+   img.style.transformOrigin=(layer.mirrorX?50:layer.imageX??50)+"% "+(layer.mirrorY?50:layer.imageY??50)+"%";
+   img.style.transform="scale("+(layer.mirrorX?-z:z)+","+(layer.mirrorY?-z:z)+")";
+   img.style.filter="brightness("+(layer.brightness??100)+"%) contrast("+(layer.contrast??100)+"%) saturate("+(layer.saturation??100)+"%) hue-rotate("+(layer.hue||0)+"deg) blur("+(layer.soften||0)+"px)";
    Object.assign(img.style,{width:"100%",height:"100%",objectFit:layer.imageFit||"contain",objectPosition:(layer.imageX??50)+"% "+(layer.imageY??50)+"%",pointerEvents:"none"});node.append(img)}
  }else{
   Object.assign(node.style,{background:layer.type==="camera"?"transparent":layer.style==="classic"?layer.fill:componentStyle(layer).bg,border:layer.border+"px solid "+(layer.style==="classic"?layer.stroke:componentStyle(layer).edge),boxShadow:layer.style==="classic"?"none":componentStyle(layer).shadow,borderRadius:layer.type==="ellipse"?"50%":layer.radius+"px"});
@@ -259,7 +302,7 @@ function exportVisualOverlay(doc){
  if(!css||begin<0||end<=begin)throw Error("Shared material bundle unavailable. Rebuild the application.");
  const engine=template.slice(begin,end);
  const presetSource="const looks="+JSON.stringify(looks)+";";
- const renderSource=applyOverlayEffects.toString()+"\n"+componentStyle.toString()+"\n"+renderStreamComponent.toString()+"\n"+renderOverlayLayer.toString()+"\n"+applyOverlayMotion.toString()+"\n"+renderOverlayDocument.toString();
+ const renderSource=studioCurve.toString()+"\n"+applyOverlayEffects.toString()+"\n"+componentStyle.toString()+"\n"+renderStreamComponent.toString()+"\n"+renderOverlayLayer.toString()+"\n"+applyOverlayMotion.toString()+"\n"+renderOverlayDocument.toString();
  const helpers=[createOverlayModel,alertSample,eventDesign,afterAlert,runStudioOutput].map(fn=>fn.toString()).join("\n");
  const listener=doc.alert?listenForAlert.toString():"null";
  const runtime=helpers+"\n"+engine+"\n"+presetSource+"\n"+renderSource+"\n"+`const doc=JSON.parse(document.getElementById("twitch-overlay-project").textContent);

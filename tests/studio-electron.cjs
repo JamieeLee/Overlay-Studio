@@ -37,7 +37,7 @@ app.whenReady().then(async()=>{
  assert(bright>50&&dark>200,"Grid at 5% or smaller not painted: "+bright+" bright, "+dark+" dark");
  await wc.executeJavaScript(`el("suiteCanvasWell").style.maxHeight="";el("suiteUndo").click();el("suiteGrid").click();el("suiteBackdrop").value="midnight";el("suiteBackdrop").onchange();el("suiteZoomFit").click();`);
  console.log("Editor geometry verified grid pixels at minimum zoom");
- const [html,thumbnail,clip,combined]=await wc.executeJavaScript(`(async()=>{
+ const [html,thumbnail,clip,combined,artwork]=await wc.executeJavaScript(`(async()=>{
   const check=(ok,msg)=>{if(!ok)throw Error(msg)};
   const pick=(id,value)=>{el(id).value=value;el(id).dispatchEvent(new Event('change'))};
   document.documentElement.classList.add("studio-desktop");StudioView.mount();
@@ -148,7 +148,9 @@ app.whenReady().then(async()=>{
   const first=el("suiteCanvas").firstElementChild.dataset.layerId;
   check(el("suiteCanvas").querySelector('[data-suite-effect]'),"Animated chat frame missing");
   el("openAlerts").click();
-  check(!el("edit").hidden&&el("notificationEditor").value==="ads","Ad Designer should open immediately");
+  check(!el("alertBar").hidden&&el("notificationEditor").value==="alerts","Collection did not open in shared workspace");
+  switchWorkspace("design");
+  check(!el("edit").hidden&&el("notificationEditor").value==="ads","Linked ad unavailable");
   await frame();
   check(el("stage").parentElement===el("suiteCanvasSpace")&&viewport.contains(el("stage")),"Ad preview did not reuse the editor viewport");
   check(el("edit").contains(el("sharedZoom"))&&el("edit").contains(el("suiteGuides")),"Missing shared controls");
@@ -194,12 +196,12 @@ app.whenReady().then(async()=>{
   el("suiteFontClose").click();
   check([...el("notificationEditor").options].map(o=>o.text).join("|")==="Alerts|Ads","Extra editor category");
   el("message").value="Back in {remaining}";
-  pick("adTemplate","static");
+  el("displayMotion").value="static";el("displayMotion").dispatchEvent(new Event("input",{bubbles:true}));
   check(config().motion==="static"&&el("message").value==="Back in {remaining}","Stationary ad lost message");
   viewport.focus();press("z",true);
   check(config().motion==="scroll","Message keyboard undo");
   el("suiteRedo").click();check(config().motion==="static","Message button redo");
-  pick("adTemplate","scroll");
+  el("displayMotion").value="scroll";el("displayMotion").dispatchEvent(new Event("input",{bubbles:true}));
   check(config().motion==="scroll"&&el("message").value==="Back in {remaining}","Marquee lost message");
   pick("notificationEditor","alerts");
   check(!el("alertType").value&&!el("alertType").querySelector('[value=ad]'),"Unexpected default event");
@@ -234,7 +236,13 @@ app.whenReady().then(async()=>{
   await verifyTextEdge("Layered ad");
   checkWheel("layered ad");reorderLayers("layered ad");
   check(el("adTemplate").value==="ad"&&!el("alertBar").hidden&&fontWidth("suiteTopFont")>=185,"Ad editor not available");
-  pick("adTemplate","scroll");check(!el("edit").hidden,"Scrolling marquee missing");
+  const adCount=el("suiteLayers").querySelectorAll(".suiteLayerName").length;
+  pick("adTemplate","scroll");
+  check(el("edit").hidden&&el("suiteCanvas").querySelector(".studioTicker"),"Marquee left layered editor");
+  pick("adTemplate","static");check(el("adTemplate").value==="static","Stationary template did not update");
+  check(el("suiteLayers").querySelectorAll(".suiteLayerName").length===adCount+1,"Changing motion replaced artwork or duplicated ticker");
+  el("suiteUndo").click();el("suiteUndo").click();
+  check(!el("suiteCanvas").querySelector(".studioTicker"),"Undo lost ad composition");
   pick("notificationEditor","alerts");check(el("alertType").value==="cheer","Failed to return to visual alerts");
   window.confirm=()=>true;
   el("alertRemove").click();
@@ -251,6 +259,14 @@ app.whenReady().then(async()=>{
   document.querySelector('[data-frame=time]').value="1";
   document.querySelector('[data-frame=x]').value="100";el("setFrame").click();
   check(el("frameTrack").children.length,"Keyframe not applied");
+  el("duplicatePose").click();check(el("layerTimeline").querySelectorAll(".poseMark").length===2,"Missing second pose");
+  el("reversePoses").click();el("suiteUndo").click();el("suiteUndo").click();
+  check(el("layerTimeline").querySelectorAll(".poseMark").length===1,"Timeline history");
+  document.querySelector('[data-frame=time]').value="2";el("capturePose").click();
+  const recording=el("suiteCanvasSpace").querySelector("[data-record]");
+  check(recording,"Pose recording unavailable");recording.setPointerCapture=()=>{};
+  for(const [type,x] of [["pointerdown",50],["pointermove",80],["pointerup",90]])recording.dispatchEvent(new PointerEvent(type,{pointerId:2,clientX:x,clientY:40,bubbles:true}));
+  check(el("frameTrack").children.length===2,"Canvas recording failed");el("suiteUndo").click();
   const time=el("motionTime");
   check(!el("motionScrub").hidden,"Missing keyframe scrubber");
   time.value=".5";time.dispatchEvent(new Event("input"));
@@ -385,6 +401,10 @@ app.whenReady().then(async()=>{
   el("suiteUndo").click();el("layersAll").click();
   el("layersCopy").click();el("layersPaste").click();
   check(layerNames().length===4,"Group paste failed");
+  el("layersAll").click();el("layersGroup").click();el("innerGroup").click();
+  check(layerNames().filter(n=>n.getAttribute("aria-pressed")==="true").length===2,"Inner group selection failed");
+  el("outerGroup").click();check(layerNames().every(n=>n.getAttribute("aria-pressed")==="true"),"Outer group selection failed");
+  el("layersUngroup").click();layerNames()[0].click();
   el("suiteDelete").click();check(layerNames().length===2,"Multi-delete failed");
   el("pathTool").click();
   for(const [x,y] of [[10,30],[60,70],[90,30]]){
@@ -392,18 +412,36 @@ app.whenReady().then(async()=>{
   }
   press("Enter");el("closePath").click();
   check(canvas.querySelector(".suite-layer svg path[d$='Z']"),"Closed path absent");
-  el("suiteUndo").click();el("suiteUndo").click();
-  check(layerNames().length===2,"Undo drawing");
+  el("smoothNodes").click();el("editNodes").click();
+  check(canvas.querySelector(".curveGrip[data-handle]")&&canvas.querySelector(".suite-layer svg path[d*='C']"),"Bézier handles missing");
+  el("addNode").click();check(canvas.querySelectorAll(".curveGrip:not([data-handle])").length===4,"Split segment failed");
+  el("removeNode").click();el("editNodes").click();el("typeOnPath").click();
+  check(canvas.querySelector(".suitePathText")?.children.length===14,"Path text missing");
+  await window.overlaySuite.export();
+  const curveHtml=files.at(-1);
+  const decodedCurve=OverlayModel.decode(curveHtml);
+  check(decodedCurve.layers.at(-1).points.length===3&&decodedCurve.layers.at(-1).handles[0],"Saved path text missing geometry");
+  await el("suiteFile").onchange({target:{files:[new File([curveHtml],"artwork.html",{type:"text/html"})]}});
+  check(canvas.querySelector(".suitePathText"),"Path text lost on reopen");
   // Synthetic 32px blue VP8 swatch, no network or codecs installed on the runner.
   const bytes=Uint8Array.from(atob("GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAIXEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggIB7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAf0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIzVF1Qod3zSWcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QO5rKA4JCwgSC6gSCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIzVF1Qod3zSVnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjUwMDAwMDAwMAAfQ7Z12eeBAKO9gQAAgNACAJ0BKiAAIAAARwiFhYiFhIgCAgJ1qgP4AgghCD0A/v9NEv/8WFfxYV/FhX/xYV/8/M7txfzmAKOVgQD6ALEBAAUQrAAYABhYL/QACHAAHFO7a5G7j7OBALeK94EB8YIBo/CBAw=="),c=>c.charCodeAt(0));
   await el("suiteImageFile").onchange({target:{files:[new File([bytes],"blue.webm",{type:"video/webm"})]}});
   const video=canvas.querySelector("video");
   check(video&&video.muted&&video.loop&&video.autoplay,"Video layer import failed");
+  const maskOption=[...el("mediaMask").options].find(o=>o.value.startsWith("layer"));
+  check(maskOption,"Path mask unavailable");pick("mediaMask",maskOption.value);el("flipX").click();
+  const brightness=document.querySelector('[data-suite-prop=brightness]');
+  brightness.value="130";brightness.dispatchEvent(new Event("input"));brightness.dispatchEvent(new Event("change"));
+  const edited=canvas.querySelector("video");
+  check(edited.parentElement.style.clipPath.startsWith("path(")&&edited.style.filter.includes("130%")&&edited.style.transform.includes("-1"),"Video adjustments missing");
+  await window.overlaySuite.export();
+  const mediaHtml=files.at(-1);
+  check(OverlayModel.decode(mediaHtml).layers.at(-1).mask==="path","Media mask missing from project");
   const sampleDoc=OverlayModel.create("blank");
   sampleDoc.layers.push(OverlayModel.layer("video",{x:0,y:0,w:1920,h:1080,source:video.src,imageFit:"fill"}));
   switchWorkspace("design");await frame();
   el("message").value="Back in {remaining}";el("messageToLayers").click();await frame();
-  check(el("adTemplate").value==="ad"&&canvas.querySelector(".studioTicker"),"Collection message missing");
+  check(el("adTemplate").value==="scroll"&&canvas.querySelector(".studioTicker"),"Collection message missing");
   check(el("layerText").value==="Back in {remaining}","Lost editable countdown");
   el("suiteMotionPreview").click();await frame();
   check(el("suiteCanvasSpace").lastElementChild.querySelector(".studioTicker").dataset.ink.includes("Back in "),"Queued message preview");
@@ -411,8 +449,11 @@ app.whenReady().then(async()=>{
   await window.overlaySuite.export();
   const combined=files.findLast(f=>OverlayModel.decode(f)?.alert?.type==="ad");
   check(combined&&OverlayModel.decode(combined).variants.length===2,"Message replaced other events");
-  return [files[0],files[2],exportVisualOverlay(sampleDoc),combined];
+  return [files[0],files[2],exportVisualOverlay(sampleDoc),combined,mediaHtml];
  })()`);
+ await wc.loadURL('data:text/html;base64,'+Buffer.from(artwork).toString('base64'));
+ assert(await wc.executeJavaScript(`document.querySelector(".suitePathText")?.children.length===14&&document.querySelector("video")?.parentElement.style.clipPath.startsWith("path(")`));
+ console.log("Editor geometry verified nested groups, animation tracks, editable curves, text on path and masked video playback");
  assert(html&&html.includes('function listenForAlert'));
  await wc.loadURL('data:text/html;base64,'+Buffer.from(html).toString('base64'));
  const count=await wc.executeJavaScript(`(async()=>{

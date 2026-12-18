@@ -194,3 +194,19 @@ console.log("Layer guides, rotated edges, frame centers, hidden layers and Alt b
  assert.deepEqual(M.decode(vm.runInContext("exportVisualOverlay(project)",ctx)),art);
  assert.deepEqual(M.layer("path",{points:[[12345,-50],null,"bad"]}).points,[[10000,0]]);
 }
+
+{
+ const project=M.create("blank");
+ const curve={points:[[0,0],[5000,9000],[10000,0]],handles:{1:[4000,9000,6000,9000]},closed:true};
+ project.layers.push(M.layer("path",curve),M.layer("text",{...curve,text:"Overlay Studio",group:"outer",parents:["inner"]}),
+  M.layer("image",{mask:"path",maskPath:curve,mirrorX:true,brightness:120,contrast:90,hue:45,magnify:125}));
+ ctx.artwork=project;
+ const saved=vm.runInContext("exportVisualOverlay(artwork)",ctx);
+ assert.deepEqual(M.decode(saved),project);
+ assert(saved.includes("function studioCurve("));
+ assert.equal(vm.runInContext("studioCurve(artwork.layers[0],100,100)",ctx),"M0,0 C0,0 40,90 50,90 C60,90 100,0 100,0 L0,0 Z");
+ const malformed=M.layer("video",{mask:"garbage",saturation:900,mirrorX:"false",brightness:-1});
+ assert.equal(malformed.mask,"none");assert.equal(malformed.saturation,300);assert.equal(malformed.brightness,0);assert(!malformed.mirrorX);
+ assert.deepEqual(M.layer("path",{points:[[1,1]],handles:{0:[0,0,0,Infinity],1:["evil"]}}).handles,{0:[0,0,0,0]});
+ console.log("Nested groups, cubic geometry, path text, mask data and color adjustment validation passed.");
+}
