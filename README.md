@@ -4,6 +4,10 @@
 
 Overlay Studio combines a visual graphics editor and a dedicated ad marquee designer for streamers. Create editable browser-source overlays for OBS Studio, or export transparent still images for use on stream and elsewhere.
 
+[What changed in 1.3.0](CHANGELOG.md) · [Report a problem](https://github.com/JamieeLee/Overlay-Studio/issues)
+
+**Updating an existing OBS design?** For continuous previews, save the HTML again and refresh that browser source in OBS. Include your installed version and update channel when reporting an issue.
+
 ## Download
 
 [Download the latest stable Windows x64 installer](https://github.com/JamieeLee/Overlay-Studio/releases/latest) · [All releases](https://github.com/JamieeLee/Overlay-Studio/releases)

@@ -99,4 +99,4 @@ Read [handoff](HANDOFF.md), [QA](QA.md) and [architecture](ARCHITECTURE.md) befo
 | OBS | Quick test, Live sync, Endless hold, Stop, settings and remembered target type | Real OBS session, scene changes, connection loss and large saved clips |
 | Existing workflows | Thumbnail, visual overlays, alerts, linked ads, updater, pairing and quick drag | Recheck after every cross-editor change |
 
-Run the repository checks on the exact Nightly commit. Record follow-ups before the next cycle. Leave release promotion and the separate DEFCON audit pending maintainer review.
+Run the repository checks on the exact Nightly commit. Record follow-ups before the next cycle. The maintainer approved 1.3.0 promotion. The separate DEFCON audit remains pending manual review.

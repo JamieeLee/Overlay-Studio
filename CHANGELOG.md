@@ -1,6 +1,36 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 — 2026-12-18
+
+### Fixes
+
+- Addressed intermittent Open Design failures by using a native file dialog that resets after cancellation or an error.
+- Fixed clicks on transparent parts of a selected shape moving the workspace. The rotation handle is easier to grab. Hold Shift to rotate in 15° steps.
+- Fixed clipped glow on arrows and rectangular effects around text. Fire and glow now follow the visible artwork.
+- Fixed the grid obscuring objects or disappearing at low zoom. Grid lines stay behind the artwork, and zoom stops at Fit.
+- Restored keyboard undo and redo. Returning to a saved video edit no longer triggers a false unsaved warning.
+- Fixed large video projects failing during export. An embedded clip no longer needs to fit inside a browser address.
+- Corrected marquee travel in the editor and added continuous OBS previews so you can keep editing without restarting a timed test.
+
+### Design Studio and Alerts & Ads
+
+- Create stream graphics, thumbnails and animated alerts in a shared workspace. Scrolling marquees are available as an ad template.
+- Move selected objects from anywhere inside their bounds, rotate and resize with handles, reorder layers and group artwork. Use the grid, alignment guides, wheel zoom, pan and Lock view for precise placement.
+- Choose a neutral background, checkerboard or custom color and adjust grid opacity without affecting exported artwork.
+- Animate layers with presets, editable keyframes and timeline playback. Apply effects to visible lettering, shapes and masked artwork.
+
+### Files and media
+
+- Open Design uses the native Windows picker. Import media adds assets to the current design. Save and Save As retain editable HTML, while Export offers image and animation formats.
+- Import SVG artwork as a still image. Embed silent looping MP4 or WebM clips up to 16 MiB each in visual projects up to 32 MiB. Undo history shares unchanged media.
+- Save and reopen projects with masks, curved text, paths and media edits. Video export requires a supported FFmpeg installation.
+
+### OBS and updating
+
+- Settings now glows when an update is available or ready to install.
+- Test a configured OBS source in one click. Live sync follows edits, Endless holds a preview and Stop OBS restores saved content. The gear opens preview settings.
+- Re-export the matching HTML or save a new preview source and refresh it in OBS once to enable continuous previews. Unsaved preview data is limited to 2 MiB. Larger clips can use the matching saved HTML.
+- Save alerts together for sequential local playback in one OBS browser source. Test on a private scene before going live.
 
 ## 1.2.0 — 2026-12-16
 
