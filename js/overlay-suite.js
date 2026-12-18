@@ -29,7 +29,7 @@
   const obsFile=!!savedFile&&savedFile.purpose==="stream";el("suiteDragQuick").hidden=!obsFile;el("suiteRevealQuick").hidden=!savedFile;el("suiteRevealQuick").disabled=busy||!savedFile;el("suiteDragQuick").disabled=!obsFile||busy;el("suiteDragSaved").disabled=!obsFile||busy;el("suiteRevealSaved").disabled=!obsFile||busy; el("suiteInstallNote").textContent=obsFile?(savedFile.name+" · "+(savedFile.kind==="html"?"Browser source":isClip(savedFile.kind)?"Media source":"Image source")+(savedFile.width?" · "+savedFile.width+" × "+savedFile.height:"")+(dirty()?" · Unsaved changes are not in this file.":"")+". Drag into the OBS Sources panel."):"Design and save an overlay first, then drag the saved file into OBS.";
   el("suiteExport").dataset.ready=String(dirty()&&!busy);el("suiteDiscard").disabled=!dirty()||busy;el("suiteExport").disabled=busy||(notifications&&!doc.alert&&!dirty())||(mode==="custom"&&!field.value.trim());
   for(const id of ["startThumbnail","suiteNew","suiteOpen","suiteMode","suiteTemplate","suiteAddImage"])el(id).disabled=busy;for(const card of el("suiteComponents").children)card.disabled=busy;
-  field.readOnly=busy;el("suiteUndo").disabled=busy||mode!=="visual"||!undo.length;el("suiteRedo").disabled=busy||mode!=="visual"||!redo.length;
+  field.readOnly=busy;paintHistory();
  }
  function remember(){undo.push(JSON.stringify(doc));if(undo.length>25)undo.shift();redo=[]}
  // The active layer drives the inspector. Additional IDs are view state, never output.
@@ -127,7 +127,7 @@
   if(selectionBox)selectionGeometry();
  }
  function selectionGeometry(){
-  const l=current();if(!l||!selectionBox)return;
+  const l=extras.size?selectionBounds(selection()):current();if(!l||!selectionBox)return;
   Object.assign(selectionBox.style,{left:l.x+"px",top:l.y+"px",width:l.w+"px",height:l.h+"px",transform:"rotate("+l.rotation+"deg)",borderWidth:(1.5/scale)+"px"});
   selectionBox.style.setProperty("--unit",1/scale+"px");
   selectionBox.classList.toggle("compact",Math.min(l.w,l.h)*scale<24);
@@ -139,15 +139,15 @@
   selectionBox?.remove();selectionBox=null;for(const n of stage.querySelectorAll("[data-part-selected]"))delete n.dataset.partSelected;const l=current();if(!l||!l.visible)return;
   if(selectedPart){const node=[...stage.children].find(n=>n.dataset.layerId===l.id);for(const n of node?.querySelectorAll("[data-suite-part]")||[])if(n.dataset.suitePart===selectedPart)n.dataset.partSelected="true";return}
   selectionBox=document.createElement("div");selectionBox.className="suiteSelection";
-  if(!extras.size&&!l.locked&&!busy&&!stage.dataset.dragging){
-   const handles=["se","sw","ne","nw","n","s","w","e","rotate"];
+  if(!selection().some(t=>t.locked)&&!busy&&!stage.dataset.dragging){
+   const handles=extras.size?["se","sw","ne","nw","rotate"]:["se","sw","ne","nw","n","s","w","e","rotate"];
    for(const side of handles){
     const h=document.createElement("div"),turn=side==="rotate";
     h.className="suiteResize";h.dataset.resize=l.id;h.dataset.side=side;
     h.style.left=turn?"50%":side.includes("w")?"0":side.includes("e")?"100%":"50%";
     h.style.top=turn?"calc(-26 * var(--unit))":side.includes("n")?"0":side.includes("s")?"100%":"50%";
     h.style.cursor=turn?"grab":side.length===1?("ns".includes(side)?"ns-resize":"ew-resize"):["se","nw"].includes(side)?"nwse-resize":"nesw-resize";
-    h.title=turn?"Rotate · Shift snaps to 15°":l.type!=="text"?"Resize · Shift preserves proportions":side.length===1?"Stretch text":"Scale text · Shift stretches freely";
+    h.title=turn?"Rotate · Shift snaps to 15°":extras.size?"Scale selection":l.type!=="text"?"Resize · Shift preserves proportions":side.length===1?"Stretch text":"Scale text · Shift stretches freely";
     selectionBox.append(h);
    }
   }
@@ -557,12 +557,73 @@
   if(doc.alert)waitingForViewer=false;
   paint("History restored.");
  }
- el("suiteUndo").onclick=()=>travel(undo,redo);el("suiteRedo").onclick=()=>travel(redo,undo);
+ // Linked messages keep only style snapshots. Never put file handles or tickets in history.
+ const messageState=()=>({design:config(),material:messageMaterial()});
+ let messageNow=messageState(),replaying=false,lastField=null,lastEdit=0;
+ const messageUndo=[],messageRedo=[];
+ function paintHistory(){
+  const ad=isMessage();
+  el("suiteUndo").disabled=busy||(ad?!messageUndo.length:mode!=="visual"||!undo.length);
+  el("suiteRedo").disabled=busy||(ad?!messageRedo.length:mode!=="visual"||!redo.length);
+ }
+ function resetMessages(){
+  messageNow=messageState();messageUndo.length=messageRedo.length=0;lastField=null;paintHistory();
+ }
+ function recordMessage(){
+  if(replaying)return;
+  const next=messageState();
+  if(JSON.stringify(next.design)===JSON.stringify(messageNow.design))return;
+  const field=document.activeElement,now=Date.now();
+  if(!field.matches("textarea,input")||field!==lastField||now-lastEdit>600){
+   messageUndo.push(messageNow);if(messageUndo.length>25)messageUndo.shift();
+  }
+  lastField=field;lastEdit=now;messageNow=next;messageRedo.length=0;paintHistory();
+ }
+ function stepHistory(back){
+  if(!isMessage())return back?travel(undo,redo):travel(redo,undo);
+  const from=back?messageUndo:messageRedo,to=back?messageRedo:messageUndo;
+  if(!from.length||busy||loading||writing)return;
+  to.push(messageNow);messageNow=from.pop();lastField=null;replaying=true;
+  try{applyDesign(messageNow.design);selectLook(messageNow.material)}
+  finally{replaying=false;paintHistory()}
+ }
+ el("suiteUndo").onclick=()=>stepHistory(true);el("suiteRedo").onclick=()=>stepHistory(false);
  // Use the projected bounds of rotated layers, in document coordinates.
  function snapBounds(l){
   const angle=(l.rotation||0)*Math.PI/180,c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle));
   const x=l.x+l.w/2,y=l.y+l.h/2,w=(l.w*c+l.h*s)/2,h=(l.h*c+l.w*s)/2;
   return {x:[x-w,x,x+w],y:[y-h,y,y+h]};
+ }
+ function selectionBounds(items){
+  const boxes=items.map(snapBounds),xs=boxes.flatMap(b=>b.x),ys=boxes.flatMap(b=>b.y);
+  const x=Math.min(...xs),y=Math.min(...ys);
+  return {x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y,rotation:0};
+ }
+ // Rotate around the common center, or scale uniformly about the opposite corner.
+ function transformSelection(d,dx,dy,e){
+  const b=d.bounds,rotate=d.side==="rotate",left=d.side.includes("w"),top=d.side.includes("n");
+  const x=b.x+(rotate?b.w/2:left?b.w:0),y=b.y+(rotate?b.h/2:top?b.h:0);
+  const angle=(x,y)=>Math.atan2(y-d.cy,x-d.cx)*180/Math.PI;
+  const step=e.shiftKey?15:1;
+  const degrees=rotate?Math.round((angle(e.clientX,e.clientY)-angle(d.x,d.y))/step)*step:0;
+  const radians=degrees*Math.PI/180,c=Math.cos(radians),s=Math.sin(radians);
+  const factor=rotate?1:1+((left?-dx:dx)*b.w+(top?-dy:dy)*b.h)/(b.w*b.w+b.h*b.h);
+  const changes=d.items.map(({start:a})=>{
+   const u=(a.x+a.w/2-x)*factor,v=(a.y+a.h/2-y)*factor,w=a.w*factor,h=a.h*factor;
+   const next={x:x+u*c-v*s-w/2,y:y+u*s+v*c-h/2,w,h,rotation:((a.rotation+degrees+1260)%360)-180};
+   if(!rotate){
+    for(const key of ["size","radius","border"])next[key]=a[key]*factor;
+    next.motion={...a.motion,frames:a.motion.frames.map(f=>({...f,x:f.x*factor,y:f.y*factor}))};
+   }
+   return next;
+  });
+  if(changes.some(a=>Math.min(a.w,a.h)<8||Math.max(a.w,a.h,Math.abs(a.x),Math.abs(a.y))>7680))return;
+  d.items.forEach(({item,start,node},i)=>{
+   const next=changes[i];
+   Object.assign(item,next);
+   if(node)Object.assign(node.style,{left:next.x+(next.w-start.w)/2+"px",top:next.y+(next.h-start.h)/2+"px",transform:"rotate("+next.rotation+"deg) scale("+factor+")"});
+  });
+  selectionGeometry();
  }
  function alignMove(l,x,y,round,enabled){
   const moving=snapBounds({...l,x,y});
@@ -609,12 +670,13 @@
   if(id!==selected)pickLayer(l,e);
   e.preventDefault();
   if(l.locked){select(id,clickPart);return}
-  stage.setPointerCapture(e.pointerId);
   const side=resize?.dataset.side||"se";
   const bounds=side==="rotate"?selectionBox.getBoundingClientRect():null;
   const peers=doc.layers.filter(t=>extras.has(t.id)).map(t=>({item:t,x:t.x,y:t.y}));
   if(peers.some(p=>p.item.locked))return;
-  drag={peers,id,side,cx:bounds&&bounds.left+bounds.width/2,cy:bounds&&bounds.top+bounds.height/2,pointerId:e.pointerId,resize:!!resize,clickPart,previous,x:e.clientX,y:e.clientY,original:{...l},before:JSON.stringify(doc),moved:false};
+  stage.setPointerCapture(e.pointerId);
+  const items=peers.length&&resize?selection().map(item=>({item,start:{...item},node:[...stage.children].find(n=>n.dataset.layerId===item.id)})):null;
+  drag={peers,items,bounds:items&&selectionBounds(selection()),id,side,cx:bounds&&bounds.left+bounds.width/2,cy:bounds&&bounds.top+bounds.height/2,pointerId:e.pointerId,resize:!!resize,clickPart,previous,x:e.clientX,y:e.clientY,original:{...l},before:JSON.stringify(doc),moved:false};
  };
  stage.onpointermove=e=>{
   if(!drag||e.pointerId!==drag.pointerId)return;
@@ -629,6 +691,7 @@
    paintSelection();
   }
   const dx=sx/scale,dy=sy/scale,grid=el("suiteSnap").checked&&!e.altKey?Number(el("suiteGridStep").value):1,round=n=>Math.round(n/grid)*grid;
+  if(drag.items)return transformSelection(drag,dx,dy,e);
   const o=drag.original,side=drag.side;
   if(side==="rotate"){
    const angle=(x,y)=>Math.atan2(y-drag.cy,x-drag.cx)*180/Math.PI;
@@ -688,6 +751,7 @@
   const d=drag;drag=null;delete stage.dataset.dragging;delete stage.dataset.guides;
   if(cancel){doc=M.normalize(JSON.parse(d.before));selected=d.previous.id;selectedPart=d.previous.part;paint();return}
   if(!d.moved){if(!extras.size)select(d.id,d.resize?"":d.clickPart);return}
+  if(d.items)for(const {item} of d.items)Object.assign(item,M.normalizeLayer(item));
   if(JSON.stringify(doc)!==d.before){undo.push(d.before);if(undo.length>25)undo.shift();redo=[]}
   paint(d.side==="rotate"?"Layer rotated.":d.resize?"Layer resized.":"Layer moved.");
  }
@@ -716,7 +780,7 @@
   }
   if(drag||pan||typing(e.target)||e.altKey)return;
   const mod=e.ctrlKey||e.metaKey,key=e.key.toLowerCase();
-  if(!isMessage()&&mod&&(key==="z"||key==="y")){
+  if(mod&&(key==="z"||key==="y")){
    e.preventDefault();historyCommand(key==="y"||e.shiftKey?"redo":"undo");return;
   }
   if(e.target.closest?.("input,select,textarea,[contenteditable],[role=separator]"))return;
@@ -750,8 +814,8 @@
   return target?.isContentEditable||target?.matches?.("textarea,input:is([type=text],[type=number],[type=password],[type=search],[type=url],[type=email],:not([type]))");
  }
  function historyCommand(cmd){
-  if(activeWorkspace!=="overlays"||mode!=="visual"||typing(document.activeElement)||document.querySelector("dialog[open]"))return false;
-  if(cmd==="undo")travel(undo,redo);else travel(redo,undo);
+  if(!navigable()||typing(document.activeElement)||document.querySelector("dialog[open]"))return false;
+  stepHistory(cmd==="undo");
   return true;
  }
  field.oninput=()=>{preview.srcdoc="<!doctype html>"+policy+field.value;actions();note("Unsaved custom-code edits.")};
@@ -822,6 +886,7 @@
   trigger.value=current;
  }
  function syncNav(){
+  paintHistory();
   const message=activeWorkspace==="design",visual=activeWorkspace==="overlays"&&notifications;
   const tab=el("openAlerts");
   tab.setAttribute("aria-pressed",String(message||visual));
@@ -1424,5 +1489,5 @@
  function paintPropertyGroup(){const p=el("suitePropertyPage").value;if(scrubbing&&!["overview","motion"].includes(p))stopMotion();el("suiteTransformGroup").hidden=p!=="overview"&&p!=="transform";el("suiteMotionGroup").hidden=p!=="overview"&&p!=="motion";el("suiteContentGroup").hidden=p!=="overview"&&p!=="content"}el("suitePropertyPage").onchange=paintPropertyGroup;
  function paintQuickMaterials(){const l=current(),g=el("suiteQuickGallery"),q=el("suiteQuickMaterials");g.replaceChildren();const source=[...el("suiteComponentMaterials").children,...el("suiteMaterials").children].filter(b=>!b.parentElement.hidden&&!b.disabled);q.hidden=!l||!source.length;for(const card of source.slice(0,16)){const b=button(card.lastElementChild?.textContent||card.title,"alt",()=>card.click());b.dataset.selected=card.dataset.selected;const chip=document.createElement("i");const sample=card.querySelector(".suiteMaterialSample");chip.style.background=sample?.style.background||card.firstElementChild?.style.color||"#bbb";b.prepend(chip);g.append(b)}}
  el("suiteAllMaterials").onclick=()=>setTab("materials");
- window.overlaySuite={cancelDrawing,stopMotion,historyCommand,syncNav,workspace:switchDocument,dirty:()=>dirty()||!!other?.dirty,busy:()=>busy||!!drag,open,discard:discardAll,export:saveAll,fit,zoom,showTab:tab=>{dockHidden=false;paintDock();saveDock();setTab(tab)},toggleDock:()=>{dockHidden=!dockHidden;paintDock();saveDock()},showSaved:()=>{if(savedFile?.purpose==="stream")window.studioWorkspace?.openSettings("Source");else if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id);else note("Save a design first.")}};paint("Ready · Create or open an overlay.");
+ window.overlaySuite={recordMessage,resetMessages,cancelDrawing,stopMotion,historyCommand,syncNav,workspace:switchDocument,dirty:()=>dirty()||!!other?.dirty,busy:()=>busy||!!drag,open,discard:discardAll,export:saveAll,fit,zoom,showTab:tab=>{dockHidden=false;paintDock();saveDock();setTab(tab)},toggleDock:()=>{dockHidden=!dockHidden;paintDock();saveDock()},showSaved:()=>{if(savedFile?.purpose==="stream")window.studioWorkspace?.openSettings("Source");else if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id);else note("Save a design first.")}};paint("Ready · Create or open an overlay.");
 })();

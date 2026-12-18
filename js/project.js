@@ -29,6 +29,7 @@ function projectStatus(note){
 }
 function projectChanged(){
  if(!projectReady||loading)return;
+ window.overlaySuite?.recordMessage?.();
  projectStatus();clearTimeout(autoTimer);
  if(imported&&linkedHandle&&dirtyProject()&&el("autoSave").checked&&!writing&&!el("finishDialog").open)autoTimer=setTimeout(()=>saveLinked(false,false,false),750);
 }
@@ -57,7 +58,7 @@ async function readSource(file,handle=null){
   imported=t;linkedHandle=handle;linkedName=file.name;savedHTML=html;needsUpgrade=!html.includes(RENDERER_MARKER)||!html.includes("<!-- Twitch Ad Overlay Studio 1.1 -->")||!html.includes("JamieLinuxOverlayTestV3_Live");
   el("upgradeLink").hidden=false;el("offline").hidden=false;
   el("client").value=t.unpaired?"":t.client;el("channel").value=t.channelDisplay||t.channel||"";
-  applyDesign(c);baseline=config();prepareSave(false);
+  applyDesign(c);baseline=config();window.overlaySuite?.resetMessages?.();prepareSave(false);
   if(handle){rememberedHandle=handle;try{await projectRecord("readwrite",handle)}catch{el("projectNote").textContent="File linked for this session; browser could not remember it."}}
   else{rememberedHandle=null;try{await projectRecord("readwrite",null)}catch{}}
  }finally{loading=false}
@@ -171,7 +172,7 @@ async function saveLinked(test=false,interactive=true,newPair=false){
  }catch(e){if(stream)try{await stream.abort()}catch{}if(e.name!=="AbortError")projectStatus("Not saved: "+e.message);return false}
  finally{writing=false;projectStatus();if(success&&dirtyProject())projectChanged()}
 }
-function discardEdits(){if(!baseline)return;clearTimeout(autoTimer);loading=true;try{applyDesign(baseline);needsUpgrade=false}finally{loading=false}projectStatus("Edits discarded. The saved HTML was not changed.")}
+function discardEdits(){if(!baseline)return;clearTimeout(autoTimer);loading=true;try{applyDesign(baseline);window.overlaySuite?.resetMessages?.();needsUpgrade=false}finally{loading=false}projectStatus("Edits discarded. The saved HTML was not changed.")}
 function paintFinishDialog(){
  const dirty=dirtyProject()||!!window.overlaySuite?.dirty(),busy=writing||loading||!!window.overlaySuite?.busy();
  el("finishNote").textContent=busy?"A save or load is in progress. Please keep Studio open.":dirty?"You have unsaved changes. Save or discard them before exiting. OBS keeps running.":"Are you sure you want to exit? Your saved overlay will keep running in OBS.";

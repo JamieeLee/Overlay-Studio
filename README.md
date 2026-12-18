@@ -41,20 +41,37 @@ To revise an existing design, select **Open HTML** and choose its saved HTML fil
 
 ## Working on the canvas (nightly)
 
-In Design Studio, channel alerts and layered ads, the mouse wheel zooms around the pointer. Hold Space and drag or use the middle mouse button to pan. These actions leave layer sizes, saved positions and OBS output unchanged.
+Design Studio, alerts, layered ads and timed ad messages share the same viewport controls. Zoom under the pointer with the wheel. Drag empty space to move the view. Over artwork, choose **Pan**, hold Space while dragging, or drag with the middle mouse button. Press **Esc** to leave Pan and **Fit** to recenter. Zoom and pan leave layer positions and OBS output unchanged.
+
+Choose **Canvas** above the artwork to set its size in pixels. Pick a preset or type a width and height. You can keep layers centered or leave their coordinates alone. **Match export size to canvas** updates the output dimensions as well. Every event in a collection shares the canvas. For a standalone timed message this setting changes the preview only. Use matching Browser source dimensions in OBS.
+
+For a thumbnail, choose **Design Studio → Thumbnail**. Edit the 1280 × 720 layers, add a photo with **Media** and export a PNG or JPEG. Save an HTML copy to keep the project editable.
 
 | Action | Shortcut |
 | --- | --- |
 | Zoom in or out | + or − |
 | Fit the project / actual size | 0 / 1 |
 | Show all visible layers / focus the selected layer | 2 / 3 |
-| Duplicate / delete the selected layer | Ctrl+D / Delete |
+| Extend or toggle a selection | Shift+click in Layers or on the canvas |
+| Select all visible unlocked layers | Ctrl+A |
+| Group / ungroup | Ctrl+G / Ctrl+Shift+G |
+| Focus one group member | Ctrl+click |
+| Copy / paste layers within Studio | Ctrl+C / Ctrl+V |
+| Duplicate / delete selected layers | Ctrl+D / Delete |
 | Move forward / backward in the stack | ] / [ |
 | Nudge by one or ten pixels | Arrow / Shift+Arrow |
 | Undo / redo | Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y |
 | Cancel a drag or exit preview | Esc |
 
-Use **Output frame** to check which parts of a rotated or oversized layer fall inside the design. **Guides** controls grid visibility, spacing, snapping and edge or center alignment. Hold Alt while dragging to bypass snapping. Drag layer names to change the stack. While typing, undo and redo apply to the text field.
+Use **Output frame** to check which parts of a rotated or oversized layer fall inside the design. **Guides** controls grid visibility, spacing, snapping and edge or center alignment. Hold Alt while dragging to bypass snapping. The grid sits under artwork. Zooming out hides minor lines while retaining the original snap spacing. Drag layer names to change the stack. While typing, undo and redo apply to the text field.
+
+### Layers, drawing and reuse
+
+- Open **Layers → Arrange** to group, copy, align or distribute selected layers. Drag a selection to move it. Drag a corner to scale it or the top handle to rotate it. The inspector edits the active member. A group links selection and movement across saves. Each member keeps its original stacking order.
+- **Arrange → My assets** stores selected layers and their motion locally. Insert copies into other layered projects. Shelf storage is limited to 2 MB per profile. Keep HTML backups of important designs.
+- Use **Draw** for a freehand stroke or **Path** to click successive points. Press Enter or double-click to finish a path. Backspace removes the last point and Esc cancels. Use **Close and fill** for polygons.
+- On a text layer, drag corners to scale and edges to stretch. Use **Curve** to bend text and **Gradient & outline** for custom fills. Select a material to return to the preset appearance.
+- Choose **Media** or drop a PNG, JPEG, WebP, GIF, WebM or MP4 onto the canvas. Video layers loop silently. Files must decode in the local renderer. Each embedded file is limited to 1 MB and the complete HTML to 2 MB. Use an OBS Media source for longer clips.
 
 ## Alerts and motion (nightly)
 
@@ -71,13 +88,13 @@ Use **Alerts & Ads** for event graphics. The two workspaces keep separate edits,
 - Use `{user}`, `{channel}`, `{amount}` and `{message}` in text. Amount represents viewers, months, gifts, Bits or ad seconds according to the event. Only use the message field if you want viewer text shown on stream.
 - **Test alert** plays sample data locally. **Test in OBS** requires the OBS WebSocket connection. Save and drag the blank preview source into a private preview scene once to project unsaved drafts, or target the matching saved HTML. Tests broadcast design data to OBS browser sources and can appear on air. Use trusted sources. Copies of the same design share a test ID.
 - For live events, select **Connect Twitch** and supply a public Twitch app Client ID, save HTML, then add it to OBS as a Browser source. **While off air**, choose **Interact** and double-click the source. The code is visible on the output. Sign in as the broadcaster at https://www.twitch.tv/activate. Press Escape to hide the prompt. Repeat if the login expires or new permissions are needed. Grants stay in OBS browser storage. A blank Client ID provides test mode only.
-- **Save → HTML** stores the entire collection in one file. Use that file once as a local Browser source. Refresh it in OBS after updating the file. All configured alert types share one Twitch WebSocket and one local playback queue. Reauthorize if you add new permissions. Scrolling and stationary messages use their own saved OBS source. Enable only the ad output you intend to show.
+- **Save → HTML** stores the entire collection in one file. Use that file once as a local Browser source. Refresh it in OBS after updating the file. All configured alert types share one Twitch WebSocket and one local playback queue. Reauthorize if you add new permissions. For a scrolling or stationary message on that same source, use **Ads → Add to collection**. This copies the message into the ad event as an editable layer. The original file and its custom CSS stay separate. The collection uses its own Twitch connection settings. Save the collection as HTML and enable only the intended ad output in OBS. Live message layers use the remaining Twitch break time when supplied. An expired break is skipped. Local tests use the event duration.
 - **Test all** plays the collection locally. For OBS, choose **Test in OBS → Playback → Test all in succession**. The saved source queues incoming triggers in arrival order, with room for 50 waiting events. A keyframed timeline or timed exit advances on completion. Static, entrance-only and continuously looping designs use the fallback duration. Keep the browser source loaded. Refreshing or unloading it clears the queue. Once set up, you can close Studio.
-- Choose a layer and open **Properties → Position & motion → Layer keyframes**. Set a time, offsets, scale, rotation and opacity. Set another time to animate between poses. Select a time to edit or delete it. Keyframes override motion presets on that layer and hold the final pose. Once a keyframe has a positive time, drag **Preview time** to inspect the animation locally. Click the canvas or **Stop preview** to return to editing.
+- Choose a layer and open **Properties → Position & motion → Layer keyframes**. Set a time, offsets, scale, rotation and opacity. Set another time to animate between poses. **Between poses** changes easing for the layer. Select a time to edit or delete it. Keyframes override motion presets on that layer and hold the final pose. Once a keyframe has a positive time, drag **Preview time** to inspect the animation locally. Click the canvas or **Stop preview** to return to editing.
 
 ### Projects and media (nightly)
 
-Choose **Project folder** to create or select a shared default save location and reopen visual HTML files. Save each design as HTML to retain its layers, embedded images, keyframes and event settings. The folder lists up to 100 HTML files. The separate ad marquee retains its own linked path.
+Choose **Project folder** to create or select a shared default save location and reopen visual HTML files. Save each design as HTML to retain its layers, embedded images, keyframes and event settings. The folder lists up to 100 HTML files. Standalone timed messages retain their own linked paths.
 
 PNG, WebP and JPEG are stills. For silent animated exports, install FFmpeg on PATH and restart Studio. Choose WebM (VP9) or MOV (ProRes 4444) for alpha, GIF for limited transparency, or MP4, MKV, TS, FLV or AVI for opaque clips. Codec availability depends on your FFmpeg build and OBS installation. Choose even dimensions up to 4K, 1–60 seconds and 15, 30 or 60 fps. Rendering may take several minutes. Web Animation keyframes are sampled per frame; embedded GIFs and script-driven effects may follow real time. Use an OBS Media source for clips. Rendered media uses sample alert text and cannot receive live events.
 

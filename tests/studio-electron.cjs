@@ -156,6 +156,9 @@ app.whenReady().then(async()=>{
   el("message").value="Back in {remaining}";
   pick("adTemplate","static");
   check(config().motion==="static"&&el("message").value==="Back in {remaining}","Stationary ad lost message");
+  viewport.focus();press("z",true);
+  check(config().motion==="scroll","Message keyboard undo");
+  el("suiteRedo").click();check(config().motion==="static","Message button redo");
   pick("adTemplate","scroll");
   check(config().motion==="scroll"&&el("message").value==="Back in {remaining}","Marquee lost message");
   pick("notificationEditor","alerts");
@@ -312,6 +315,24 @@ app.whenReady().then(async()=>{
   el("layersGroup").click();el("layersNone").click();layerNames()[0].click();
   check(layerNames().filter(n=>n.getAttribute("aria-pressed")==="true").length===2,"Group reselect failed");
   const positions=()=>[...canvas.querySelectorAll(".suite-layer")].map(n=>parseFloat(n.style.left));
+  const groupGesture=(side,dx,dy)=>{
+   const grip=canvas.querySelector('[data-side="'+side+'"]'),r=grip.getBoundingClientRect();
+   canvas.setPointerCapture=()=>{};
+   for(const type of ["pointerdown","pointermove","pointerup"]){
+    const start=type==="pointerdown";
+    (start?grip:canvas).dispatchEvent(new PointerEvent(type,{pointerId:6,clientX:r.left+(start?0:dx),clientY:r.top+(start?0:dy),button:0,bubbles:true}));
+   }
+   delete canvas.setPointerCapture;
+  };
+  const widths=()=>[...canvas.querySelectorAll(".suite-layer")].map(n=>parseFloat(n.style.width));
+  const originalWidths=widths();
+  groupGesture("se",35,25);
+  check(widths().every((w,i)=>w>originalWidths[i]),"Group scale missed a member");
+  el("suiteUndo").click();layerNames()[0].click();
+  groupGesture("rotate",70,25);
+  const rotations=[...canvas.querySelectorAll(".suite-layer")].map(n=>n.style.transform);
+  check(rotations[0]===rotations[1]&&rotations[0]!=="rotate(-21deg)","Group rotation failed");
+  el("suiteUndo").click();layerNames()[0].click();
   const starts=positions();viewport.focus();press("ArrowLeft");
   check(positions().every((v,i)=>v===starts[i]-1),"Group nudge moved only one layer");
   press("z",true);check(positions().join()===starts.join(),"Group undo failed");

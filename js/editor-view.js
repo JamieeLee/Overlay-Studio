@@ -60,6 +60,8 @@ const StudioView=(()=>{
    viewport.scrollLeft=viewport.scrollTop=0;
    el("suiteCanvas").hidden=ad;
    (ad?strip:footer).prepend(zoom);
+   const history=[el("suiteUndo"),el("suiteRedo")];
+   if(ad)toolbar.append(...history);else el("suiteMode").before(...history);
    (ad?el("messageMotionLabel"):el("suiteDocumentName")).after(size);
    (ad?el("animateMessage"):el("animateLayer")).after(guide,panel);
    for(const id of ["suiteSnap","suiteAlignGuides"])el(id).parentElement.hidden=ad;
