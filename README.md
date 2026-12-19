@@ -49,6 +49,17 @@ Design Studio, alerts, layered ads and timed ad messages share the same viewport
 
 Choose **Canvas** above the artwork to set its size in pixels. Pick a preset or type a width and height. You can keep layers centered or leave their coordinates alone. **Match export size to canvas** updates the output dimensions as well. Every event in a collection shares the canvas. For a standalone timed message this setting changes the preview only. Use matching Browser source dimensions in OBS.
 
+### Countdown layers
+
+Choose **Timer** under Basic objects. Start with a blank canvas for a transparent OBS source, or add it directly to Starting soon or any other design. Each timer has its own settings. Use the same typography, colors, materials, effects, positioning and animation controls as other text. The editing backdrop stays out of the file.
+
+- **From source load** starts a duration of one second to 99 hours, 59 minutes and 59 seconds. Reloading the HTML restarts it. An alert timer starts when the event plays and ends with that event.
+- **Until date and time** uses your computer’s local time when you set it and saves the exact instant. Choose this mode for a scheduled start that survives source reloads.
+- Keep `{timer}` where the digits should appear, for example `Back in {timer}`. At zero, keep 00:00, hide the timer or show a message.
+- **Preview motion** runs a test. Stop returns to the editable pose. Save HTML for a working OBS countdown. A still export captures one frame.
+
+### Thumbnails
+
 For a thumbnail, choose **Design Studio → Thumbnail**. Edit the 1280 × 720 layers, add a photo with **Media** and export a PNG or JPEG. Save an HTML copy to keep the project editable.
 
 | Action | Shortcut |

@@ -33,6 +33,7 @@
   el("suiteExport").dataset.ready=String(dirty()&&!busy);el("suiteDiscard").disabled=!dirty()||busy;el("suiteExport").disabled=busy||(notifications&&!doc.alert&&!dirty())||(mode==="custom"&&!field.value.trim());
   el("suiteSaveAs").disabled=el("suiteExport").disabled;
   el("suiteMediaExport").disabled=mode!=="visual"||el("suiteExport").disabled;
+  el("addTimer").disabled=busy||mode!=="visual"||doc.layers.length>=100||(notifications&&(!doc.alert||waitingForViewer));
   el("suiteImport").disabled=busy||mode!=="visual"||(notifications&&!doc.alert);
   for(const id of ["startThumbnail","suiteNew","suiteOpen","suiteMode","suiteTemplate","suiteAddImage"])el(id).disabled=busy;for(const card of el("suiteComponents").children)card.disabled=busy;
   field.readOnly=busy;paintHistory();
@@ -498,6 +499,7 @@
   const l=current();if(!partsOf(l).includes(selectedPart))selectedPart="";el("suiteProperties").hidden=!l;el("suiteNoSelection").hidden=!!l;
   el("suiteOutputSettings").disabled=busy;
   el("paintOptions").hidden=!l||!!l.marquee||!(l.type==="text"||M.shapes.includes(l.type)&&l.type!=="ring");
+  paintTimer(l);
   el("textEdge").hidden=l?.type!=="text";
   el("tickerProps").hidden=!l?.marquee;
   if(notifications&&doc.alert?.type==="ad"&&!waitingForViewer&&activeWorkspace==="overlays")template.value=l?.marquee?.motion||"ad";
@@ -637,6 +639,49 @@
    mode="visual";field.value="";paint("Visual editor.");
   }
  }
+ const timerFields=["timerHours","timerMinutes","timerSeconds"].map(id=>el(id));
+ function localDate(ms){
+  const d=new Date(ms);
+  return new Date(ms-d.getTimezoneOffset()*60000).toISOString().slice(0,19);
+ }
+ function paintTimer(l){
+  const t=l?.timer;
+  el("timerTools").hidden=!t;
+  if(!t)return;
+  for(const field of el("timerTools").querySelectorAll("input,select"))field.disabled=busy||l.locked;
+  el("timerMode").value=t.target?"target":"duration";
+  el("timerDuration").hidden=!!t.target;
+  el("timerWhen").hidden=!t.target;
+  el("timerTarget").value=t.target?localDate(t.target):"";
+  timerFields.forEach((field,i)=>field.value=Math.floor(t.seconds/[3600,60,1][i])%(i?60:100));
+  el("timerFinish").value=t.finish;
+  el("timerMessage").hidden=t.finish!=="message";
+  el("timerMessage").value=t.message;
+ }
+ el("addTimer").onclick=()=>{
+  const w=Math.round(doc.width*.55),h=Math.round(doc.height*.22);
+  inspectorTab="properties";
+  add("text",{name:"Countdown",text:"{timer}",timer:{seconds:300,message:"Starting now"},
+   w,h,x:(doc.width-w)/2,y:(doc.height-h)/2,size:Math.min(500,Math.round(Math.min(h*.74,w/5)))});
+  el("suitePropertiesPane").scrollTop=0;
+ };
+ for(const field of el("timerTools").querySelectorAll("input,select"))field.onchange=()=>{
+  const l=current();if(!l?.timer||busy||l.locked)return;
+  const t={...l.timer};
+  if(field.id==="timerMode")t.target=field.value==="target"?Math.ceil(Date.now()/1000)*1000+t.seconds*1000:0;
+  else if(field.id==="timerTarget"){
+   const ms=new Date(field.value).getTime();
+   if(!field.reportValidity()||!Number.isFinite(ms)){paintTimer(l);return}
+   t.target=ms;
+  }else if(field.id==="timerFinish")t.finish=field.value;
+  else if(field.id==="timerMessage")t.message=field.value;
+  else{
+   if(!timerFields.every(input=>input.reportValidity())){paintTimer(l);return}
+   t.seconds=timerFields.reduce((n,input)=>n*60+Number(input.value),0);
+   if(!t.seconds){paintTimer(l);note("Choose at least one second.");return}
+  }
+  change(()=>l.timer=M.normalizeLayer({...l,timer:t}).timer,"Countdown updated.");
+ };
  for(const b of addButtons)b.onclick=()=>add(b.dataset.suiteAdd);
  for(const b of alignButtons)b.onclick=()=>{const l=current();if(!l||l.locked)return;change(()=>{const a=b.dataset.suiteAlign;if(a==="left")l.x=0;if(a==="center")l.x=(doc.width-l.w)/2;if(a==="right")l.x=doc.width-l.w;if(a==="top")l.y=0;if(a==="middle")l.y=(doc.height-l.h)/2;if(a==="bottom")l.y=doc.height-l.h})};
  for(const picker of [el("suitePart"),el("suiteMaterialPart")])picker.onchange=()=>select(selected,picker.value);
@@ -2320,6 +2365,7 @@
    for(const animation of motionPreview)animation.pause();
    scrubbing=true;
   }
+  testCanvas.seekTimers?.(time);
   for(const animation of motionPreview)animation.currentTime=time*1000;
   for(const svg of testCanvas.querySelectorAll("svg[data-suite-effect]")){
    svg.pauseAnimations();svg.setCurrentTime(time);
@@ -2359,6 +2405,10 @@
  el("suiteMotionPreview").onclick=()=>{
   if(busy)return;
   if(doc.alert)return previewAlerts([doc]);
+  if(doc.layers.some(l=>l.visible&&l.timer)){
+   previewSurface();renderOverlayDocument(testCanvas,doc);
+   note("Countdown preview running. Stop preview returns to editing.");return;
+  }
   stopMotion();
   for(const node of stage.querySelectorAll(".suite-layer")){
    const l=doc.layers.find(a=>a.id===node.dataset.layerId);

@@ -37,7 +37,7 @@ app.whenReady().then(async()=>{
  assert(bright>50&&dark>200,"Grid at 5% or smaller not painted: "+bright+" bright, "+dark+" dark");
  await wc.executeJavaScript(`el("suiteCanvasWell").style.maxHeight="";el("suiteUndo").click();el("suiteGrid").click();el("suiteBackdrop").value="midnight";el("suiteBackdrop").onchange();el("suiteZoomFit").click();`);
  console.log("Editor geometry verified grid pixels at minimum zoom");
- const [html,thumbnail,clip,combined,artwork,glowProof,fireProof,titleProof]=await wc.executeJavaScript(`(async()=>{
+ const [html,thumbnail,clip,combined,artwork,glowProof,fireProof,titleProof,clockProof]=await wc.executeJavaScript(`(async()=>{
   const check=(ok,msg)=>{if(!ok)throw Error(msg)};
   const pick=(id,value)=>{el(id).value=value;el(id).dispatchEvent(new Event('change'))};
   document.documentElement.classList.add("studio-desktop");StudioView.mount();
@@ -653,6 +653,24 @@ app.whenReady().then(async()=>{
    el("suiteUndo").click();check(layerNames()[1].textContent.includes("Card 33"),"Mixed stack undo");
    console.log("Editor geometry verified long layer lists and mixed stack movement");
   }
+  el("suiteTemplate").value="blank";el("suiteNew").click();await frame();
+  el("addTimer").click();
+  check(!el("timerTools").hidden&&canvas.querySelector(".ticker").dataset.ink==="05:00","Timer not added");
+  pick("timerSeconds","5");pick("timerMinutes","0");
+  pick("timerFinish","message");pick("timerMessage","Starting now");
+  pick("timerMode","target");check(!el("timerWhen").hidden&&el("timerTarget").value,"Deadline field missing");
+  el("suiteUndo").click();layerNames()[0].click();
+  check(el("timerMode").value==="duration"&&+el("timerSeconds").value===5,"Timer undo");
+  el("suiteEffectsTab").click();document.querySelector('#suiteEffectChoices [data-effect="glow"]').click();
+  el("suiteMotionPreview").click();await frame();
+  const clockStage=el("suiteCanvasSpace").lastElementChild;
+  clockStage.seekTimers(2);
+  check(clockStage.querySelector(".ticker").dataset.ink==="00:03"&&clockStage.querySelector("filter"),"Timer preview and glow");
+  clockStage.seekTimers(5);check(clockStage.querySelector(".ticker").dataset.ink==="Starting now","Timer completion");
+  el("suiteMotionStop").click();check(canvas.querySelector(".ticker").dataset.ink==="00:05","Timer preview changed document");
+  await window.overlaySuite.export();
+  const clockProof=files.at(-1);
+  check(OverlayModel.decode(clockProof).layers[0].timer.seconds===5,"Timer save");
   const proof=OverlayModel.create("blank");
   proof.width=320;proof.height=180;
   proof.layers=[OverlayModel.layer("arrow",{x:40,y:40,w:240,h:100,fill:"#ffffff",effects:[{kind:"glow",intensity:95,color:"#00ff00"}]})];
@@ -665,7 +683,7 @@ app.whenReady().then(async()=>{
   check(groupTest.children.length===3&&!groupTest.querySelector("[data-effect-group]"),"Group reordered interleaved layer");
   proof.layers=[OverlayModel.layer("text",{x:0,y:35,w:320,h:110,text:"I",size:66,fill:"#ffffff",effects:[{kind:"fire",intensity:95,color:"#ff4500"}]})];
   const fireProof=exportVisualOverlay(proof);
-  return [files[0],files[2],exportVisualOverlay(sampleDoc),combined,mediaHtml,glowProof,fireProof,titleProof];
+  return [files[0],files[2],exportVisualOverlay(sampleDoc),combined,mediaHtml,glowProof,fireProof,titleProof,clockProof];
  })()`);
  for(const [source,kind] of [[glowProof,"glow"],[fireProof,"fire"]]){
   const pixels=require('electron').nativeImage.createFromBuffer(await renderRaster(source,{width:320,height:180},"png",{BrowserWindow,session})).getBitmap();
@@ -697,11 +715,13 @@ app.whenReady().then(async()=>{
    }
    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   };
+  void 0;
  `);
  const captureEffect=async (...args)=>{
   await wc.executeJavaScript('proofFrame(...'+JSON.stringify(args)+')');
   return (await wc.capturePage()).resize({width:640,height:360,quality:'best'}).getBitmap();
  };
+ const failures=[];
  for(const shape of ["arc","straight","arrow"]){
   const plain=await captureEffect(shape,null,null,0);
   let left=640,right=0;
@@ -727,10 +747,26 @@ app.whenReady().then(async()=>{
      if((y<8||y>352)&&diff>30)throw Error("Stray effect "+[shape,kind,area,x,y]);
     }
    }
-   assert(changes.every(v=>v>5)&&lost.every((v,j)=>v<=.01*total[j]),JSON.stringify({shape,kind,area,changes,lost,total}));
+   if(!changes.every(v=>v>5)||!lost.every((v,j)=>v<=.01*total[j])){
+    console.error("Effect mismatch",JSON.stringify({shape,kind,area,changes,lost,total}));
+    failures.push([shape,kind,area]);
+   }
   }
   console.log("Editor geometry verified",shape,kinds.length,"effects × 4 placements at both ends");
  }
+ await loadArtwork(wc,clockProof);
+ assert(await wc.executeJavaScript(`(()=>{
+  const first=stage.firstElementChild;
+  stage.seekTimers(3);if(first.querySelector(".ticker").dataset.ink!=="00:02")return false;
+  stage.seekTimers(5);
+  return first===stage.firstElementChild&&first.querySelector(".ticker").dataset.ink==="Starting now"&&!!first.querySelector("filter");
+ })()`));
+ const timerPixels=require("electron").nativeImage.createFromBuffer(await renderRaster(clockProof,{width:640,height:360},"png",{BrowserWindow,session})).getBitmap();
+ let opaque=0;
+ for(let j=3;j<timerPixels.length;j+=4)if(timerPixels[j]>150)opaque++;
+ assert(timerPixels[3]===0&&opaque>100&&opaque<640*360/2,"Standalone countdown transparency");
+ console.log("Editor geometry verified countdown, undo, playback, effects and transparent export");
+ assert.equal(failures.length,0,JSON.stringify(failures));
  await loadArtwork(wc,artwork);
  assert(await wc.executeJavaScript(`document.querySelector(".suitePathText")?.children.length===14&&document.querySelector("video")?.parentElement.style.clipPath.startsWith("path(")`));
  console.log("Editor geometry verified nested groups, animation tracks, editable curves, text on path and masked video playback");

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a transparent Timer layer to any design or event. Start a duration when the source loads or count down to a specific date and time. Style it like text and choose what appears at zero.
 - Light sweep follows the measured width of the lettering. Effects use the object's silhouette and resize with the artwork. Scrolling layers clear the frame even when rotated or stretched.
 
 - Apply Position & motion anchors to the whole selection and snap groups by their outside edges. Drag near the edge of a long Layers list to scroll. Selected layers can move even when another selected layer has reached the top or bottom.

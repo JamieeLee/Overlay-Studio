@@ -354,8 +354,32 @@ function applyOverlayMotion(node,l,doc,preview=false){
  }
  return animations;
 }
-function renderOverlayDocument(stage,doc,editing=false){
+// One clock per layer. Read elapsed wall time rather than counting ticks so
+// hidden scenes and delayed frames resume at the correct second.
+function timerLabel(layer,now,origin){
+ const t=layer.timer;
+ const left=Math.max(0,Math.ceil(((t.target||origin+t.seconds*1000)-now)/1000));
+ if(!left&&t.finish==="hide")return "";
+ if(!left&&t.finish==="message")return t.message;
+ const pad=n=>String(n).padStart(2,"0");
+ const hours=Math.floor(left/3600),minutes=Math.floor(left/60)%60;
+ const time=(hours?pad(hours)+":":"")+pad(minutes)+":"+pad(left%60);
+ return layer.text.includes("{timer}")?layer.text.replaceAll("{timer}",time):[layer.text,time].filter(Boolean).join(" ");
+}
+function renderOverlayDocument(stage,doc,editing=false,origins=new Map()){
  stage.stopTickers?.();
+ const clockStart=Date.now(),clocks=[];
+ if(doc.layers.some(l=>l.timer&&l.visible)){
+  doc={...doc,layers:doc.layers.map((layer,index)=>{
+   if(!layer.timer||!layer.visible)return layer;
+   const old=origins.get(layer.id),seconds=layer.timer.seconds;
+   const origin=old?.seconds===seconds?old.origin:clockStart;
+   origins.set(layer.id,{origin,seconds});
+   const text=timerLabel(layer,clockStart,origin);
+   clocks.push({index,origin,layer,text});
+   return {...layer,text};
+  })};
+ }
  // Composite a shared stack once on consecutive group members. Interleaved
  // layers keep their z-order and per-member filters instead of being moved.
  const nodes=[],stack=[];
@@ -436,12 +460,41 @@ function renderOverlayDocument(stage,doc,editing=false){
   if(stage.tickerBounds)layouts.push(()=>{resize();group.layout()});
   group.ink(full-elapsed);groups.push(group);
  });
+ let clockInterval;
+ if(clocks.length&&!editing){
+  const update=now=>{
+   let running=false;
+   for(const clock of clocks){
+    const {layer,origin,index}=clock,t=layer.timer;
+    running||=(t.target||origin+t.seconds*1000)>now;
+    const text=timerLabel(layer,now,origin);
+    if(text===clock.text)continue;
+    clock.text=text;
+    // Keep the animated layer, keyframes and effect stack alive between ticks.
+    const node=nodes[index];
+    const face=renderOverlayLayer({...layer,text,effects:[]}).firstElementChild;
+    node.firstElementChild.replaceWith(face);
+    node.style.visibility=text?"":"hidden";
+    if(node.fitEffects&&text){
+     const w=face.offsetWidth*layer.stretchX/100,h=face.offsetHeight*layer.stretchY/100;
+     const x=layer.align==="left"?0:layer.align==="right"?1:.5;
+     node.fitEffects(layer.w,layer.h,{x:x*(1-w/layer.w),y:(1-h/layer.h)/2,w:w/layer.w,h:h/layer.h});
+    }
+   }
+   if(!running&&clockInterval){clearInterval(clockInterval);clockInterval=null}
+  };
+  stage.seekTimers=seconds=>{
+   clearInterval(clockInterval);clockInterval=null;
+   update(clockStart+seconds*1000);
+  };
+  if(!still)clockInterval=setInterval(()=>update(Date.now()),200);
+ }
  let timer;
  if(groups.length&&!editing&&!still&&doc.alert)timer=setInterval(()=>{
   for(const g of groups)g.ink(full-elapsed-(Date.now()-started)/1000);
  },1000);
  if(layouts.length)stage.reflowTickers=()=>layouts.forEach(fn=>fn());
- stage.stopTickers=()=>{stage.reflowTickers=null;if(timer)clearInterval(timer);for(const g of groups)g.dispose();stage.stopTickers=null};
+ stage.stopTickers=()=>{stage.seekTimers=null;if(clockInterval)clearInterval(clockInterval);stage.reflowTickers=null;if(timer)clearInterval(timer);for(const g of groups)g.dispose();stage.stopTickers=null};
  if(!editing&&document.documentElement?.dataset.suiteStill!=="true")nodes.forEach((node,i)=>applyOverlayMotion(node,doc.layers[i],doc));
 }
 function exportVisualOverlay(doc){
@@ -455,7 +508,7 @@ function exportVisualOverlay(doc){
  const engine=template.slice(begin,end);
  const presetSource="const looks="+JSON.stringify(looks)+";";
  const renderSource=studioCurve.toString()+"\n"+applyOverlayEffects.toString()+"\n"+componentStyle.toString()+"\n"+renderStreamComponent.toString()+"\n"+renderOverlayLayer.toString()+"\n"+applyOverlayMotion.toString()+"\n"+renderOverlayDocument.toString();
- const helpers=[createOverlayModel,alertSample,eventDesign,afterAlert,runStudioOutput].map(fn=>fn.toString()).join("\n");
+ const helpers=[createOverlayModel,timerLabel,alertSample,eventDesign,afterAlert,runStudioOutput].map(fn=>fn.toString()).join("\n");
  const listener=doc.alert?listenForAlert.toString():"null";
  const runtime=helpers+"\n"+engine+"\n"+presetSource+"\n"+renderSource+"\n"+`const doc=JSON.parse(document.getElementById("twitch-overlay-project").textContent);
  const stage=document.getElementById("suite-output");
@@ -512,16 +565,18 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
  const designs=model.alertDesigns(project);
  const queue=[];
  let playing=false;
- function render(design,event){
+ const savedOrigins=new Map();
+ let liveOrigins=new Map();
+ function render(design,event,origins){
   stage.style.width=design.width+"px";stage.style.height=design.height+"px";
   fit(design);
-  renderOverlayDocument(stage,eventDesign(design,event));
+  renderOverlayDocument(stage,eventDesign(design,event),false,origins);
  }
  // A continuous design preview owns only a non-alert source. A short lease
  // returns it to disk content if Studio closes or the connection disappears.
  let session=null,expiry,cancelTest,revision,repeat;
  function stopSession(){
-  clearTimeout(expiry);clearInterval(repeat);session=null;render(project);
+  clearTimeout(expiry);clearInterval(repeat);session=null;liveOrigins.clear();render(project,null,savedOrigins);
  }
  if(!project.alert&&!still)addEventListener("OverlayStudioLive",e=>{
   try{
@@ -539,10 +594,12 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
     const design=model.normalize({...d.design,layers});
     if(design.alert)return;
     cancelTest?.();queue.length=0;playing=false;
-    clearInterval(repeat);render(design);session=d.session;revision=d.revision;
+    if(session!==d.session)liveOrigins.clear();
+    for(const id of liveOrigins.keys())if(!design.layers.some(l=>l.id===id&&l.timer))liveOrigins.delete(id);
+    clearInterval(repeat);render(design,null,liveOrigins);session=d.session;revision=d.revision;
     const end=Math.max(0,...(stage.getAnimations?.({subtree:true})||[]).map(a=>a.effect?.getComputedTiming().endTime).filter(Number.isFinite));
     if(end&&design.layers.some(l=>l.motion.frames.length||l.motion.exit!=="none"&&l.motion.hold>0))
-     repeat=setInterval(()=>render(design),Math.max(500,end));
+     repeat=setInterval(()=>render(design,null,liveOrigins),Math.max(500,end));
    }
    if(session!==d.session)return;
    clearTimeout(expiry);expiry=setTimeout(stopSession,20000);
@@ -560,7 +617,7 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
    }
    playing=true;render(design,event);
    cancelTest=afterAlert(stage,design,next);
-  }else if(!project.alert)render(project);
+  }else if(!project.alert)render(project,null,savedOrigins);
  }
  function enqueue(design,event,live=false){
   if(!design||queue.length>=50)return;
@@ -572,7 +629,7 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
   if(!playing)next();
  }
  if(still){render(project,alertSample(project.alert?.type));return}
- if(!project.alert)render(project);
+ if(!project.alert)render(project,null,savedOrigins);
  else listen(project,model.triggers,(event,type)=>enqueue(designs.find(d=>d.alert.type===type),event,true));
  // Local automation and Twitch both route through the same in-memory FIFO.
  addEventListener("OverlayStudioTrigger",e=>{
@@ -580,7 +637,7 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
    const d=typeof e.detail==="string"?JSON.parse(e.detail):e.detail;
    if(d?.target!==project.sourceId)return;
    if(!project.alert){
-    if(d.type==="replay"&&!playing&&!session)render(project);
+    if(d.type==="replay"&&!playing&&!session){savedOrigins.clear();render(project,null,savedOrigins)}
     return;
    }
    for(const design of designs){

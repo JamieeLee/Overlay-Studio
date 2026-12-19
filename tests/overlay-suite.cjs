@@ -32,6 +32,27 @@ const html=vm.runInContext('exportVisualOverlay(OverlayModel.create("gaming"))',
 assert(M.decode(html));assert.equal(M.decode(html).layers.length,3);
 assert(!html.includes("const ticket="));assert(!html.includes("KEY_ACTIVE_AD"));
 assert(html.includes("function setType("));assert(html.includes("function renderOverlayLayer("));assert(html.includes("Liquid Chrome"));
+{
+ const d=M.create("blank");
+ const layer=M.layer("text",{text:"Starting in {timer}",timer:{seconds:3661,finish:"message",message:"Live!"}});
+ const label=(now,origin=0)=>ctx.timerLabel(layer,now,origin);
+ assert.equal(label(0),"Starting in 01:01:01");
+ assert.equal(label(1001),"Starting in 01:01:00");
+ assert.equal(label(61000),"Starting in 01:00:00");
+ assert.equal(label(62000),"Starting in 59:59");
+ assert.equal(label(3661000),"Live!");
+ layer.timer.target=9000;assert.equal(label(1000,250),"Starting in 00:08");
+ layer.timer.finish="hide";assert.equal(label(9001),"");
+ layer.timer.finish="zero";assert.equal(label(9001),"Starting in 00:00");
+ assert.equal(M.layer("text",{timer:{seconds:-2}}).timer.seconds,1);
+ assert.equal(M.layer("text",{timer:{seconds:999999}}).timer.seconds,359999);
+ assert(!M.layer("arrow",{timer:{seconds:10}}).timer);
+ d.layers.push(layer);ctx.clockProject=d;
+ const saved=vm.runInContext("exportVisualOverlay(clockProject)",ctx);
+ assert.deepEqual(M.decode(saved).layers[0].timer,layer.timer);
+ assert(saved.includes("function timerLabel("));
+ console.log("Countdown duration, deadline, finish modes, limits and export round trip passed.");
+}
 const script=html.split("<script>")[1].split("</script>")[0];new vm.Script(script);
 ctx.project=d;const malicious=vm.runInContext("exportVisualOverlay(project)",ctx);
 assert.deepEqual(M.decode(malicious),M.normalize(d));assert(!malicious.includes("</script><script>bad()"));

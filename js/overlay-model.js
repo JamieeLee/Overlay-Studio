@@ -94,10 +94,17 @@ function createOverlayModel(){
    hue:clamp(a.hue,-180,180,0),soften:clamp(a.soften,0,30,0)
   };
  }
+ function normalizeTimer(value){
+  const seconds=Math.round(clamp(value.seconds,1,359999,300));
+  const target=Number(value.target);
+  return {seconds,target:Number.isSafeInteger(target)&&target>0&&target<8640000000000000?target:0,
+   finish:["hide","message"].includes(value.finish)?value.finish:"zero",message:str(value.message,160)};
+ }
  function normalizeLayer(a){
   if(!a||!types.includes(a.type))throw Error("Unknown layer type");
   const lettering=a.type==="text"?{
    stretchX:clamp(a.stretchX,1,10000,100),stretchY:clamp(a.stretchY,1,10000,100),
+   ...(a.timer&&typeof a.timer==="object"&&!a.marquee?{timer:normalizeTimer(a.timer)}:{}),
    arc:clamp(a.arc,-180,180,0)
   }:{};
   const drawing=a.type==="path"||a.type==="text"&&a.points?.length>=2?geometryData(a):{};

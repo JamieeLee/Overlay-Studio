@@ -1,6 +1,6 @@
 # Nightly handoff
 
-Nightly 49 passed Windows packaging and automated tests. The follow-up covers group anchors and snapping, long lists, layer order at stack limits and File menu routing. The first pass covers transformed text bounds, batch imports, separate media and design folders, and pausing Live sync during reconnect. Physical input, high DPI, native dialogs and live OBS remain open in QA.md.
+Nightlies 49 and 50 passed Windows packaging and automated tests. The next pass covers rendered effect boundaries and independent countdown layers. Run the complete desktop suite and check the exact artifact before reporting availability. The follow-up covers group anchors and snapping, long lists, layer order at stack limits and File menu routing. The first pass covers transformed text bounds, batch imports, separate media and design folders, and pausing Live sync during reconnect. Physical input, high DPI, native dialogs and live OBS remain open in QA.md.
 
 The 1.3.0 release candidate carries the application code from Nightly 48. The maintainer approved promotion to Dev and Main before completing manual QA. Identify the current build from the successful GitHub Actions run for the exact nightly HEAD. Failed and cancelled builds are unavailable.
 

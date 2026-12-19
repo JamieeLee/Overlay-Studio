@@ -599,3 +599,8 @@ html body :is(button,a.action):not(.inlineLink):not(:disabled):not([aria-disable
  }
  #generalOverlayPanel .suiteCanvasFooter .suiteToolbarSpacer{display:none}
 }
+
+#timerTools{display:grid;gap:6px;margin-top:6px}
+#timerDuration{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#timerTools :is(input,select){width:100%;min-width:0;box-sizing:border-box}
+#timerTools label{min-width:0}
