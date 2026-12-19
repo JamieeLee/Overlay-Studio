@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const {renderRaster,loadArtwork,renderURL}=require('../desktop/overlay-raster.cjs');
 app.disableHardwareAcceleration();
-const timer=setTimeout(()=>{console.error("Studio desktop tests exceeded three minutes");app.exit(1)},180000);
+const timer=setTimeout(()=>{console.error("Studio desktop tests exceeded five minutes");app.exit(1)},300000);
 app.whenReady().then(async()=>{
  const win=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{partition:'studio-smoke',sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
  const wc=win.webContents;
@@ -37,7 +37,7 @@ app.whenReady().then(async()=>{
  assert(bright>50&&dark>200,"Grid at 5% or smaller not painted: "+bright+" bright, "+dark+" dark");
  await wc.executeJavaScript(`el("suiteCanvasWell").style.maxHeight="";el("suiteUndo").click();el("suiteGrid").click();el("suiteBackdrop").value="midnight";el("suiteBackdrop").onchange();el("suiteZoomFit").click();`);
  console.log("Editor geometry verified grid pixels at minimum zoom");
- const [html,thumbnail,clip,combined,artwork,glowProof,fireProof]=await wc.executeJavaScript(`(async()=>{
+ const [html,thumbnail,clip,combined,artwork,glowProof,fireProof,titleProof]=await wc.executeJavaScript(`(async()=>{
   const check=(ok,msg)=>{if(!ok)throw Error(msg)};
   const pick=(id,value)=>{el(id).value=value;el(id).dispatchEvent(new Event('change'))};
   document.documentElement.classList.add("studio-desktop");StudioView.mount();
@@ -612,10 +612,12 @@ app.whenReady().then(async()=>{
   check(!el("motionScrub").hidden&&el("layerTimeline").querySelectorAll(".poseMark").length===3,"Animate preset");
   el("suiteMotionStop").click();
   console.log("Editor geometry verified repeated picker cancellation, SVG import, locked view, arrow drag, rotation, effects and keyframes");
+  let titleProof;
   {
    const title=OverlayModel.create("blank");
    title.layers=[OverlayModel.layer("text",{x:304,y:48,w:1264,h:272,text:"Welcome To The",font:"Trebuchet MS",size:64,weight:"700",arc:79,stretchX:351.12,stretchY:247.27,material:"aurora",effects:[{kind:"glow"}]})];
-   const file=new File([exportVisualOverlay(title)],"title.html",{type:"text/html"});
+   title.layers[0].fill="#a7ffff";titleProof=exportVisualOverlay(title);
+   const file=new File([titleProof],"title.html",{type:"text/html"});
    await viewport.ondrop({dataTransfer:{files:[file]},preventDefault(){}});await frame();
    const letters=[...canvas.querySelectorAll(".suiteArc>span")];
    check(letters.length===14,"Drop project with curved title");
@@ -663,7 +665,7 @@ app.whenReady().then(async()=>{
   check(groupTest.children.length===3&&!groupTest.querySelector("[data-effect-group]"),"Group reordered interleaved layer");
   proof.layers=[OverlayModel.layer("text",{x:0,y:35,w:320,h:110,text:"I",size:66,fill:"#ffffff",effects:[{kind:"fire",intensity:95,color:"#ff4500"}]})];
   const fireProof=exportVisualOverlay(proof);
-  return [files[0],files[2],exportVisualOverlay(sampleDoc),combined,mediaHtml,glowProof,fireProof];
+  return [files[0],files[2],exportVisualOverlay(sampleDoc),combined,mediaHtml,glowProof,fireProof,titleProof];
  })()`);
  for(const [source,kind] of [[glowProof,"glow"],[fireProof,"fire"]]){
   const pixels=require('electron').nativeImage.createFromBuffer(await renderRaster(source,{width:320,height:180},"png",{BrowserWindow,session})).getBitmap();
@@ -675,6 +677,59 @@ app.whenReady().then(async()=>{
   }
   console.log("Editor geometry",kind,ink,stray);
   assert(ink>50&&!stray,kind+" silhouette rendering failed");
+ }
+ // Exercise the same self-contained renderer used by a browser source.
+ await loadArtwork(wc,titleProof);
+ await wc.executeJavaScript(`
+  document.body.style.background="#000";
+  window.proofFrame=async (shape,kind,area,seconds)=>{
+   const model=createOverlayModel();
+   const original=doc.layers[0];
+   const layer=shape==="arc"?{...original,y:370}:shape==="straight"?
+    {...original,y:400,arc:0,stretchX:260,rotation:-12}:
+    model.layer("arrow",{x:160,y:240,w:1600,h:600,fill:"#ffffff"});
+   layer.effects=kind?model.normalizeEffects([{kind,area,intensity:100,color:"#ff2030"}]):[];
+   renderOverlayDocument(stage,{...doc,layers:[layer]});
+   await document.fonts.ready;
+   for(const a of document.getAnimations()){a.pause();a.currentTime=0}
+   for(const svg of stage.querySelectorAll("svg[data-suite-effect]")){
+    svg.pauseAnimations();svg.setCurrentTime(seconds);
+   }
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  };
+ `);
+ const captureEffect=async (...args)=>{
+  await wc.executeJavaScript('proofFrame(...'+JSON.stringify(args)+')');
+  return (await wc.capturePage()).resize({width:640,height:360,quality:'best'}).getBitmap();
+ };
+ for(const shape of ["arc","straight","arrow"]){
+  const plain=await captureEffect(shape,null,null,0);
+  let left=640,right=0;
+  for(let k=0;k<plain.length;k+=4)if(plain[k+1]>150){
+   const x=k/4%640;left=Math.min(left,x);right=Math.max(right,x);
+  }
+  assert(right-left>350,"Missing test artwork "+shape);
+  const kinds=require("../js/overlay-model.js").effectKinds;
+  for(const kind of kinds)for(const area of ["auto","surface","outline","ambient"]){
+   const changes=[0,0],lost=[0,0],total=[0,0];
+   for(const t of kind==="shimmer"?[.36,1.97]:[.84]){
+    const actual=await captureEffect(shape,kind,area,t);
+    for(let k=0;k<plain.length;k+=4){
+     const x=k/4%640,y=Math.floor(k/2560),pos=(x-left)/(right-left);
+     const side=pos<.25?0:pos>.75?1:-1;
+     if(side<0)continue;
+     if(plain[k+1]>150){
+      total[side]++;
+      if(Math.max(actual[k],actual[k+1],actual[k+2])<65)lost[side]++;
+     }
+     const diff=Math.abs(plain[k]-actual[k])+Math.abs(plain[k+1]-actual[k+1])+Math.abs(plain[k+2]-actual[k+2]);
+     if(diff>24)changes[side]++;
+     if((y<8||y>352)&&diff>30)throw Error("Stray effect "+[shape,kind,area,x,y]);
+    }
+   }
+   assert(changes.every(v=>v>5)&&lost.every((v,j)=>v<=.01*total[j]),JSON.stringify({shape,kind,area,changes,lost,total}));
+  }
+  console.log("Editor geometry verified",shape,kinds.length,"effects × 4 placements at both ends");
  }
  await loadArtwork(wc,artwork);
  assert(await wc.executeJavaScript(`document.querySelector(".suitePathText")?.children.length===14&&document.querySelector("video")?.parentElement.style.clipPath.startsWith("path(")`));

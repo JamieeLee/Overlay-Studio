@@ -15,16 +15,38 @@ function applyOverlayEffects(node,layer,effects){
  const pad=85;
  const filter=make(make(svg,"defs"),"filter",{id,filterUnits:"userSpaceOnUse",x:-pad,y:-pad,width:layer.w+2*pad,height:layer.h+2*pad,"color-interpolation-filters":"sRGB"});
  const op=(tag,attrs)=>make(filter,"fe"+tag,attrs);
+ // Separate the solid silhouette from the material's soft built-in shadow.
+ // The original colors stay in SourceGraphic. Only effects use this mask.
+ const alpha=op("ComponentTransfer",{in:"SourceAlpha",result:"inkMask"});
+ make(alpha,"feFuncA",{type:"linear",slope:2,intercept:-.6});
  const back=[],front=[];
+ let sweep;
+ node.fitEffects=(width,height,b)=>{
+  const x=b?b.x*width:0,y=b?b.y*height:0,w=b?b.w*width:width,h=b?b.h*height:height;
+  const padX=pad+Math.max(0,(layer.border||0)*(layer.stretchX||100)/200);
+  const padY=pad+Math.max(0,(layer.border||0)*(layer.stretchY||100)/200);
+  const left=Math.min(x,0)-padX,top=Math.min(y,0)-padY;
+  filter.setAttribute("x",left);filter.setAttribute("y",top);
+  filter.setAttribute("width",Math.max(width,x+w)+padX-left);
+  filter.setAttribute("height",Math.max(height,y+h)+padY-top);
+  if(sweep){
+   const band=Math.max(6,w*.12);
+   sweep.band.setAttribute("width",band);
+   sweep.band.setAttribute("y",top);
+   sweep.band.setAttribute("height",filter.getAttribute("height"));
+   sweep.move.setAttribute("values",[x-band,x+w+band].join(";"));
+   sweep.blur.setAttribute("stdDeviation",Math.min(40,band*.32));
+  }
+ };
  function place(e,name){
   if(!e.area){(e.kind==="shimmer"?front:back).push(name);return}
   const result=name+"Placed";
   if(e.area==="outline"){
-   op("Morphology",{in:"SourceAlpha",operator:"dilate",radius:4,result:"outer"});
-   op("Morphology",{in:"SourceAlpha",operator:"erode",radius:2,result:"inner"});
+   op("Morphology",{in:"inkMask",operator:"dilate",radius:4,result:"outer"});
+   op("Morphology",{in:"inkMask",operator:"erode",radius:2,result:"inner"});
    op("Composite",{in:"outer",in2:"inner",operator:"out",result:"contour"});
   }
-  op("Composite",{in:name,in2:e.area==="outline"?"contour":"SourceAlpha",operator:e.area==="ambient"?"out":"in",result});
+  op("Composite",{in:name,in2:e.area==="outline"?"contour":"inkMask",operator:e.area==="ambient"?"out":"in",result});
   (e.area==="ambient"?back:front).push(result);
  }
  for(const [index,e] of active.entries()){
@@ -38,17 +60,21 @@ function applyOverlayEffects(node,layer,effects){
    // Slide a narrow band across the artwork, then cut it to the actual ink.
    const w=Math.max(6,layer.w*.12);
    const band=op("Flood",{x:0,y:-pad,width:w,height:layer.h+2*pad,"flood-color":e.color,"flood-opacity":i,result:"band"});
-   cycle(band,"x",[-w,layer.w+w].join(";"),2.5);
-   op("GaussianBlur",{in:"band",stdDeviation:w*.32,result:"shine"});
+   const move=cycle(band,"x",[-w,layer.w+w].join(";"),2.5);
+   const blur=op("GaussianBlur",{in:"band",stdDeviation:w*.32,result:"shine"});
+   sweep={band,move,blur};
    if(e.area==="ambient"){
-    op("GaussianBlur",{in:"SourceAlpha",stdDeviation:10,result:"spread"});
+    op("GaussianBlur",{in:"inkMask",stdDeviation:10,result:"spread"});
     op("Composite",{in:"shine",in2:"spread",operator:"in",result:name});
-   }else op("Composite",{in:"shine",in2:"SourceAlpha",operator:"in",result:name});
+   }else if(e.area==="outline"){
+    // The outline mask already includes both sides of each edge.
+    op("Offset",{in:"shine",dx:0,result:name});
+   }else op("Composite",{in:"shine",in2:"inkMask",operator:"in",result:name});
    place(e,name);continue;
   }
   if(kind==="fire"||kind==="electric"){
    const fire=kind==="fire",rise=fire?5+19*i:1;
-   op("Morphology",{in:"SourceAlpha",operator:"dilate",radius:fire?"1 "+rise*.52:1+i,result:"rim"});
+   op("Morphology",{in:"inkMask",operator:"dilate",radius:fire?"1 "+rise*.52:1+i,result:"rim"});
    const lifted=op("Offset",{in:"rim",dy:-rise*.58,result:"lift"});
    if(fire)cycle(lifted,"dy",[-rise*.55,-rise*.87,-rise*.55].join(";"),.72);
    const noise=op("Turbulence",{type:"fractalNoise",baseFrequency:fire?".072 .025":".12 .12",numOctaves:2,seed:7,result:"noise"});
@@ -56,11 +82,11 @@ function applyOverlayEffects(node,layer,effects){
    op("DisplacementMap",{in:"lift",in2:"noise",scale:(fire?34:13)*i,xChannelSelector:"R",yChannelSelector:"G",result:"edge"});
    op("GaussianBlur",{in:"edge",stdDeviation:fire?1.6:.65,result:"soft"});
    tint("soft",e.color,name,i);place(e,name);
-   op("GaussianBlur",{in:"SourceAlpha",stdDeviation:2+3*i,result:"hot"});
+   op("GaussianBlur",{in:"inkMask",stdDeviation:2+3*i,result:"hot"});
    tint("hot",fire?"#ffce63":e.color,name+"core",i);place(e,name+"core");continue;
   }
   const shadow=kind==="shadow";
-  const blur=op("GaussianBlur",{in:"SourceAlpha",stdDeviation:shadow?3+9*i:3+13*i,result:"halo"});
+  const blur=op("GaussianBlur",{in:"inkMask",stdDeviation:shadow?3+9*i:3+13*i,result:"halo"});
   if(kind==="pulse")cycle(blur,"stdDeviation",[2,5+20*i,2].join(";"),1.8);
   op("Offset",{in:"halo",dx:shadow?8*i:0,dy:shadow?10*i:0,result:"shift"});
   const transfer=op("ComponentTransfer",{in:"shift",result:"boost"});
@@ -301,7 +327,16 @@ function applyOverlayMotion(node,l,doc,preview=false){
   return animations;
  }
  if(m.kind==="scroll"){
-  let from,to;switch(m.direction){case "right":from=(-l.w-l.x)+"px 0px";to=(doc.width-l.x)+"px 0px";break;case "up":from="0px "+(doc.height-l.y)+"px";to="0px "+(-l.h-l.y)+"px";break;case "down":from="0px "+(-l.h-l.y)+"px";to="0px "+(doc.height-l.y)+"px";break;default:from=(doc.width-l.x)+"px 0px";to=(-l.w-l.x)+"px 0px"}
+  const b=node.textBounds||{x:0,y:0,w:1,h:1};
+  const a=l.rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  const dx=(b.x+b.w/2-.5)*l.w,dy=(b.y+b.h/2-.5)*l.h;
+  const cx=l.x+l.w/2+dx*c-dy*s,cy=l.y+l.h/2+dx*s+dy*c;
+  const pad=node.fitEffects?85:0;
+  const w=(Math.abs(c)*b.w*l.w+Math.abs(s)*b.h*l.h)/2+pad;
+  const h=(Math.abs(s)*b.w*l.w+Math.abs(c)*b.h*l.h)/2+pad;
+  const left=(-w-cx)+"px 0px",right=(doc.width+w-cx)+"px 0px";
+  const top="0px "+(-h-cy)+"px",bottom="0px "+(doc.height+h-cy)+"px";
+  const [from,to]=m.direction==="right"?[left,right]:m.direction==="up"?[bottom,top]:m.direction==="down"?[top,bottom]:[right,left];
   animate([{translate:from},{translate:to}],{duration,iterations:preview?1:Infinity,easing:"linear"});
  }else if(m.kind==="float"||m.kind==="sway"){
   const delta=m.kind==="float"?"0px -24px":"24px 0px";
@@ -354,7 +389,7 @@ function renderOverlayDocument(stage,doc,editing=false){
  doc.layers.forEach((l,i)=>{
   if(l.type!=="text"||!l.visible||l.marquee||!l.text)return;
   const node=nodes[i],filter=node.querySelector?.("filter");
-  if(!editing&&!filter)return;
+  if(!editing&&!filter&&l.motion?.kind!=="scroll")return;
   labels.push({node,l,filter,transform:node.style.transform});
   node.style.transform="none";
  });
@@ -378,10 +413,7 @@ function renderOverlayDocument(stage,doc,editing=false){
   node.style.transform=transform;
   const b=node.textBounds;
   if(!b||!filter)continue;
-  const left=Math.min(0,b.x*l.w),top=Math.min(0,b.y*l.h);
-  filter.setAttribute("x",left-85);filter.setAttribute("y",top-85);
-  filter.setAttribute("width",Math.max(l.w,(b.x+b.w)*l.w)-left+170);
-  filter.setAttribute("height",Math.max(l.h,(b.y+b.h)*l.h)-top+170);
+  node.fitEffects(l.w,l.h,b);
  }
  const groups=[],layouts=[];
  const started=Date.now(),full=doc.breakLength||doc.alert?.seconds||90,elapsed=doc.breakElapsed||0;

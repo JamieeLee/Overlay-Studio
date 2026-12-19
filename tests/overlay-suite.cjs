@@ -102,7 +102,10 @@ assert.equal(M.normalizeMotion({kind:"scroll",direction:"up",seconds:-5}).second
 const motionLayer=M.layer("rectangle",{x:100,y:100,w:360,h:100,rotation:25,motion:{kind:"scroll",direction:"left",seconds:10,entrance:"fade",exit:"zoom",hold:5}});
 const motions=[];draw.motionLayer=motionLayer;draw.mockMotionNode={animate(frames,options){motions.push({frames,options});return {cancel(){}}}};
 vm.runInContext("applyOverlayMotion(mockMotionNode,motionLayer,{width:1920,height:1080})",draw);
-assert.equal(motions.length,3);assert.equal(motions[0].frames[0].translate,"1820px 0px");assert.equal(motions[2].options.delay,5600);
+assert.equal(motions.length,3);const rotatedHalf=180*Math.cos(25*Math.PI/180)+50*Math.sin(25*Math.PI/180);
+assert(Math.abs(parseFloat(motions[0].frames[0].translate)+280-rotatedHalf-1920)<1e-6);
+assert(Math.abs(parseFloat(motions[0].frames[1].translate)+280+rotatedHalf)<1e-6);
+assert.equal(motions[2].options.delay,5600);
 for(const id of ["suiteTypeToolbar","suitePropertyPage","suiteQuickGallery","suiteZoomValue","suiteMotionPreview","suitePurpose","prefConnections","updateChoiceYes","updateChoiceNo","updateChoiceCancel"])assert(setup.includes('id="'+id+'"'));
 assert(setup.includes('data-workspace="connect" hidden'));assert(setup.includes('id="suiteAddToOBS" class="alt" hidden'));
 const updateSource=read("desktop/update-ui.js"),updateBlock=updateSource.slice(updateSource.indexOf(" async function install(){"),updateSource.indexOf(" action.onclick="));

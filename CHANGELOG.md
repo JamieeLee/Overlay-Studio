@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Light sweep follows the measured width of the lettering. Effects use the object's silhouette and resize with the artwork. Scrolling layers clear the frame even when rotated or stretched.
+
 - Apply Position & motion anchors to the whole selection and snap groups by their outside edges. Drag near the edge of a long Layers list to scroll. Selected layers can move even when another selected layer has reached the top or bottom.
 - Open design works from any editor. File actions that need layers now offer to copy a linked marquee into the ad collection first.
 - Curved, stretched and path text now use measured lettering for selection, snapping, resizing and rotation. Text effects have room beyond the layout frame.

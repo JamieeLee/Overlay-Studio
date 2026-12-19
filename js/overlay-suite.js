@@ -1276,6 +1276,7 @@
   }
   const node=[...stage.querySelectorAll(".suite-layer")].find(n=>n.dataset.layerId===l.id);if(node){
    Object.assign(node.style,{left:l.x+"px",top:l.y+"px",width:l.w+"px",height:l.h+"px",transform:"rotate("+l.rotation+"deg)"});
+   if(drag.resize&&side!=="rotate")node.fitEffects?.(l.w,l.h,node.textBounds);
    if(l.type==="text"&&node.firstElementChild)node.firstElementChild.style.scale=l.stretchX/100+" "+l.stretchY/100;
   }
   selectionGeometry();
