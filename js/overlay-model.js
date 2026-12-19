@@ -7,7 +7,7 @@ function createOverlayModel(){
  const shapes=["rectangle","ellipse","line","triangle","diamond","hexagon","arrow","ring"];
  const types=["text","image","video","path",...shapes,...components];
  const materials=["classic","chrome","synth","gold","molten","aurora","comic","ice","vhs","neon","spectrum","toxic","carbon","vapor","ocean","contrast"];
- const videoBytes=16*1024*1024,projectBytes=32*1024*1024;
+ const imageBytes=8*1024*1024,videoBytes=16*1024*1024,projectBytes=32*1024*1024;
  function video(v){
   if(typeof v!=="string"||v.length>Math.ceil(videoBytes/3)*4+24)return "";
   const prefix=/^data:video\/(?:webm|mp4);base64,/i.exec(v)?.[0];
@@ -29,7 +29,13 @@ function createOverlayModel(){
  function sameSnapshot(a,b){
   return a.json===b.json&&a.sources.length===b.sources.length&&a.sources.every((s,i)=>s===b.sources[i]);
  }
- const image=v=>typeof v==="string"&&v.length<=1500000&&/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(v)?v:"";
+ function image(v){
+  if(typeof v!=="string"||v.length>Math.ceil(imageBytes/3)*4+24)return "";
+  const prefix=/^data:image\/(png|jpeg|webp|gif);base64,/i.exec(v)?.[0];
+  if(!prefix)return "";
+  const raw=v.slice(prefix.length),padding=raw.endsWith("==")?2:raw.endsWith("=")?1:0;
+  return raw.length*3/4-padding<=imageBytes&&/^[a-z0-9+/]+={0,2}$/i.test(raw)?v:"";
+ }
  const id=()=>globalThis.crypto?.randomUUID?.()||"layer-"+Math.random().toString(36).slice(2);
  function layer(type,props={}){
   type=types.includes(type)?type:"rectangle";
@@ -245,7 +251,7 @@ function createOverlayModel(){
  const alertLooks=[
   ["orbit","Orbit","Zoom"],["signal","Signal","Slide in"],
   ["ticket","Encore","Bounce"],["neon","Afterglow","Float"],
-  ["line","Broadcast","Sweep"],["clear","Blank","Start empty"]
+  ["line","Broadcast","Sweep"],["halo","Halo","Orbit rings"],["clear","Blank","Start empty"]
  ];
  function alertPreset(type,key="orbit",seconds=6,width=1920,height=1080){
   if(!Object.hasOwn(triggers,type)||!alertLooks.some(a=>a[0]===key))throw Error("Unknown event preset");
@@ -283,6 +289,13 @@ function createOverlayModel(){
    text("Display name",user,270,358,1380,173,104,"#ff91ea",{effects:fx("glow","#d936ef"),slant:"italic"});
    box("Light bar",628,540,664,6,"#9af5ff",{effects:fx("pulse","#64eaff")});
    text("Event text",event,360,572,1200,95,50,"#f4eaff");
+  }else if(key==="halo"){
+   motion=timeline({scale:45,angle:-12},{scale:106,angle:2},{scale:80,y:-60});
+   add("ring","Outer halo",704,284,512,512,"#151022",{border:6,stroke:"#ffc866",effects:fx("glow","#ff7b36")});
+   add("ring","Inner halo",731,311,458,458,"#151022",{border:2,stroke:"#ffe5c3"});
+   box("Ribbon",404,466,1112,148,"#241533",{radius:74,border:3,stroke:"#ffbd77"});
+   text("Display name",user,444,478,1032,72,58,"#fff7ec");
+   text("Event text",event,444,552,1032,50,32,"#ffca85");
   }else if(key==="line"){
    motion=timeline({y:-160},{y:10},{y:-165});
    box("Top strip",0,0,1920,118,"#13151d",{radius:0});
@@ -325,7 +338,7 @@ function createOverlayModel(){
  function move(doc,id,delta){const i=doc.layers.findIndex(l=>l.id===id),j=i+delta;if(i<0||j<0||j>=doc.layers.length)return false;const [l]=doc.layers.splice(i,1);doc.layers.splice(j,0,l);return true}
  function encode(doc){return JSON.stringify(normalize(doc)).replace(/</g,"\\u003c")}
  function decode(html){const m=html.match(/<script type="application\/json" id="twitch-overlay-project">([\s\S]*?)<\/script>/);if(!m)return null;try{return normalize(JSON.parse(m[1]))}catch{return null}}
- return {videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
+ return {imageBytes,videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
 }
 const OverlayModel=createOverlayModel();
 if(typeof module!=="undefined"&&module.exports)module.exports=OverlayModel;

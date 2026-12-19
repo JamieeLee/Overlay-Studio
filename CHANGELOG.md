@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Selection handles follow straight lettering, Bézier curves and extending component parts. Timers measure the new lettering when their display changes.
+- Use Arrange to equalize horizontal or vertical gaps. Reverse a path with its handles, or open and close a text path.
+- Copy motion between layers, try Rise, Bounce and Swing or start an event with the Halo preset.
+- Import images and animated GIFs up to 8 MiB each. Studio can recognize supported files missing a media type and checks that they decode before adding them.
+
 - Add a transparent Timer layer to any design or event. Start a duration when the source loads or count down to a specific date and time. Style it like text and choose what appears at zero.
 - Light sweep follows the measured width of the lettering. Effects use the object's silhouette and resize with the artwork. Scrolling layers clear the frame even when rotated or stretched.
 

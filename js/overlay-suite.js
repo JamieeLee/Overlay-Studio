@@ -180,6 +180,9 @@
   el("pointActions").hidden=!pointLayer;
   el("editNodes").setAttribute("aria-pressed",String(!!pointLayer));
   for(const b of el("nodeTools").querySelectorAll("button"))b.disabled=locked;
+  el("closeCurve").hidden=l?.type!=="text";
+  el("closeCurve").textContent=l?.closed?"Open path":"Close path";
+  el("closeCurve").disabled=locked||!hasPoints||l.points.length<3;
   el("removeNode").disabled=locked||l?.points?.length<=2;
   el("addNode").disabled=locked||l?.points?.length>=4096;
   el("typeOnPath").disabled=locked||!hasPoints||doc.layers.length>=100;
@@ -240,6 +243,13 @@
   const dx=Math.round((next[0]-prev[0])/6),dy=Math.round((next[1]-prev[1])/6);
   return [p[0]-dx,p[1]-dy,p[0]+dx,p[1]+dy];
  }
+ el("closeCurve").onclick=()=>modifyArt(l=>{if(l.points.length>=3)l.closed=!l.closed});
+ el("reverseCurve").onclick=()=>modifyArt(l=>{
+  const last=l.points.length-1,handles={};
+  for(const [index,h] of Object.entries(l.handles||{}))handles[last-index]=[...h.slice(2),...h.slice(0,2)];
+  l.points.reverse();l.handles=handles;
+  pointIndex=last-pointIndex;
+ });
  el("smoothNodes").onclick=()=>modifyArt(l=>{l.points.forEach((_,i)=>l.handles[i]=tangent(l,i))});
  el("cornerNodes").onclick=()=>modifyArt(l=>l.handles={});
  el("smoothNode").onclick=()=>modifyArt(l=>l.handles[pointIndex]=tangent(l,pointIndex));
@@ -363,7 +373,7 @@
   for(const node of stage.querySelectorAll(".suite-layer")){
    const l=doc.layers.find(a=>a.id===node.dataset.layerId);
    if(l)node.dataset.locked=String(l.locked);
-   if(node.textBounds)textFrames.set(node.dataset.layerId,node.textBounds);
+   if(node.artBounds&&(l?.type==="text"||node.artBounds.x||node.artBounds.y||node.artBounds.w!==1||node.artBounds.h!==1))textFrames.set(node.dataset.layerId,node.artBounds);
   }
   selectionBox=null;paintSelection();fit();
  }
@@ -493,7 +503,7 @@
   el("layersUngroup").disabled=busy||locked||!selection().some(t=>t.group)||doc.layers.some(t=>t.group&&ids.has(t.group)&&t.locked);
   el("layersCopy").disabled=busy||!count;
   el("layersPaste").disabled=busy||!clipboard.length;
-  for(const b of document.querySelectorAll("[data-arrange]"))b.disabled=busy||locked||count<(b.dataset.arrange.endsWith("3")?3:2);
+  for(const b of document.querySelectorAll("[data-arrange]"))b.disabled=busy||locked||count<(Number(b.dataset.arrange[1])>=3?3:2);
  }
  function paintInspector(){
   const l=current();if(!partsOf(l).includes(selectedPart))selectedPart="";el("suiteProperties").hidden=!l;el("suiteNoSelection").hidden=!!l;
@@ -683,7 +693,9 @@
   change(()=>l.timer=M.normalizeLayer({...l,timer:t}).timer,"Countdown updated.");
  };
  for(const b of addButtons)b.onclick=()=>add(b.dataset.suiteAdd);
- for(const b of alignButtons)b.onclick=()=>{const l=current();if(!l||l.locked)return;change(()=>{const a=b.dataset.suiteAlign;if(a==="left")l.x=0;if(a==="center")l.x=(doc.width-l.w)/2;if(a==="right")l.x=doc.width-l.w;if(a==="top")l.y=0;if(a==="middle")l.y=(doc.height-l.h)/2;if(a==="bottom")l.y=doc.height-l.h})};
+ for(const b of alignButtons)b.onclick=()=>{const l=current();if(!l||l.locked)return;change(()=>{const a=b.dataset.suiteAlign;const {x,y}=snapBounds(l);
+   if(a==="left")l.x-=x[0];if(a==="center")l.x+=doc.width/2-x[1];if(a==="right")l.x+=doc.width-x[2];
+   if(a==="top")l.y-=y[0];if(a==="middle")l.y+=doc.height/2-y[1];if(a==="bottom")l.y+=doc.height-y[2]})};
  for(const picker of [el("suitePart"),el("suiteMaterialPart")])picker.onchange=()=>select(selected,picker.value);
  el("suiteResetPart").onclick=()=>{const l=current();if(l&&!l.locked&&selectedPart)change(()=>{delete l.parts[selectedPart]},"Part restored to component defaults.")};
  el("suitePartText").onchange=()=>{const l=current(),k=partTextKeys[selectedPart];if(l&&!l.locked&&k)change(()=>{l[k]=el("suitePartText").value.slice(0,k==="text"?500:160)},"Text updated.")};
@@ -700,11 +712,11 @@
  };
  function propertyChange(l,k,value){
   const next=M.normalizeLayer({...l,[k]:value});
-  if(l.type==="text"){
-   if(k==="rotation"){
+  if(k==="rotation"){
     const old=artwork(l),now=artwork(next);
     next.x+=old.x-now.x;next.y+=old.y-now.y;
-   }
+  }
+  if(l.type==="text"){
    for(const [dim,stretch] of [["w","stretchX"],["h","stretchY"]]){
     if(k===dim)next[stretch]=l[stretch]*next[dim]/l[dim];
     if(k===stretch)next[dim]=l[dim]*next[stretch]/l[stretch];
@@ -882,12 +894,17 @@
   }catch(e){note("Import stopped. No layers changed. "+e.message)}finally{busy=false;actions()}
  }
  async function readMedia(f,point,replace){
+  if(!f.type||f.type==="application/octet-stream"){
+   const ext=f.name.split(".").pop().toLowerCase();
+   const type=new Map(Object.entries({png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",gif:"image/gif",avif:"image/avif",bmp:"image/bmp",svg:"image/svg+xml",mp4:"video/mp4",webm:"video/webm"})).get(ext);
+   if(type)f=new File([f],f.name,{type});
+  }
   const video=/^video\/(webm|mp4)$/.test(f.type);
   const still=/^image\/(png|jpeg|webp|avif|bmp|svg\+xml)$/.test(f.type);
-  if((!video&&!still&&f.type!=="image/gif")||f.size>(video?M.videoBytes:still?32000000:1000000)){
-   throw Error(f.name+" — use WebM or MP4 up to 16 MiB, GIF up to 1 MB or a still image up to 32 MB.");
+  if((!video&&!still&&f.type!=="image/gif")||f.size>(video?M.videoBytes:still?32000000:M.imageBytes)){
+   throw Error(f.name+" — use WebM or MP4 up to 16 MiB, GIF up to 8 MiB or a still image up to 32 MB.");
   }
-  const optimize=still&&(f.size>1000000||["image/avif","image/bmp","image/svg+xml"].includes(f.type));
+  const optimize=still&&(f.size>M.imageBytes||["image/avif","image/bmp","image/svg+xml"].includes(f.type));
   if(optimize&&!confirm("Create an optimized still copy for this project? Large images will be resized and animations will be flattened. Your original file stays unchanged."))return;
   let source=await new Promise((resolve,reject)=>{
    const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error("Could not read media"));r.readAsDataURL(f);
@@ -1090,7 +1107,19 @@
   const [axis,kind]=button.dataset.arrange;
   const items=selection().map(l=>({l,b:snapBounds(l)[axis]})).sort((a,b)=>a.b[1]-b.b[1]);
   const low=Math.min(...items.map(i=>i.b[0])),high=Math.max(...items.map(i=>i.b[2]));
+  if(items.length<(Number(kind)>=3?3:2)||items.some(i=>i.l.locked)||busy)return;
   const first=items[0].b[1],last=items.at(-1).b[1];
+  if(kind==="4"){
+   const gap=(high-low-items.reduce((n,{b})=>n+b[2]-b[0],0))/(items.length-1);
+   let edge=low;
+   const targets=items.map(({l,b})=>{
+    const pos=l[axis]+edge-b[0];
+    edge+=b[2]-b[0]+gap;
+    return pos;
+   });
+   if(targets.some(n=>Math.abs(n)>7680))return note("Selection would leave the editable range.");
+   return change(()=>items.forEach(({l},i)=>l[axis]=targets[i]),"Spacing equalized.");
+  }
   const moves=items.map(({l,b},i)=>l[axis]+(kind==="3"?first+(last-first)*i/(items.length-1)-b[1]:[low,(low+high)/2,high][kind]-b[kind]));
   if(moves.some(n=>Math.abs(n)>7680)){note("Selection would leave the editable range.");return}
   change(()=>items.forEach(({l},i)=>l[axis]=moves[i]),"Layers arranged.");
@@ -1141,7 +1170,7 @@
  // Text layout remains editable. Its visible center may differ from the
  // frame center, particularly for aligned text and asymmetric paths.
  function artwork(l){
-  const b=l?.type==="text"&&textFrames.get(l.id);
+  const b=l&&textFrames.get(l.id);
   if(!b)return l;
   const a=l.rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
   const u=(b.x+b.w/2-.5)*l.w,v=(b.y+b.h/2-.5)*l.h;
@@ -1321,7 +1350,7 @@
   }
   const node=[...stage.querySelectorAll(".suite-layer")].find(n=>n.dataset.layerId===l.id);if(node){
    Object.assign(node.style,{left:l.x+"px",top:l.y+"px",width:l.w+"px",height:l.h+"px",transform:"rotate("+l.rotation+"deg)"});
-   if(drag.resize&&side!=="rotate")node.fitEffects?.(l.w,l.h,node.textBounds);
+   if(drag.resize&&side!=="rotate")node.fitEffects?.(l.w,l.h,node.artBounds);
    if(l.type==="text"&&node.firstElementChild)node.firstElementChild.style.scale=l.stretchX/100+" "+l.stretchY/100;
   }
   selectionGeometry();
@@ -1791,6 +1820,9 @@
   if(l.motion.frames.length&&!confirm("Replace keyframes on "+l.name+"? You can undo this change."))return;
   const frames={slide:[{time:0,x:-Math.min(360,doc.width*.25),opacity:0},{time:.8}],
    pop:[{time:0,scale:30,opacity:0},{time:.38,scale:115},{time:.6}],
+   rise:[{time:0,y:140,opacity:0},{time:.65}],
+   bounce:[{time:0,y:-180,opacity:0},{time:.36},{time:.57,y:-46},{time:.75},{time:.86,y:-12},{time:1}],
+   swing:[{time:0,angle:-24,opacity:0},{time:.3,angle:14},{time:.58,angle:-7},{time:.8,angle:3},{time:1}],
    turn:[{time:0,angle:-360,scale:60},{time:1}]}[b.dataset.pose];
   change(()=>{l.motion=M.normalizeMotion({...l.motion,easing:"ease-out",frames})},"Motion applied. Drag diamonds to retime.");
   loadFrame(l.motion.frames[0]);el("motionTime").value=0;el("posePlay").click();
@@ -1864,6 +1896,18 @@
    }
   }
  }
+ let motionCopy=null;
+ el("copyMotion").onclick=()=>{
+  const l=current();if(!l||busy||selectedPart)return;
+  motionCopy=structuredClone(l.motion);
+  paintFrames(l);note("Motion copied. Select one or more layers and choose Paste motion.");
+ };
+ el("pasteMotion").onclick=()=>{
+  const items=selection();
+  if(!motionCopy||busy||selectedPart||!items.length||items.some(l=>l.locked||l.marquee))return;
+  change(()=>{for(const item of items)item.motion=structuredClone(motionCopy)},"Motion applied to "+items.length+" layer(s).");
+  loadFrame(current().motion.frames[0]);
+ };
  el("duplicatePose").onclick=()=>{
   const l=current(),frames=l?.motion.frames;if(!frames?.length||l.locked||busy)return;
   const f=frames.find(k=>k.time===+frameInputs[0].value)||frames.at(-1);
@@ -1919,6 +1963,8 @@
   el("motionScrub").hidden=locked||!duration;
   el("motionTime").max=String(duration);
   el("capturePose").disabled=locked||!l?.visible||!!extras.size;
+  el("copyMotion").disabled=busy||!l||!!selectedPart||!!l?.marquee;
+  el("pasteMotion").disabled=locked||!motionCopy||selection().some(item=>item.locked||item.marquee);
   el("duplicatePose").disabled=locked||!l?.motion.frames.length;
   el("reversePoses").disabled=locked||l?.motion.frames.length<2;
   drawTimeline(duration);

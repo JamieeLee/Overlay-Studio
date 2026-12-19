@@ -1,6 +1,21 @@
 # Nightly handoff
 
-Nightlies 49 and 50 passed Windows packaging and automated tests. The next pass covers rendered effect boundaries and independent countdown layers. Run the complete desktop suite and check the exact artifact before reporting availability. The follow-up covers group anchors and snapping, long lists, layer order at stack limits and File menu routing. The first pass covers transformed text bounds, batch imports, separate media and design folders, and pausing Live sync during reconnect. Physical input, high DPI, native dialogs and live OBS remain open in QA.md.
+Nightly 52 passed Windows packaging. The following work extends its selection geometry, path editing, motion, arrangement, presets and media limits. Verify the latest commit in Actions before relying on its build. Keep QA.md open until actual results are recorded.
+
+## Continuing editor work
+
+Treat each change as a workflow across Design Studio, thumbnails, viewer alerts, layered ads, linked marquee compatibility and exported output. Keep the navigation split and the shared viewport. Marquee stays an Ads template. Preserve the original local OBS source and pairing. Review the following alongside DEVELOPMENT.md and QA.md at each handoff.
+
+| Area | Implemented or covered by tests | Open verification and follow-up |
+| --- | --- | --- |
+| Selection and typography | Rendered text and path bounds, rotation, stretch, curve, outline, gradient, path text, drag inside selection | Test font changes, unusually long event names, live countdown changes, clipping and hit targets at high DPI. Media keeps its crop frame. Check transparent margins and custom masks separately. |
+| Drawing and layers | Freehand, points, Bézier handles, reverse path, masks, image brush, eraser, hierarchy, stack ordering, equal spacing | Pen pressure hardware, drag across long lists, nested groups with locked siblings, repeated undo and redo. |
+| Artwork and motion | Thumbnail and social sizes, stream screens, chat and event templates, shared materials, effects, poses and timing | Review distinct layouts and legibility. Compare every placement on letters, path text, strokes, masked media, grouped artwork and component parts. Check combined effects and animation in PNG, clip and browser output. |
+| Workspace | Fit and Output frame, zoom floor, cursor zoom, pan and lock, backgrounds, grid behind artwork, snapping and guides | Physical mouse and trackpad, fullscreen, monitor changes, contrast, font picker, focus and button sizing. |
+| Projects | Native open, batch import, project folders, local asset shelf, editable HTML, stills and optional FFmpeg clips | Repeat open after cancellation and menus in Windows. Verify alpha, codecs and transfers to another PC. Preserve existing projects and never overwrite unrelated files. |
+| Broadcast | Single local event queue, one-click preview, live edits, endless hold, timer, reconnection and stop | Run the 50-second marquee comparison in both views. Test real Twitch and OBS on one and two PCs, switching scenes and restoring targets. Check timer deadlines, completion, long events and queue order. |
+| Delivery | Nightly notes, installer, updater manifest and Settings indicator | Check the actual update, settings migration and What's New. Keep Dev and Main promotion separate. After maintainer review perform the full DEFCON pass described in DEVELOPMENT.md. |
+| Later | Windows x64 is the current target | Dedicated online guide, Linux packaging, MSI evaluation and possible Meld integration remain separate. |
 
 The 1.3.0 release candidate carries the application code from Nightly 48. The maintainer approved promotion to Dev and Main before completing manual QA. Identify the current build from the successful GitHub Actions run for the exact nightly HEAD. Failed and cancelled builds are unavailable.
 

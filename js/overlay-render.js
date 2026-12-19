@@ -247,6 +247,12 @@ function renderOverlayLayer(layer,editing=false){
   }
   face.style.transformOrigin=layer.points?"center":layer.align+" center";
   face.style.scale=(layer.stretchX||100)/100+" "+(layer.stretchY||100)/100;
+  if(editing){
+   // The visible glyphs can extend past the layout frame on either side.
+   if(face.matches?.(".suiteArc,.suitePathText")){
+    for(const letter of face.children)letter.style.pointerEvents="auto";
+   }else face.style.pointerEvents="auto";
+  }
   node.append(face);
  }else if(["camera","lowerthird","social","scoreboard","goal","banner","chatframe","screen"].includes(layer.type)){
   renderStreamComponent(node,layer,editing);
@@ -327,7 +333,7 @@ function applyOverlayMotion(node,l,doc,preview=false){
   return animations;
  }
  if(m.kind==="scroll"){
-  const b=node.textBounds||{x:0,y:0,w:1,h:1};
+  const b=node.artBounds||{x:0,y:0,w:1,h:1};
   const a=l.rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
   const dx=(b.x+b.w/2-.5)*l.w,dy=(b.y+b.h/2-.5)*l.h;
   const cx=l.x+l.w/2+dx*c-dy*s,cy=l.y+l.h/2+dx*s+dy*c;
@@ -409,36 +415,49 @@ function renderOverlayDocument(stage,doc,editing=false,origins=new Map()){
  stage.replaceChildren(...stack);
  // Measure in layer axes before starting motion. Batch writes and reads so
  // an entire scene needs one layout, independent of the number of letters.
- const labels=[];
- doc.layers.forEach((l,i)=>{
-  if(l.type!=="text"||!l.visible||l.marquee||!l.text)return;
-  const node=nodes[i],filter=node.querySelector?.("filter");
-  if(!editing&&!filter&&l.motion?.kind!=="scroll")return;
-  labels.push({node,l,filter,transform:node.style.transform});
-  node.style.transform="none";
- });
- for(const {node,l} of labels){
+ // Use local coordinates so zoom and rotation never inflate the handles.
+ // Include each glyph on curves, cubic extrema on paths and projecting parts
+ // such as a camera nameplate. Blur is paint, not a resize handle.
+ function measure(node,l){
   const frame=node.getBoundingClientRect(),face=node.firstElementChild;
-  if(!frame.width||!frame.height||!face)continue;
-  const curved=face.matches(".suiteArc,.suitePathText");
-  const tight=curved||l.stretchX!==100||l.stretchY!==100;
-  let x=tight?Infinity:0,y=x,right=tight?-Infinity:1,bottom=right;
-  for(const part of curved?face.children:[face]){
-   const r=part.getBoundingClientRect();
-   if(!r.width||!r.height)continue;
-   x=Math.min(x,(r.left-frame.left)/frame.width);
-   y=Math.min(y,(r.top-frame.top)/frame.height);
-   right=Math.max(right,(r.right-frame.left)/frame.width);
-   bottom=Math.max(bottom,(r.bottom-frame.top)/frame.height);
+  if(!frame.width||!frame.height||!face)return;
+  const text=l.type==="text",path=l.type==="path";
+  const parts=path?[node.querySelector("path")]:text?
+   (face.matches(".suiteArc,.suitePathText")?face.children:[face]):node.querySelectorAll("[data-suite-part]");
+  let x=text||path?Infinity:0,y=x,right=text||path?-Infinity:1,bottom=right;
+  for(const part of parts){
+   const r=part?.getBoundingClientRect();
+   if(!r||(!path&&(!r.width||!r.height)))continue;
+   const px=path?Math.max(.5,l.border/2)/l.w:0,py=path?Math.max(.5,l.border/2)/l.h:0;
+   x=Math.min(x,(r.left-frame.left)/frame.width-px);
+   y=Math.min(y,(r.top-frame.top)/frame.height-py);
+   right=Math.max(right,(r.right-frame.left)/frame.width+px);
+   bottom=Math.max(bottom,(r.bottom-frame.top)/frame.height+py);
   }
-  if(right>x&&bottom>y)node.textBounds={x,y,w:right-x,h:bottom-y};
+  if(right>x&&bottom>y)return {x,y,w:right-x,h:bottom-y};
  }
- for(const {node,l,filter,transform} of labels){
-  node.style.transform=transform;
-  const b=node.textBounds;
-  if(!b||!filter)continue;
-  node.fitEffects(l.w,l.h,b);
+ function measureBatch(items){
+  const labels=[];
+  for(const {node,l} of items){
+   if(!l.visible||l.marquee||!node.getBoundingClientRect)continue;
+   if(!editing&&!node.fitEffects&&l.motion?.kind!=="scroll"&&!l.parts)continue;
+   labels.push({node,l,transform:node.style.transform});
+   node.style.transform="none";
+  }
+  for(const {node,l} of labels){
+   node.artBounds=measure(node,l);
+   for(const part of node.querySelectorAll("[data-suite-part]")){
+    const target=part.fitEffects?part:part.parentElement;
+    if(target?.fitEffects&&target!==node)target.fitEffects(target.offsetWidth,target.offsetHeight);
+   }
+  }
+  for(const {node,l,transform} of labels){
+   node.style.transform=transform;
+   node.fitEffects?.(l.w,l.h,node.artBounds);
+  }
  }
+ const items=doc.layers.map((l,i)=>({l,node:nodes[i]}));
+ measureBatch(items);
  const groups=[],layouts=[];
  const started=Date.now(),full=doc.breakLength||doc.alert?.seconds||90,elapsed=doc.breakElapsed||0;
  const still=document.documentElement?.dataset?.suiteStill;
@@ -475,11 +494,7 @@ function renderOverlayDocument(stage,doc,editing=false,origins=new Map()){
     const face=renderOverlayLayer({...layer,text,effects:[]}).firstElementChild;
     node.firstElementChild.replaceWith(face);
     node.style.visibility=text?"":"hidden";
-    if(node.fitEffects&&text){
-     const w=face.offsetWidth*layer.stretchX/100,h=face.offsetHeight*layer.stretchY/100;
-     const x=layer.align==="left"?0:layer.align==="right"?1:.5;
-     node.fitEffects(layer.w,layer.h,{x:x*(1-w/layer.w),y:(1-h/layer.h)/2,w:w/layer.w,h:h/layer.h});
-    }
+    if(node.fitEffects&&text)measureBatch([{node,l:layer}]);
    }
    if(!running&&clockInterval){clearInterval(clockInterval);clockInterval=null}
   };

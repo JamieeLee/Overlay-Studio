@@ -292,3 +292,11 @@ console.log("120 shared preview bounds covering timed layers and linked messages
  assert.equal(M.decode(html).layers[0].source.length,src.length);
  console.log("16 MiB video boundary, 25 compact history states and HTML round trip passed.");
 }
+
+{
+ const payload=n=>"data:image/gif;base64,"+Buffer.alloc(n,7).toString("base64");
+ const src=payload(M.imageBytes);
+ assert.equal(M.layer("image",{source:src}).source.length,src.length);
+ assert.equal(M.layer("image",{source:payload(M.imageBytes+1)}).source,"");
+ console.log("Embedded GIF and image size boundary passed.");
+}

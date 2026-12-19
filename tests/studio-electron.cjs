@@ -119,7 +119,8 @@ app.whenReady().then(async()=>{
     const target=document.elementFromPoint(x+2,r.top+r.height/2);
     check(node.contains(target)||target?.closest("[data-resize]")?.dataset.resize===node.dataset.layerId,"Text clipped inside the workspace");
     check(node.contains(document.elementFromPoint(x+8,r.top+r.height/2)),"Text itself is not selectable");
-    check(Math.abs(el("suiteCanvas").querySelector(".suiteSelection").getBoundingClientRect().left-x)<1,"Detached selection");
+    const face=node.firstElementChild.getBoundingClientRect(),selection=el("suiteCanvas").querySelector(".suiteSelection").getBoundingClientRect();
+    check(Math.abs(selection.left-face.left)<1&&Math.abs(selection.right-face.right)<1,"Text handles must follow rendered width");
    };
    check(inset>80*scale,phase+" expected a wide viewport "+JSON.stringify(bounds));
    hitText(bounds.left+inset-80*scale);
@@ -470,7 +471,11 @@ app.whenReady().then(async()=>{
   }
   press("Enter");el("closePath").click();
   check(canvas.querySelector(".suite-layer svg path[d$='Z']"),"Closed path absent");
-  el("smoothNodes").click();el("editNodes").click();
+  el("smoothNodes").click();
+  const curveD=()=>canvas.querySelector(".suite-layer svg path").getAttribute("d"),forward=curveD();
+  el("reverseCurve").click();check(curveD()!==forward,"Reverse did not change direction");
+  el("reverseCurve").click();check(curveD()===forward,"Reversing twice changed control points");
+  el("editNodes").click();
   check(canvas.querySelector(".curveGrip[data-handle]")&&canvas.querySelector(".suite-layer svg path[d*='C']"),"Bézier handles missing");
   el("addNode").click();check(canvas.querySelectorAll(".curveGrip:not([data-handle])").length===4,"Split segment failed");
   el("removeNode").click();el("editNodes").click();el("typeOnPath").click();
@@ -611,6 +616,11 @@ app.whenReady().then(async()=>{
   el("animateLayer").click();document.querySelector('[data-pose="pop"]').click();await frame();
   check(!el("motionScrub").hidden&&el("layerTimeline").querySelectorAll(".poseMark").length===3,"Animate preset");
   el("suiteMotionStop").click();
+  el("copyMotion").click();
+  document.querySelector('[data-pose="bounce"]').click();el("suiteMotionStop").click();
+  check(el("layerTimeline").querySelectorAll(".poseMark").length===6,"Bounce preset");
+  el("pasteMotion").click();
+  check(el("layerTimeline").querySelectorAll(".poseMark").length===3,"Motion copy lost poses");
   console.log("Editor geometry verified repeated picker cancellation, SVG import, locked view, arrow drag, rotation, effects and keyframes");
   let titleProof;
   {
@@ -705,6 +715,8 @@ app.whenReady().then(async()=>{
    const original=doc.layers[0];
    const layer=shape==="arc"?{...original,y:370}:shape==="straight"?
     {...original,y:400,arc:0,stretchX:260,rotation:-12}:
+    shape==="path"?model.layer("path",{x:160,y:420,w:1600,h:240,points:[[0,5000],[2500,0],[7500,10000],[10000,5000]],stroke:"#ffffff",border:48}):
+    shape==="ring"?model.layer("ring",{x:160,y:240,w:1600,h:600,stroke:"#ffffff",border:55}):
     model.layer("arrow",{x:160,y:240,w:1600,h:600,fill:"#ffffff"});
    layer.effects=kind?model.normalizeEffects([{kind,area,intensity:100,color:"#ff2030"}]):[];
    renderOverlayDocument(stage,{...doc,layers:[layer]});
@@ -722,7 +734,7 @@ app.whenReady().then(async()=>{
   return (await wc.capturePage()).resize({width:640,height:360,quality:'best'}).getBitmap();
  };
  const failures=[];
- for(const shape of ["arc","straight","arrow"]){
+ for(const shape of ["arc","straight","arrow","path","ring"]){
   const plain=await captureEffect(shape,null,null,0);
   let left=640,right=0;
   for(let k=0;k<plain.length;k+=4)if(plain[k+1]>150){
