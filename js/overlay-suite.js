@@ -809,6 +809,22 @@
   ctx.globalAlpha=s.opacity;
   ctx.lineCap=ctx.lineJoin="round";ctx.lineWidth=s.size;
   ctx.strokeStyle=s.tool==="restore"?ctx.createPattern(bitmap,"no-repeat"):s.color;
+  if(s.pressure){
+   // Paint one continuous shape. Overlapping samples must not build up
+   // opacity in erase, restore or translucent paint strokes.
+   ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();
+   for(let i=0;i<s.pts.length;i++){
+    const [x,y,r]=s.pts[i];
+    ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,Math.PI*2);ctx.closePath();
+    if(!i)continue;
+    const [a,b,q]=s.pts[i-1],length=Math.hypot(x-a,y-b);
+    if(!length)continue;
+    const u=(b-y)/length,v=(x-a)/length;
+    ctx.moveTo(a-u*q,b-v*q);ctx.lineTo(x-u*r,y-v*r);
+    ctx.lineTo(x+u*r,y+v*r);ctx.lineTo(a+u*q,b+v*q);ctx.closePath();
+   }
+   ctx.fill();ctx.restore();return;
+  }
   ctx.beginPath();ctx.moveTo(...s.pts[0]);
   for(const p of s.pts)ctx.lineTo(...p);
   if(s.pts.length===1)ctx.lineTo(s.pts[0][0]+.01,s.pts[0][1]);
@@ -822,13 +838,18 @@
  }
  function paintPoint(e){
   const r=pixels.getBoundingClientRect();
-  brush.pts.push([(e.clientX-r.left)*pixels.width/r.width,(e.clientY-r.top)*pixels.height/r.height]);
+  const samples=e.getCoalescedEvents?.();
+  for(const point of samples?.length?samples:[e]){
+   const p=[(point.clientX-r.left)*pixels.width/r.width,(point.clientY-r.top)*pixels.height/r.height];
+   if(brush.pressure)p.push(Math.max(.5,brush.size*.5*(.1+.9*point.pressure)));
+   brush.pts.push(p);
+  }
   redrawBitmap();
  }
  pixels.onpointerdown=e=>{
   if(brush||e.button!==0)return;
   pixels.setPointerCapture(e.pointerId);
-  brush={id:e.pointerId,tool:el("brushTool").value,size:+el("brushWidth").value,color:el("brushColor").value,opacity:+el("brushAlpha").value/100,pts:[]};
+  brush={id:e.pointerId,pressure:e.pointerType==="pen"&&el("brushPressure").checked,tool:el("brushTool").value,size:+el("brushWidth").value,color:el("brushColor").value,opacity:+el("brushAlpha").value/100,pts:[]};
   paintPoint(e);
  };
  pixels.onpointermove=e=>{if(brush?.id===e.pointerId)paintPoint(e)};
@@ -856,11 +877,16 @@
   redrawBitmap();retouch.showModal();
  };
  function stillSource(canvas){
+  const fits=url=>{
+   if(!url.startsWith("data:image/"))return false;
+   const padding=url.endsWith("==")?2:url.endsWith("=")?1:0;
+   return (url.length-url.indexOf(",")-1)*.75-padding<=M.imageBytes;
+  };
   let src=canvas.toDataURL("image/png");
-  if(src.length<=1333360)return src;
+  if(fits(src))return src;
   for(const q of [.94,.85,.7,.5]){
    src=canvas.toDataURL("image/webp",q);
-   if(src.length<=1333360)return src;
+   if(fits(src))return src;
   }
   return null;
  }
@@ -2321,10 +2347,10 @@
   const pts=drawing.points;
   drawing.line.setAttribute("points",(cursor?[...pts,cursor]:pts).map(p=>p.join(",")).join(" "));
  }
- function addPoint(e){
+ function addPoint(e,refresh=true){
   const p=strokePoint(e),pts=drawing.points,last=pts.at(-1);
   if(pts.length<4096&&(!last||Math.hypot(last[0]-p[0],last[1]-p[1])*scale>=1))pts.push(p);
-  showStroke();
+  if(refresh)showStroke();
  }
  function finishDrawing(){
   if(!drawing)return;
@@ -2376,7 +2402,11 @@
  });
  well.addEventListener("pointermove",e=>{
   if(drawing&&!pan){
-   if(drawing.pointer===e.pointerId)addPoint(e);
+   if(drawing.pointer===e.pointerId){
+    const samples=e.getCoalescedEvents?.();
+    if(samples?.length)for(const sample of samples)addPoint(sample,false);
+    addPoint(e);
+   }
    else if(drawing.tool==="pathTool")showStroke(strokePoint(e));
    return;
   }

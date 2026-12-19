@@ -553,6 +553,11 @@ app.whenReady().then(async()=>{
   check(el("retouch").open&&pixels.getImageData(50,50,1,1).data[3]===255,"Image did not open");
   bitmap.setPointerCapture=()=>{};el("brushTool").value="erase";
   const bounds=bitmap.getBoundingClientRect();
+  for(const pressure of [.1,1]){
+   for(const type of ["pointerdown","pointerup"])bitmap.dispatchEvent(new PointerEvent(type,{pointerId:8,pointerType:"pen",pressure,button:0,clientX:bounds.left+bounds.width/2,clientY:bounds.top+bounds.height/2}));
+   check((pixels.getImageData(64,50,1,1).data[3]===0)===(pressure===1),"Pressure did not vary the eraser radius");
+   el("brushUndo").click();
+  }
   for(const type of ["pointerdown","pointerup"])bitmap.dispatchEvent(new PointerEvent(type,{pointerId:1,button:0,clientX:bounds.left+bounds.width/2,clientY:bounds.top+bounds.height/2}));
   check(!pixels.getImageData(50,50,1,1).data[3],"Eraser did not create transparency");
   el("brushUndo").click();check(pixels.getImageData(50,50,1,1).data[3]===255,"Brush undo failed");
@@ -730,31 +735,41 @@ app.whenReady().then(async()=>{
  // Exercise the same self-contained renderer used by a browser source.
  await loadArtwork(wc,titleProof);
  await wc.executeJavaScript(`
+  (()=>{
   document.body.style.background="#000";
   // A hidden Windows compositor can still be presenting the previous
   // frame after rAF. Mark each paint outside the measured artwork.
   const stamp=document.createElement("div");
   Object.assign(stamp.style,{position:"fixed",top:0,left:"48%",width:"4%",height:"2%",zIndex:"999"});
   document.body.append(stamp);
+  const sheet=document.createElement("canvas");
+  sheet.width=160;sheet.height=60;
+  const painter=sheet.getContext("2d");
+  painter.fillStyle="white";painter.fillRect(0,0,160,60);
+  painter.clearRect(56,13,48,34);
+  const alphaImage=sheet.toDataURL();
   window.proofFrame=async (red,shape,kind,area,seconds)=>{
    stamp.style.background="rgb("+red+",0,0)";
    const model=createOverlayModel();
    const original=doc.layers[0];
    const layer=shape==="arc"?{...original,y:370}:shape==="straight"?
     {...original,y:400,arc:0,stretchX:260,rotation:-12}:
+    shape==="mask"?model.layer("image",{x:160,y:240,w:1600,h:600,source:alphaImage,mask:"oval",imageFit:"fill"}):
+    shape==="typePath"?model.layer("text",{x:160,y:360,w:1600,h:360,points:[[0,8000],[5000,2000],[10000,8000]],text:"OVERLAY STUDIO",size:170,fill:"#ffffff",weight:"900"}):
     shape==="path"?model.layer("path",{x:160,y:420,w:1600,h:240,points:[[0,5000],[2500,0],[7500,10000],[10000,5000]],stroke:"#ffffff",border:48}):
     shape==="ring"?model.layer("ring",{x:160,y:240,w:1600,h:600,stroke:"#ffffff",border:55}):
     model.layer("arrow",{x:160,y:240,w:1600,h:600,fill:"#ffffff"});
    layer.effects=kind?model.normalizeEffects([{kind,area,intensity:100,color:"#ff2030"}]):[];
    renderOverlayDocument(stage,{...doc,layers:[layer]});
    await document.fonts.ready;
+   await Promise.all([...stage.querySelectorAll("img")].map(img=>img.decode()));
    for(const a of document.getAnimations()){a.pause();a.currentTime=0}
    for(const svg of stage.querySelectorAll("svg[data-suite-effect]")){
     svg.pauseAnimations();svg.setCurrentTime(seconds);
    }
    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   };
-  void 0;
+  })();
  `);
  let red=0;
  const captureEffect=async (...args)=>{
@@ -769,7 +784,7 @@ app.whenReady().then(async()=>{
   throw Error("Missing compositor frame "+args);
  };
  const failures=[];
- for(const shape of ["arc","straight","arrow","path","ring"]){
+ for(const shape of ["arc","straight","arrow","path","ring","mask","typePath"]){
   const plain=await captureEffect(shape,null,null,0);
   let left=640,right=0;
   for(let k=0;k<plain.length;k+=4)if(plain[k+1]>150){
@@ -803,8 +818,8 @@ app.whenReady().then(async()=>{
  }
  // A bright rectangle crossing the clear center would pass a simple
  // "both edges changed" comparison. Sample the hole at peak brightness.
- for(const kind of ["wipe","shimmer"]){
-  const pixels=await captureEffect("ring",kind,"auto",1.25);
+ for(const shape of ["mask","ring"])for(const kind of ["wipe","shimmer"]){
+  const pixels=await captureEffect(shape,kind,"auto",1.25);
   for(let y=150;y<210;y+=5)for(let x=305;x<335;x+=5){
    const i=(y*640+x)*4;
    assert(Math.max(pixels[i],pixels[i+1],pixels[i+2])<15,kind+" painted the transparent opening");

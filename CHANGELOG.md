@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use pen pressure in Retouch to vary the brush or eraser diameter. Freehand drawing keeps intermediate pointer samples. Retouch preserves PNG quality for edits up to 8 MiB when the project has room.
+
 - Neon wipe follows outer and inner edges as the light moves. Use Light sweep to highlight the surface. Double-click text to edit it in Properties.
 - Refresh lettering, selection and effect bounds after fonts finish loading.
 

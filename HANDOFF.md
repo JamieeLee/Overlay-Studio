@@ -1,6 +1,6 @@
 # Nightly handoff
 
-Nightly 52 passed Windows packaging. The following work extends its selection geometry, path editing, motion, arrangement, presets and media limits. Verify the latest commit in Actions before relying on its build. Keep QA.md open until actual results are recorded.
+Nightly 52 is the last confirmed package before this pass. The current changes include dynamic selection geometry and font reflow, Neon wipe, path editing, motion transfer, equal gaps, Halo, media limits, pen pressure in Retouch, timer seeking, live ad timing and reuse of saved media. Verify the latest commit in Actions before relying on its build. Confirm the Windows job reports all seven effects and all four placements for arc, straight, arrow, path, ring, mask and typePath. See QA.md for remaining physical checks. Keep QA.md open until actual results are recorded.
 
 ## Continuing editor work
 
