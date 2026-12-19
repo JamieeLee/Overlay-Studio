@@ -134,6 +134,10 @@ for(const key of ['chatpulse','chatfrost','chatvolt']){
  const before=shown;
  receive({duration_seconds:30,started_at:new Date(Date.now()-60000).toISOString()},"ad");
  timeout.fn();assert.equal(shown,before);
+ scene.layers.splice(0,1,M.layer("text",{text:"Break · {amount}"}));
+ receive({duration_seconds:120,started_at:new Date(Date.now()-10000).toISOString()},"ad");
+ assert(timeout.ms>108000&&timeout.ms<=110001);
+ assert.equal(shown.layers[0].text,"Break · 120");
 }
 
 // Continuous design previews bypass the timed queue and restore on stop or loss.
@@ -161,5 +165,8 @@ for(const key of ['chatpulse','chatfrost','chatvolt']){
  send({stop:true});assert.equal(pending.size,0);assert.equal(frames.at(-1),saved);
  send({design,revision:2});assert.equal(pending.get(serial).delay,20000);
  pending.get(serial).fn();assert.equal(frames.at(-1),saved);
+ handlers.OverlayStudioPreview({detail:{target:saved.sourceId,design}});
+ assert.equal(frames.at(-1).layers[0].source,saved.layers[0].source);
+ assert.equal(frames.at(-1).layers[0].x,40);
  console.log("OBS design targeting, media reuse, lease, stop and recovery passed.");
 }

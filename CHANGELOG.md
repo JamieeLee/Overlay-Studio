@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Scrub a standalone timer or motion cycle without adding keyframes. Preview up to the first minute when no keyframes are set.
+- One-click OBS tests can reuse unchanged media in matching HTML saved with this build. Live layered ads follow the remaining Twitch break duration.
+
 - Selection handles follow straight lettering, Bézier curves and extending component parts. Timers measure the new lettering when their display changes.
 - Use Arrange to equalize horizontal or vertical gaps. Reverse a path with its handles, or open and close a text path.
 - Copy motion between layers, try Rise, Bounce and Swing or start an event with the Halo preset.

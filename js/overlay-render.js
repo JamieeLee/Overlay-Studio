@@ -593,6 +593,21 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
  function stopSession(){
   clearTimeout(expiry);clearInterval(repeat);session=null;liveOrigins.clear();render(project,null,savedOrigins);
  }
+ // Resolve references only inside the matching saved event. A missing
+ // reference cancels the entire draft before playback or queue insertion.
+ function restoreMedia(draft){
+  const restore=design=>{
+   const saved=designs.find(v=>v.alert?.type===design.alert?.type);
+   const layers=design.layers.map(l=>{
+    if(!l.savedMedia)return l;
+    const original=saved?.layers.find(a=>a.id===l.id&&a.type===l.type);
+    if(draft.sourceId!==project.sourceId||!original?.source)throw Error("Refresh saved media in OBS");
+    return {...l,source:original.source};
+   });
+   return {...design,layers};
+  };
+  return model.normalize({...restore(draft),variants:(draft.variants||[]).map(restore)});
+ }
  if(!project.alert&&!still)addEventListener("OverlayStudioLive",e=>{
   try{
    const d=typeof e.detail==="string"?JSON.parse(e.detail):e.detail;
@@ -600,13 +615,7 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
    if(d.stop){if(session===d.session)stopSession();return}
    if(d.design&&(session!==d.session||revision!==d.revision)){
     if(d.design.alert||d.design.sourceId!==project.sourceId&&project.layers.length)return;
-    const layers=d.design.layers.map(l=>{
-     if(!l.savedMedia)return l;
-     const original=project.layers.find(a=>a.id===l.id&&a.type===l.type);
-     if(!original?.source)throw Error("Refresh saved media in OBS");
-     return {...l,source:original.source};
-    });
-    const design=model.normalize({...d.design,layers});
+    const design=restoreMedia(d.design);
     if(design.alert)return;
     cancelTest?.();queue.length=0;playing=false;
     if(session!==d.session)liveOrigins.clear();
@@ -636,7 +645,7 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
  }
  function enqueue(design,event,live=false){
   if(!design||queue.length>=50)return;
-  const timed=live&&design.alert?.type==="ad"&&design.layers.some(l=>l.marquee&&l.visible);
+  const timed=live&&design.alert?.type==="ad";
   const length=timed?Math.max(0,Math.min(3600,Number(event.duration_seconds)||0)):0;
   const start=length?Date.parse(event.started_at):NaN;
   const expires=length?(Number.isFinite(start)?Math.min(Date.now(),start):Date.now())+length*1000:0;
@@ -665,7 +674,7 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
   try{
    const d=typeof e.detail==="string"?JSON.parse(e.detail):e.detail;
    if(session||d?.target!==project.sourceId||!d.design)return;
-   const design=model.normalize(d.design);
+   const design=restoreMedia(d.design);
    if(design.sourceId!==project.sourceId&&project.layers.length)return;
    const batch=d.all===true?model.alertDesigns(design):[design];
    for(const item of batch)enqueue(item,alertSample(item.alert?.type));

@@ -118,8 +118,13 @@ app.whenReady().then(async()=>{
     check(Math.abs(r.left-x)<1&&Math.abs(r.top-bounds.top-256*scale)<1,phase+" incorrect text coordinates "+JSON.stringify(r)+" expected "+x+" in "+JSON.stringify(bounds));
     const target=document.elementFromPoint(x+2,r.top+r.height/2);
     check(node.contains(target)||target?.closest("[data-resize]")?.dataset.resize===node.dataset.layerId,"Text clipped inside the workspace");
-    check(node.contains(document.elementFromPoint(x+8,r.top+r.height/2)),"Text itself is not selectable");
     const face=node.firstElementChild.getBoundingClientRect(),selection=el("suiteCanvas").querySelector(".suiteSelection").getBoundingClientRect();
+    for(const fraction of [.2,.5,.8]){
+     const hit=document.elementFromPoint(face.left+face.width*fraction,face.top+face.height/2);
+     check(node.contains(hit),"Text itself is not selectable at "+fraction+" in "+phase);
+    }
+    const handle=el("suiteCanvas").querySelector('[data-side="ne"]').getBoundingClientRect();
+    check(document.elementFromPoint(handle.left+handle.width/2,handle.top+handle.height/2)?.dataset.side==="ne","Text grip inaccessible");
     check(Math.abs(selection.left-face.left)<1&&Math.abs(selection.right-face.right)<1,"Text handles must follow rendered width");
    };
    check(inset>80*scale,phase+" expected a wide viewport "+JSON.stringify(bounds));
@@ -521,6 +526,10 @@ app.whenReady().then(async()=>{
    const movieLayer=packets[0]?.data.design?.layers.find(l=>l.type==="video");
    check(movieLayer?.savedMedia&&!movieLayer.source,"Live sync retransmitted saved clip");
    el("designSyncStop").click();await new Promise(r=>setTimeout(r,200));
+   lockTop();el("suiteProjectOBS").click();await new Promise(r=>setTimeout(r,250));
+   const last=packets.at(-1);
+   check(last.event==="OverlayStudioPreview"&&last.data.design.layers.some(l=>l.type==="video"&&l.savedMedia&&!l.source),"One-click test missed the saved clip");
+   el("suiteUndo").click();
    window.obsEmit=emit;
   }
   console.log("Editor geometry verified 3 MiB WebM import, save, history and reopen");
@@ -672,6 +681,10 @@ app.whenReady().then(async()=>{
   el("suiteUndo").click();layerNames()[0].click();
   check(el("timerMode").value==="duration"&&+el("timerSeconds").value===5,"Timer undo");
   el("suiteEffectsTab").click();document.querySelector('#suiteEffectChoices [data-effect="glow"]').click();
+  check(!el("motionScrub").hidden&&+el("motionTime").max===5,"Timer-only timeline");
+  el("motionTime").value="3";el("motionTime").dispatchEvent(new Event("input"));
+  check(el("suiteCanvasSpace").lastElementChild.querySelector(".ticker").dataset.ink==="00:02","Timer-only seek");
+  el("suiteMotionStop").click();
   el("suiteMotionPreview").click();await frame();
   const clockStage=el("suiteCanvasSpace").lastElementChild;
   clockStage.seekTimers(2);

@@ -1958,7 +1958,15 @@
  function paintFrames(l){
   const locked=busy||!l||l.locked||!!selectedPart;
   if(l?.id!==frameLayer){frameLayer=l?.id;loadFrame(null)}
-  const duration=Math.max(0,...doc.layers.map(layer=>layer.motion.frames.at(-1)?.time||0));
+  // Without keyframes, make the time ruler available for standalone
+  // countdowns, entrance/exit timing and one cycle of ambient motion.
+  const framesEnd=Math.max(0,...doc.layers.map(layer=>layer.motion.frames.at(-1)?.time||0));
+  const duration=framesEnd||Math.max(0,...doc.layers.filter(layer=>layer.visible).map(layer=>{
+   const t=layer.timer,m=layer.motion;
+   const clock=t?.target?Math.max(0,Math.ceil((t.target-Date.now())/1000)):t?.seconds||0;
+   const start=m.entrance==="none"?0:m.transition;
+   return Math.min(60,Math.max(clock,m.kind==="static"?0:m.seconds,start+(m.exit!=="none"&&m.hold?m.hold+m.transition:0)));
+  }));
   for(const b of el("posePresets").children)b.disabled=locked;
   el("motionScrub").hidden=locked||!duration;
   el("motionTime").max=String(duration);
@@ -2119,7 +2127,21 @@
    const matching=target===doc.sourceId&&!dirty();
    const large=!(matching&&draft.alert)&&new Blob([JSON.stringify(draft)]).size>smallLimit;
    const savedTrigger=matching&&(draft.alert||large);
-   if(!savedTrigger&&large)
+   if(!savedTrigger&&large&&target===doc.sourceId){
+    const saved=M.restore(baseline).doc;
+    if(saved.sourceId===target){
+     const originals=M.alertDesigns(saved);
+     for(const design of [draft,...draft.variants]){
+      const original=originals.find(v=>v.alert?.type===design.alert?.type);
+      for(const l of design.layers){
+       if(l.source&&original?.layers.some(v=>v.id===l.id&&v.type===l.type&&v.source===l.source)){
+        l.source="";l.savedMedia=true;
+       }
+      }
+     }
+    }
+   }
+   if(!savedTrigger&&large&&new Blob([JSON.stringify(draft)]).size>smallLimit)
     throw Error("The unsaved preview exceeds 2 MiB. Save HTML, refresh the matching OBS source, then test that saved source.");
    result.textContent="Sending…";
    // Reuse media in the saved browser source without transmitting it again.
