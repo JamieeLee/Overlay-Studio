@@ -365,16 +365,24 @@
   }
   stage.append(selectionBox);selectionGeometry();
  }
- const textFrames=new Map();
- function paintCanvas(){
-  cancelDrawing();
-  stopMotion();renderOverlayDocument(stage,eventDesign(doc,alertSample(doc.alert?.type)),true);
-  textFrames.clear();
+ const artFrames=new Map();
+ function collectBounds(){
+
+  artFrames.clear();
   for(const node of stage.querySelectorAll(".suite-layer")){
    const l=doc.layers.find(a=>a.id===node.dataset.layerId);
    if(l)node.dataset.locked=String(l.locked);
-   if(node.artBounds&&(l?.type==="text"||node.artBounds.x||node.artBounds.y||node.artBounds.w!==1||node.artBounds.h!==1))textFrames.set(node.dataset.layerId,node.artBounds);
+   if(node.artBounds&&(l?.type==="text"||node.artBounds.x||node.artBounds.y||node.artBounds.w!==1||node.artBounds.h!==1))artFrames.set(node.dataset.layerId,node.artBounds);
   }
+ }
+ stage.onArtworkMeasured=()=>{
+  if(drag||pointDrag||drawing||testCanvas||mode!=="visual"||isMessage())return;
+  collectBounds();selectionGeometry();
+ };
+ function paintCanvas(){
+  cancelDrawing();
+  stopMotion();renderOverlayDocument(stage,eventDesign(doc,alertSample(doc.alert?.type)),true);
+  collectBounds();
   selectionBox=null;paintSelection();fit();
  }
  function button(text,cls,handler,title){const b=document.createElement("button");b.type="button";b.className=cls;b.textContent=text;b.title=title||text;b.onclick=handler;return b}
@@ -741,7 +749,7 @@
   const label=document.createElement("span");label.textContent=config.name;card.append(thumb,label);card.onclick=()=>addPreset(config.key);el("suiteComponents").append(card);
  }
  category.onchange=librarySearch.oninput=filterLibrary;
- const effectLabels={glow:"Neon glow",pulse:"Pulsing glow",fire:"Fire",electric:"Electric edge",shimmer:"Light sweep",shadow:"Drop shadow"};
+ const effectLabels={glow:"Neon glow",pulse:"Pulsing glow",fire:"Fire",electric:"Electric edge",shimmer:"Light sweep",shadow:"Drop shadow",wipe:"Neon wipe"};
  function effectList(l){return selectedPart?(l.parts?.[selectedPart]?.effects||[]):(l.effects||[])}
  function setEffects(l,list){
   if(selectedPart)return setPart(l,"effects",M.normalizeEffects(list));
@@ -1170,7 +1178,7 @@
  // Text layout remains editable. Its visible center may differ from the
  // frame center, particularly for aligned text and asymmetric paths.
  function artwork(l){
-  const b=l&&textFrames.get(l.id);
+  const b=l&&artFrames.get(l.id);
   if(!b)return l;
   const a=l.rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
   const u=(b.x+b.w/2-.5)*l.w,v=(b.y+b.h/2-.5)*l.h;
@@ -1234,7 +1242,7 @@
   for(const axis of ["x","y"]){
    const match=best[axis],value=axis==="x"?x:y;
    const mark=moving[axis][0];
-   const next=match?value+match.delta:group||textFrames.has(l.id)?value+(round(mark)-mark):round(value);
+   const next=match?value+match.delta:group||artFrames.has(l.id)?value+(round(mark)-mark):round(value);
    l[axis]=Math.max(-7680,Math.min(7680,next));
    if(match&&next===l[axis])stage.style.setProperty("--guide-"+axis,match.mark+"px");
    else stage.style.removeProperty("--guide-"+axis);
@@ -2355,7 +2363,17 @@
   pan={plain,moved:false,id:e.pointerId,x:e.clientX,y:e.clientY,startX:camera().viewX,startY:camera().viewY,startZoom:camera().zoomChoice,exact:camera().exactFrame};
   well.setPointerCapture(e.pointerId);handCursor();
  },true);
- well.addEventListener("dblclick",()=>{if(drawing?.tool==="pathTool")finishDrawing()});
+ well.addEventListener("dblclick",e=>{
+  if(drawing?.tool==="pathTool")return finishDrawing();
+  if(busy||drawing||drag||pointDrag||panTool||isMessage()||testCanvas||e.target.closest("[data-resize]"))return;
+  const l=current();
+  if(!l||l.locked||extras.size||e.target.closest("[data-layer-id]")?.dataset.layerId!==l.id)return;
+  const input=l.type==="text"?el("layerText"):partTextKeys[selectedPart]?el("suitePartText"):null;
+  if(!input)return;
+  if(dockHidden)el("suiteShowInspector").click();
+  setTab("properties");
+  input.focus();input.select();
+ });
  well.addEventListener("pointermove",e=>{
   if(drawing&&!pan){
    if(drawing.pointer===e.pointerId)addPoint(e);

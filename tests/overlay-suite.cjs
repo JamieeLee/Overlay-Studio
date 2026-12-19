@@ -83,7 +83,7 @@ console.log("Visual templates, layer ordering, validation, embedded project roun
 // Exercise the actual canvas gesture handlers without a native window.
 const pointerSource=read("js/overlay-suite.js");
 const pointerBlock=pointerSource.slice(pointerSource.indexOf("function artwork("),pointerSource.indexOf(' document.addEventListener("keydown"'));
-const gesture=new Function("M","textLayer","step","targets","textFrames=new Map()",`
+const gesture=new Function("M","textLayer","step","targets","artFrames=new Map()",`
  const extras=new Set();
  const pointLayer=null,current=()=>doc.layers[0];const selectionBox={getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})};
  const l=textLayer||M.component("camera",{x:100,y:100}),node={dataset:{layerId:l.id},style:{}},stage={style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}},dataset:{},children:[node],querySelectorAll(){return this.children},setPointerCapture(id){this.captured=id}};

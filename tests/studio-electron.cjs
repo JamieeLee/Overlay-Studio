@@ -650,6 +650,14 @@ app.whenReady().then(async()=>{
     check(b.left>=bounds.left-1&&b.right<=bounds.right+1&&b.top>=bounds.top-1&&b.bottom<=bounds.bottom+1,"Letter missed by text handles");
    }
    check(+layer().querySelector("filter").getAttribute("width")>=bounds.width/visualScale(),"Filter clips title");
+   letters[0].dispatchEvent(new MouseEvent("dblclick",{bubbles:true}));
+   check(document.activeElement===el("layerText"),"Double click did not focus title");
+   const field=el("layerText");
+   field.value="I";field.dispatchEvent(new Event("input"));
+   check(box().width<bounds.width/3,"Handles did not shrink during live typing");
+   field.value="Welcome To The";field.dispatchEvent(new Event("input"));
+   check(Math.abs(box().width-bounds.width)<1,"Handles did not follow the restored title");
+   field.dispatchEvent(new Event("change"));field.blur();
    console.log("Editor geometry verified transformed title bounds, filter and project drop");
   }
   {
@@ -723,7 +731,13 @@ app.whenReady().then(async()=>{
  await loadArtwork(wc,titleProof);
  await wc.executeJavaScript(`
   document.body.style.background="#000";
-  window.proofFrame=async (shape,kind,area,seconds)=>{
+  // A hidden Windows compositor can still be presenting the previous
+  // frame after rAF. Mark each paint outside the measured artwork.
+  const stamp=document.createElement("div");
+  Object.assign(stamp.style,{position:"fixed",top:0,left:"48%",width:"4%",height:"2%",zIndex:"999"});
+  document.body.append(stamp);
+  window.proofFrame=async (red,shape,kind,area,seconds)=>{
+   stamp.style.background="rgb("+red+",0,0)";
    const model=createOverlayModel();
    const original=doc.layers[0];
    const layer=shape==="arc"?{...original,y:370}:shape==="straight"?
@@ -742,9 +756,17 @@ app.whenReady().then(async()=>{
   };
   void 0;
  `);
+ let red=0;
  const captureEffect=async (...args)=>{
-  await wc.executeJavaScript('proofFrame(...'+JSON.stringify(args)+')');
-  return (await wc.capturePage()).resize({width:640,height:360,quality:'best'}).getBitmap();
+  red=red===220?80:220;
+  await wc.executeJavaScript('proofFrame(...'+JSON.stringify([red,...args])+')');
+  for(let attempt=0;attempt<20;attempt++){
+   const pixels=(await wc.capturePage()).resize({width:640,height:360,quality:'best'}).getBitmap();
+   const offset=(640*3+320)*4;
+   if(Math.abs(pixels[offset+2]-red)<8&&pixels[offset+1]<8)return pixels;
+   await new Promise(resolve=>setTimeout(resolve,25));
+  }
+  throw Error("Missing compositor frame "+args);
  };
  const failures=[];
  for(const shape of ["arc","straight","arrow","path","ring"]){
@@ -757,7 +779,7 @@ app.whenReady().then(async()=>{
   const kinds=require("../js/overlay-model.js").effectKinds;
   for(const kind of kinds)for(const area of ["auto","surface","outline","ambient"]){
    const changes=[0,0],lost=[0,0],total=[0,0];
-   for(const t of kind==="shimmer"?[.36,1.97]:[.84]){
+   for(const t of ["shimmer","wipe"].includes(kind)?[.36,1.97]:[.84]){
     const actual=await captureEffect(shape,kind,area,t);
     for(let k=0;k<plain.length;k+=4){
      const x=k/4%640,y=Math.floor(k/2560),pos=(x-left)/(right-left);
@@ -778,6 +800,15 @@ app.whenReady().then(async()=>{
    }
   }
   console.log("Editor geometry verified",shape,kinds.length,"effects × 4 placements at both ends");
+ }
+ // A bright rectangle crossing the clear center would pass a simple
+ // "both edges changed" comparison. Sample the hole at peak brightness.
+ for(const kind of ["wipe","shimmer"]){
+  const pixels=await captureEffect("ring",kind,"auto",1.25);
+  for(let y=150;y<210;y+=5)for(let x=305;x<335;x+=5){
+   const i=(y*640+x)*4;
+   assert(Math.max(pixels[i],pixels[i+1],pixels[i+2])<15,kind+" painted the transparent opening");
+  }
  }
  await loadArtwork(wc,clockProof);
  assert(await wc.executeJavaScript(`(()=>{

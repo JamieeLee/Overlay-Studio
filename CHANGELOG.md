@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Neon wipe follows outer and inner edges as the light moves. Use Light sweep to highlight the surface. Double-click text to edit it in Properties.
+- Refresh lettering, selection and effect bounds after fonts finish loading.
+
 - Scrub a standalone timer or motion cycle without adding keyframes. Preview up to the first minute when no keyframes are set.
 - One-click OBS tests can reuse unchanged media in matching HTML saved with this build. Live layered ads follow the remaining Twitch break duration.
 

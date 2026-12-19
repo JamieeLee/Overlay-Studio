@@ -241,7 +241,7 @@ function createOverlayModel(){
   const [x,y]=anchor.split("-");if(!["left","center","right"].includes(x)||!["top","middle","bottom"].includes(y))return l;
   l.x=x==="left"?padding:x==="right"?width-l.w-padding:(width-l.w)/2;l.y=y==="top"?padding:y==="bottom"?height-l.h-padding:(height-l.h)/2;return l;
  }
- const effectKinds=["glow","pulse","fire","electric","shimmer","shadow"];
+ const effectKinds=["glow","pulse","fire","electric","shimmer","shadow","wipe"];
  function normalizeEffects(raw){
   if(!Array.isArray(raw))return [];
   const seen=new Set(),out=[];

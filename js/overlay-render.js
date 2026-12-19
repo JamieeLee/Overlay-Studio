@@ -20,7 +20,7 @@ function applyOverlayEffects(node,layer,effects){
  const alpha=op("ComponentTransfer",{in:"SourceAlpha",result:"inkMask"});
  make(alpha,"feFuncA",{type:"linear",slope:2,intercept:-.6});
  const back=[],front=[];
- let sweep;
+ const sweeps=[];
  node.fitEffects=(width,height,b)=>{
   const x=b?b.x*width:0,y=b?b.y*height:0,w=b?b.w*width:width,h=b?b.h*height:height;
   const padX=pad+Math.max(0,(layer.border||0)*(layer.stretchX||100)/200);
@@ -29,7 +29,7 @@ function applyOverlayEffects(node,layer,effects){
   filter.setAttribute("x",left);filter.setAttribute("y",top);
   filter.setAttribute("width",Math.max(width,x+w)+padX-left);
   filter.setAttribute("height",Math.max(height,y+h)+padY-top);
-  if(sweep){
+  for(const sweep of sweeps){
    const band=Math.max(6,w*.12);
    sweep.band.setAttribute("width",band);
    sweep.band.setAttribute("y",top);
@@ -56,13 +56,30 @@ function applyOverlayEffects(node,layer,effects){
    op("Flood",{"flood-color":color,"flood-opacity":opacity,result:"color"});
    op("Composite",{in:"color",in2:input,operator:"in",result});
   };
-  if(kind==="shimmer"){
+  if(kind==="shimmer"||kind==="wipe"){
    // Slide a narrow band across the artwork, then cut it to the actual ink.
    const w=Math.max(6,layer.w*.12);
    const band=op("Flood",{x:0,y:-pad,width:w,height:layer.h+2*pad,"flood-color":e.color,"flood-opacity":i,result:"band"});
    const move=cycle(band,"x",[-w,layer.w+w].join(";"),2.5);
    const blur=op("GaussianBlur",{in:"band",stdDeviation:w*.32,result:"shine"});
-   sweep={band,move,blur};
+   sweeps.push({band,move,blur});
+   if(kind==="wipe"){
+    // Cut the moving light down to the perimeter, including interior
+    // counters in letters and holes in masks, before adding any bloom.
+    op("Morphology",{in:"inkMask",operator:"dilate",radius:2,result:"expanded"});
+    op("Morphology",{in:"inkMask",operator:"erode",radius:3,result:"contracted"});
+    op("Composite",{in:"expanded",in2:"contracted",operator:"out",result:"rim"});
+    op("Composite",{in:"shine",in2:"rim",operator:"in",result:name});
+    op("GaussianBlur",{in:name,stdDeviation:5,result:"bloom"});
+    const gain=op("ComponentTransfer",{in:"bloom",result:name+"soft"});
+    make(gain,"feFuncA",{type:"linear",slope:2.5});
+    if(e.area){
+     place(e,name+"soft");place(e,name);
+    }else{
+     back.push(name+"soft");front.push(name);
+    }
+    continue;
+   }
    if(e.area==="ambient"){
     op("GaussianBlur",{in:"inkMask",stdDeviation:10,result:"spread"});
     op("Composite",{in:"shine",in2:"spread",operator:"in",result:name});
@@ -441,8 +458,9 @@ function renderOverlayDocument(stage,doc,editing=false,origins=new Map()){
   for(const {node,l} of items){
    if(!l.visible||l.marquee||!node.getBoundingClientRect)continue;
    if(!editing&&!node.fitEffects&&l.motion?.kind!=="scroll"&&!l.parts)continue;
-   labels.push({node,l,transform:node.style.transform});
+   labels.push({node,l,transform:node.style.transform,rotate:node.style.rotate});
    node.style.transform="none";
+   node.style.setProperty("rotate","none","important");
   }
   for(const {node,l} of labels){
    node.artBounds=measure(node,l);
@@ -451,13 +469,29 @@ function renderOverlayDocument(stage,doc,editing=false,origins=new Map()){
     if(target?.fitEffects&&target!==node)target.fitEffects(target.offsetWidth,target.offsetHeight);
    }
   }
-  for(const {node,l,transform} of labels){
+  for(const {node,l,transform,rotate} of labels){
    node.style.transform=transform;
+   node.style.setProperty("rotate",rotate);
    node.fitEffects?.(l.w,l.h,node.artBounds);
   }
  }
  const items=doc.layers.map((l,i)=>({l,node:nodes[i]}));
  measureBatch(items);
+ // Web fonts can arrive after the first layout. Rebuild just the lettering
+ // so curved advances, handles and sweep range use the resolved typeface.
+ let disposed=false;
+ if(document.fonts?.status==="loading")document.fonts.ready.then(()=>{
+  if(disposed)return;
+  const labels=items.filter(({l,node})=>l.visible&&l.type==="text"&&!l.marquee&&node.isConnected);
+  for(const {l,node} of labels){
+   const clock=clocks.find(c=>c.layer.id===l.id);
+   const text=clock?clock.text:l.text;
+   const next=renderOverlayLayer({...l,text,effects:[]},editing);
+   node.firstElementChild.replaceWith(next.firstElementChild);
+  }
+  measureBatch(labels);
+  stage.onArtworkMeasured?.();
+ });
  const groups=[],layouts=[];
  const started=Date.now(),full=doc.breakLength||doc.alert?.seconds||90,elapsed=doc.breakElapsed||0;
  const still=document.documentElement?.dataset?.suiteStill;
@@ -509,7 +543,7 @@ function renderOverlayDocument(stage,doc,editing=false,origins=new Map()){
   for(const g of groups)g.ink(full-elapsed-(Date.now()-started)/1000);
  },1000);
  if(layouts.length)stage.reflowTickers=()=>layouts.forEach(fn=>fn());
- stage.stopTickers=()=>{stage.seekTimers=null;if(clockInterval)clearInterval(clockInterval);stage.reflowTickers=null;if(timer)clearInterval(timer);for(const g of groups)g.dispose();stage.stopTickers=null};
+ stage.stopTickers=()=>{disposed=true;stage.seekTimers=null;if(clockInterval)clearInterval(clockInterval);stage.reflowTickers=null;if(timer)clearInterval(timer);for(const g of groups)g.dispose();stage.stopTickers=null};
  if(!editing&&document.documentElement?.dataset.suiteStill!=="true")nodes.forEach((node,i)=>applyOverlayMotion(node,doc.layers[i],doc));
 }
 function exportVisualOverlay(doc){
