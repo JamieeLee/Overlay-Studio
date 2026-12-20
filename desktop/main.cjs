@@ -221,6 +221,29 @@ function register(){
   if(savedSuiteFiles.size>64)savedSuiteFiles.delete(savedSuiteFiles.keys().next().value);
   return id;
  }
+ handler('workspace-archive',async text=>{
+  if(picking)return null;
+  picking=true;
+  const filters=[{name:'Overlay Studio project',extensions:['osproj']}],max=128*1024*1024;
+  try{
+   if(text===undefined){
+    const result=await dialog.showOpenDialog(win,{title:'Restore visual project',filters,properties:['openFile']});
+    if(result.canceled)return null;
+    const file=result.filePaths[0],stat=await fs.stat(file);
+    if(!file.toLowerCase().endsWith('.osproj')||!stat.isFile()||stat.size>max)throw Error('Choose a project up to 128 MiB.');
+    return await fs.readFile(file,'utf8');
+   }
+   if(typeof text!=='string'||Buffer.byteLength(text)>max)throw Error('Invalid project size.');
+   const result=await dialog.showSaveDialog(win,{title:'Back up visual project',filters,defaultPath:'Overlay Studio.osproj'});
+   if(result.canceled)return null;
+   const file=result.filePath;
+   if(!file.toLowerCase().endsWith('.osproj'))throw Error('Use an .osproj filename.');
+   const temp=file+'.'+randomUUID()+'.tmp';
+   try{await fs.writeFile(temp,text,{flag:'wx'});await fs.rename(temp,file)}
+   finally{await fs.rm(temp,{force:true})}
+   return true;
+  }finally{picking=false}
+ });
  handler('suite-open',async(media,folderId,multiple=false)=>{
   if(picking)return null;
   picking=true;

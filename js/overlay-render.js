@@ -12,7 +12,7 @@ function applyOverlayEffects(node,layer,effects){
  const id="studioFx"+(applyOverlayEffects.serial=(applyOverlayEffects.serial||0)+1);
  const svg=make(node,"svg",{width:0,height:0,"aria-hidden":"true","data-suite-effect":"true"});
  Object.assign(svg.style,{position:"absolute",pointerEvents:"none"});
- const pad=85;
+ const pad=Math.max(85,...active.map(e=>4*(e.softness||0)+20));
  const filter=make(make(svg,"defs"),"filter",{id,filterUnits:"userSpaceOnUse",x:-pad,y:-pad,width:layer.w+2*pad,height:layer.h+2*pad,"color-interpolation-filters":"sRGB"});
  const op=(tag,attrs)=>make(filter,"fe"+tag,attrs);
  // Separate the solid silhouette from the material's soft built-in shadow.
@@ -34,7 +34,7 @@ function applyOverlayEffects(node,layer,effects){
    sweep.band.setAttribute("width",band);
    sweep.band.setAttribute("y",top);
    sweep.band.setAttribute("height",filter.getAttribute("height"));
-   sweep.move.setAttribute("values",[x-band,x+w+band].join(";"));
+   sweep.move.setAttribute("values",(sweep.reverse?[x+w+band,x-band]:[x-band,x+w+band]).join(";"));
    sweep.blur.setAttribute("stdDeviation",Math.min(40,band*.32));
   }
  };
@@ -62,7 +62,7 @@ function applyOverlayEffects(node,layer,effects){
    const band=op("Flood",{x:0,y:-pad,width:w,height:layer.h+2*pad,"flood-color":e.color,"flood-opacity":i,result:"band"});
    const move=cycle(band,"x",[-w,layer.w+w].join(";"),2.5);
    const blur=op("GaussianBlur",{in:"band",stdDeviation:w*.32,result:"shine"});
-   sweeps.push({band,move,blur});
+   sweeps.push({band,move,blur,reverse:e.reverse});
    if(kind==="wipe"){
     // Cut the moving light down to the perimeter, including interior
     // counters in letters and holes in masks, before adding any bloom.
@@ -70,9 +70,10 @@ function applyOverlayEffects(node,layer,effects){
     op("Morphology",{in:"inkMask",operator:"erode",radius:3,result:"contracted"});
     op("Composite",{in:"expanded",in2:"contracted",operator:"out",result:"rim"});
     op("Composite",{in:"shine",in2:"rim",operator:"in",result:name});
-    op("GaussianBlur",{in:name,stdDeviation:5,result:"bloom"});
+    op("GaussianBlur",{in:name,stdDeviation:e.softness||5,result:"bloom"});
     const gain=op("ComponentTransfer",{in:"bloom",result:name+"soft"});
     make(gain,"feFuncA",{type:"linear",slope:2.5});
+    if(e.core)tint(name+"soft",e.core,name+"soft");
     if(e.area){
      place(e,name+"soft");place(e,name);
     }else{
@@ -97,14 +98,14 @@ function applyOverlayEffects(node,layer,effects){
    const noise=op("Turbulence",{type:"fractalNoise",baseFrequency:fire?".072 .025":".12 .12",numOctaves:2,seed:7,result:"noise"});
    cycle(noise,"baseFrequency",fire?".072 .025;.055 .045;.072 .025":".12 .12;.23 .19;.12 .12",fire?1.1:.28);
    op("DisplacementMap",{in:"lift",in2:"noise",scale:(fire?34:13)*i,xChannelSelector:"R",yChannelSelector:"G",result:"edge"});
-   op("GaussianBlur",{in:"edge",stdDeviation:fire?1.6:.65,result:"soft"});
+   op("GaussianBlur",{in:"edge",stdDeviation:e.softness||(fire?1.6:.65),result:"soft"});
    tint("soft",e.color,name,i);place(e,name);
    op("GaussianBlur",{in:"inkMask",stdDeviation:2+3*i,result:"hot"});
-   tint("hot",fire?"#ffce63":e.color,name+"core",i);place(e,name+"core");continue;
+   tint("hot",e.core||(fire?"#ffce63":e.color),name+"core",i);place(e,name+"core");continue;
   }
   const shadow=kind==="shadow";
-  const blur=op("GaussianBlur",{in:"inkMask",stdDeviation:shadow?3+9*i:3+13*i,result:"halo"});
-  if(kind==="pulse")cycle(blur,"stdDeviation",[2,5+20*i,2].join(";"),1.8);
+  const blur=op("GaussianBlur",{in:"inkMask",stdDeviation:e.softness||(shadow?3+9*i:3+13*i),result:"halo"});
+  if(kind==="pulse")cycle(blur,"stdDeviation",[2,e.softness||5+20*i,2].join(";"),1.8);
   op("Offset",{in:"halo",dx:shadow?8*i:0,dy:shadow?10*i:0,result:"shift"});
   const transfer=op("ComponentTransfer",{in:"shift",result:"boost"});
   make(transfer,"feFuncA",{type:"linear",slope:i*(shadow?1.4:3.5)});
@@ -200,6 +201,7 @@ function renderOverlayLayer(layer,editing=false){
  const node=document.createElement("div");
  node.className="suite-layer"+(editing?" suite-edit-layer":"");
  node.dataset.layerId=layer.id;
+ node.style.mixBlendMode=layer.blend||"normal";
  Object.assign(node.style,{position:"absolute",left:layer.x+"px",top:layer.y+"px",width:layer.w+"px",height:layer.h+"px",boxSizing:"border-box",transform:"rotate("+layer.rotation+"deg)",opacity:String(layer.opacity/100),display:layer.visible?"flex":"none",alignItems:"center",justifyContent:{left:"flex-start",center:"center",right:"flex-end"}[layer.align]||"center"});
  const gradient=layer.paint==="linear"?"linear-gradient("+layer.paintAngle+"deg,"+layer.fill+","+layer.endColor+")":
   layer.paint==="radial"?"radial-gradient("+layer.fill+","+layer.endColor+")":null;
@@ -208,7 +210,7 @@ function renderOverlayLayer(layer,editing=false){
  }else if(layer.type==="text"){
   // Scale the lettering independently of the layer's rotation and animation.
   const look=looks[layer.material]||looks.classic;
-  const config={textColor:layer.fill,textSize:layer.size+"px",textWeight:layer.weight,fx:{...look[2],font:layer.font,slant:layer.slant||"normal"}};
+  const config={textColor:layer.fill,textSize:layer.size+"px",textWeight:layer.weight,fx:{...look[2],...layer.finishSettings,font:layer.font,slant:layer.slant||"normal"}};
   function typeset(message,small=false){
    const line=document.createElement("span");
    if(layer.border)Object.assign(config.fx,{stroke:layer.border,outline:layer.stroke});
@@ -218,7 +220,8 @@ function renderOverlayLayer(layer,editing=false){
    Object.assign(line.style,{position:"relative",whiteSpace:"pre",display:"inline-block",maxWidth:"none",flex:"none"});
    return line;
   }
-  const arc=(layer.arc||0)*Math.PI/180;
+  const warp=layer.warp||"none",amount=(layer.strength??55)/100;
+  const arc=warp==="circle"?Math.PI*(1+amount):warp==="none"?(layer.arc||0)*Math.PI/180:0;
   let face;
   if(layer.points?.length>=2&&layer.text){
    // Use the SVG arc length to position styled graphemes along any open or closed curve.
@@ -242,23 +245,31 @@ function renderOverlayLayer(layer,editing=false){
     Object.assign(letter.style,{position:"absolute",left:p.x+"px",top:p.y+"px",transform:"translate(-50%,-50%) rotate("+Math.atan2(b.y-a.y,b.x-a.x)+"rad) scale("+ratio+")"});
     face.append(letter);
    });
-  }else if(!arc||!layer.text)face=typeset(layer.text);
+  }else if((!arc&&warp==="none")||!layer.text)face=typeset(layer.text);
   else{
    // Use advances instead of equal angles so narrow letters and spaces keep their widths.
    const chars=Array.from(new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(layer.text.replace(/\r?\n/g," ")),s=>s.segment);
    const ctx=document.createElement("canvas").getContext("2d");
    ctx.font=(layer.slant||"normal")+" "+layer.weight+" "+layer.size+"px "+cssFontFamily(layer.font);
    const widths=chars.map(c=>Math.max(1,ctx.measureText(c).width+(config.fx.tracking||0)));
-   const length=widths.reduce((a,b)=>a+b,0),radius=length/arc;
-   const width=2*radius*Math.sin(arc/2),rise=radius*(1-Math.cos(arc/2));
+   const length=widths.reduce((a,b)=>a+b,0),radius=arc?length/arc:0;
+   const width=!arc?length:arc>Math.PI?2*radius:2*radius*Math.sin(arc/2),rise=radius*(1-Math.cos(arc/2));
    face=document.createElement("span");face.className="suiteArc";
    Object.assign(face.style,{position:"relative",display:"block",flex:"none",width:width+"px",height:Math.abs(rise)+layer.size+"px"});
    let advance=0;
    chars.forEach((c,i)=>{
-    const angle=(advance+widths[i]/2)/radius-arc/2;
+    const center=advance+widths[i]/2,t=center/length;
+    const angle=(t-.5)*arc;
     advance+=widths[i];
     const place=document.createElement("span");
     Object.assign(place.style,{position:"absolute",left:width/2+radius*Math.sin(angle)+"px",top:layer.size/2+Math.max(0,-rise)+radius*(1-Math.cos(angle))+"px",transform:"translate(-50%,-50%) rotate("+angle+"rad)",display:"flex"});
+    if(!arc){
+     const wave=warp==="wave"||warp==="double",phase=t*Math.PI*(warp==="double"?4:2);
+     const bulge=Math.sin(t*Math.PI)*amount;
+     const sy=warp==="bulge"?1+bulge:warp==="pinch"?1-bulge*.75:warp==="perspective"?1+(2*t-1)*amount*.8:warp==="bubble"?1+amount*(i%2?.23:.7):1;
+     const y=wave?Math.sin(phase)*layer.size*amount:warp==="bubble"?(i%2?1:-1)*amount*layer.size*.15:0;
+     Object.assign(place.style,{left:center+"px",top:layer.size/2+y+"px",transform:"translate(-50%,-50%) scaleY("+sy+")"});
+    }
     place.append(typeset(c,true));face.append(place);
    });
   }
@@ -343,10 +354,11 @@ function applyOverlayMotion(node,l,doc,preview=false){
  const animate=(frames,options)=>{const a=node.animate(frames,options);animations.push(a);return a},duration=Math.max(500,(m.seconds||12)*1000),transition=(m.transition||.6)*1000;
  if(m.frames?.length){
   const last=Math.max(.01,m.frames.at(-1).time);
-  const frames=m.frames.map(f=>({offset:f.time/last,easing:m.easing||"linear",translate:f.x+"px "+f.y+"px",scale:String(f.scale/100),rotate:f.angle+"deg",opacity:f.opacity/100*l.opacity/100}));
+  const frames=m.frames.map(f=>({offset:f.time/last,easing:f.ease||m.easing||"linear",translate:f.x+"px "+f.y+"px",scale:String(f.scale/100),rotate:f.angle+"deg",opacity:f.opacity/100*l.opacity/100}));
   if(frames[0].offset>0)frames.unshift({offset:0,easing:m.easing||"linear",translate:"0px 0px",scale:"1",rotate:"0deg",opacity:l.opacity/100});
   if(frames.length===1)frames.push({...frames[0],offset:1});
-  animate(frames,{duration:last*1000,fill:"both",easing:"linear"});
+  const repeat=m.repeat&&!doc.alert&&!preview&&m.frames.at(-1).time>0;
+  animate(frames,{duration:last*1000,fill:"both",easing:"linear",iterations:repeat?Infinity:1,direction:repeat&&m.repeat==="alternate"?"alternate":"normal"});
   return animations;
  }
  if(m.kind==="scroll"){

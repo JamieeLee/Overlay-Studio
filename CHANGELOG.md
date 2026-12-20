@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Project folder now offers visual scenes and experimental .osproj backup and restore. Backups include embedded media and layered events. Keep external fonts, custom HTML, standalone linked ads and account configuration separately. Publish each browser source separately.
+- Use Layers → Arrange → My assets to share selected properties between layers and scenes. Editing an inherited category makes it local. Positions remain independent.
+- Double-click a layer name to rename it. Lock placement while editing text and appearance. Arrange also offers a grouped three-line title.
+- Try Wave, Double wave, Bubble, Bulge, Pinch, Perspective and Circular lettering. Adjust text finishes in Materials, customize glow softness and fire cores, or reverse a sweep.
+- Choose a blend mode for artwork within a scene. Set easing per pose and loop or alternate design keyframes in published HTML. Triggered animations remain finite.
+
 - Use pen pressure in Retouch to vary the brush or eraser diameter. Freehand drawing keeps intermediate pointer samples. Retouch preserves PNG quality for edits up to 8 MiB when the project has room.
 
 - Neon wipe follows outer and inner edges as the light moves. Use Light sweep to highlight the surface. Double-click text to edit it in Properties.

@@ -1,6 +1,7 @@
 # Repository instructions
 
 ## Development workflow
+- Review EDITOR-ROADMAP.md before implementation. Preserve the full matrix and update the affected IDs with real test evidence and outstanding limitations.
 - Make changes on `nightly` unless the maintainer explicitly approves another branch.
 - Do not merge, force-push, publish releases, change release tags or dispatch PTR/stable publishing workflows without explicit authorization.
 - Keep changes focused. Preserve existing user work, pairing credentials, OBS source paths, configuration and installation identity.

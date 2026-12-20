@@ -300,3 +300,43 @@ console.log("120 shared preview bounds covering timed layers and linked messages
  assert.equal(M.layer("image",{source:payload(M.imageBytes+1)}).source,"");
  console.log("Embedded GIF and image size boundary passed.");
 }
+
+{
+ const main=M.create(),brb=M.create("brb"),events=M.activate(M.create(),"follow",6,"private123");
+ main.layers=M.titleStack(1920,1080);
+ assert.equal(new Set(main.layers.map(a=>a.group)).size,1);
+ const origin=main.layers[0];
+ const linked=()=>M.layer("text",{x:87,y:117,w:214,inherit:{scene:main.sourceId,layer:origin.id,keys:["palette","motion","finish","typography"]}});
+ brb.layers.push(linked());events.layers.push(linked());
+ origin.fill="#123456";origin.warp="wave";origin.finishSettings={light:"#224466",glow:12};
+ origin.motion=M.normalizeMotion({repeat:"alternate",frames:[{time:0,ease:"ease-in"},{time:2,x:50}]});
+ origin.effects=M.normalizeEffects([{kind:"fire",core:"#333333",softness:11}]);
+ assert.deepEqual(M.synchronize([main,brb,events]),[]);
+ const local=brb.layers.at(-1);
+ assert.equal(local.fill,origin.fill);assert.equal(local.x,87);assert.equal(local.w,214);
+ local.inherit.keys=local.inherit.keys.filter(k=>k!=="palette");
+ origin.fill="#abcdef";local.motion.frames[0].x=48;
+ assert.equal(origin.motion.frames[0].x,0);
+ const source="data:image/png;base64,AAAA";
+ for(const d of [main,brb])d.layers.unshift(M.layer("image",{source}));
+ const text=M.projectPack([main,brb],events),data=JSON.parse(text);
+ assert.equal(data.sources.length,1);assert(!text.includes("private123"));
+ const restored=M.projectRead(text);
+ const target=restored.scenes[1].layers.at(-1);
+ assert.equal(target.fill,"#123456");assert.equal(target.motion.repeat,"alternate");
+ assert.equal(target.motion.frames[0].ease,"ease-in");
+ assert.equal(target.finishSettings.light,"#224466");assert.equal(target.effects[0].core,"#333333");
+ assert.equal(restored.collection.layers.at(-1).fill,"#abcdef");
+ assert.equal(restored.scenes[1].layers[0].source,source);
+ assert.throws(()=>M.projectPack([main,main],events));
+ assert.throws(()=>M.projectRead(text.slice(0,-2)));
+ for(const mutate of [p=>p.data.version++,p=>p.sources.length=0,p=>p.sources.push(source),p=>p.sources[0]="file:///wrong",p=>p.data.scenes[0].layers[0].source=-1]){
+  const bad=JSON.parse(text);mutate(bad);assert.throws(()=>M.projectRead(JSON.stringify(bad)));
+ }
+ for(const warp of ["wave","double","circle","perspective","bulge","pinch","bubble"]){
+  origin.warp=warp;origin.blend="screen";
+  const title=M.decode('<script type="application/json" id="twitch-overlay-project">'+M.encode(main)+'</script>').layers[1];
+  assert.equal(title.warp,warp);assert.equal(title.blend,"screen");
+ }
+ console.log("Scene links, independent overrides, portable archive, corruption rejection and typography round trips passed.");
+}

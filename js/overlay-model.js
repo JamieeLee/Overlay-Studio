@@ -106,11 +106,118 @@ function createOverlayModel(){
   return {seconds,target:Number.isSafeInteger(target)&&target>0&&target<8640000000000000?target:0,
    finish:["hide","message"].includes(value.finish)?value.finish:"zero",message:str(value.message,160)};
  }
+ function materialSettings(raw){
+  const result={};
+  for(const k of ["mid","end","light","side","outline","shadow","rimColor"])if(/^#[0-9a-f]{6}$/i.test(raw?.[k]))result[k]=raw[k];
+  for(const [k,max] of Object.entries({glow:36,depth:16,stroke:12,blur:32,rim:6,angle:360,pace:20})){
+   if(Number.isFinite(raw?.[k]))result[k]=clamp(raw[k],k==="pace"?1:0,max);
+  }
+  return result;
+ }
+ function titleStack(width,height){
+  const group=id(),size=Math.max(8,Math.floor(Math.min(width/13,height/8)));
+  return ["WELCOME","Overlay Studio","TO THE STREAM"].map((text,i)=>layer("text",{
+   text,group,name:["Top arch","Center title","Bottom bowl"][i],size:i===1?size:Math.round(size*.63),
+   x:width*.05,w:width*.9,y:height*(.1+i*.29),h:height*.22,arc:(1-i)*72,fill:i===1?"#90f3db":"#ffffff"
+  }));
+ }
+ // Shared values are copied into the destination. Published documents never
+ // need the source project. Geometry, masks, identity and locks stay local.
+ const families={
+  palette:["fill","stroke","accent","ink","endColor","paint","paintAngle"],
+  typography:["font","size","weight","slant","align","arc","warp","strength"],
+  finish:["style","material","finishSettings","effects","border","radius"],
+  motion:["motion"],
+  content:["text","subtitle","value","right","rightValue","progress","target","timer","marquee"]
+ };
+ function inheritance(raw){
+  if(!raw||!str(raw.scene,80)||!str(raw.layer,100)||!Array.isArray(raw.keys))return {};
+  const keys=Object.keys(families).filter(k=>raw.keys.includes(k));
+  return keys.length?{inherit:{scene:str(raw.scene,80),layer:str(raw.layer,100),keys}}:{};
+ }
+ function follow(target,origin,keys){
+  for(const key of keys)for(const prop of families[key]){
+   if(key==="content"&&target.type!==origin.type)continue;
+   if(prop in origin)target[prop]=structuredClone(origin[prop]);
+   else if(key==="content")delete target[prop];
+  }
+ }
+ function synchronize(docs,only){
+  const roots=new Map(),pending=[],unresolved=[];
+  for(const d of docs)for(const scene of [d,...d.variants]){
+   for(const layer of scene.layers){
+    const id=JSON.stringify([d.sourceId,layer.id]);
+    if(layer.inherit){if(!only||only===d)pending.push(layer)}
+    else roots.set(id,layer);
+   }
+  }
+  for(const layer of pending){
+   const {scene,layer:id,keys}=layer.inherit,origin=roots.get(JSON.stringify([scene,id]));
+   if(origin)follow(layer,origin,keys);
+   else unresolved.push(layer.name);
+  }
+  return unresolved;
+ }
+ function projectPack(designs,events){
+  if(!Array.isArray(designs)||!designs.length||designs.length>24)throw Error("Choose 1–24 visual scenes.");
+  const seen=new Set();
+  function clean(input,isEvent){
+   if(!input||!Array.isArray(input.layers)||!Array.isArray(input.variants)||input.variants.length>7)throw Error("Invalid project scene.");
+   const doc=normalize(input);
+   if(!input.sourceId||doc.sourceId!==input.sourceId||seen.has(doc.sourceId)||!!(doc.collection||doc.alert)!==isEvent||input.variants.length!==doc.variants.length)throw Error("Invalid or duplicate scene.");
+   seen.add(doc.sourceId);
+   for(const [i,item] of [doc,...doc.variants].entries()){
+    if(item.alert)item.alert.client="";
+    const original=i?input.variants[i-1]:input;
+    if(original.alert?.type!==item.alert?.type)throw Error("Unknown event.");
+    item.layers.forEach((l,j)=>{
+     if(l.id!==original.layers[j].id)throw Error("Duplicate or invalid layer identity.");
+     if(["image","video"].includes(l.type)&&(!l.source||l.source!==original.layers[j].source))throw Error("Missing or unsupported media in "+l.name);
+    });
+   }
+   return doc;
+  }
+  const scenes=designs.map(d=>clean(d,false)),collection=events?clean(events,true):null;
+  const docs=collection?[...scenes,collection]:scenes;
+  synchronize(docs);
+  const sources=[],index=new Map();
+  const data=JSON.stringify({format:"Overlay Studio",version:1,scenes,collection},(key,v)=>{
+   if(key!=="source"||!v)return v;
+   if(!index.has(v)){index.set(v,sources.length);sources.push(v)}
+   return index.get(v);
+  });
+  const text=JSON.stringify({data:JSON.parse(data),sources});
+  if(new TextEncoder().encode(text).length>128*1024*1024)throw Error("Backup exceeds 128 MiB.");
+  return text;
+ }
+ function projectRead(text){
+  if(typeof text!=="string"||new TextEncoder().encode(text).length>128*1024*1024)throw Error("Invalid backup size.");
+  const {data,sources}=JSON.parse(text);
+  if(!Array.isArray(sources)||sources.length>3200||data?.format!=="Overlay Studio"||data.version!==1||!Array.isArray(data.scenes)||data.scenes.length>24)throw Error("Unsupported project version.");
+  const used=new Set();
+  for(const doc of [...data.scenes,...(data.collection?[data.collection]:[])]){
+   let budget=projectBytes;
+   for(const scene of [doc,...doc.variants])for(const l of scene.layers){
+    if(l.source==="")continue;
+    const id=l.source;
+    if(!Number.isInteger(id)||id<0||typeof sources[id]!=="string"||!sources[id]||(budget-=sources[id].length)<0)throw Error("Invalid media reference or oversized scene.");
+    l.source=sources[id];used.add(id);
+   }
+  }
+  if(used.size!==sources.length)throw Error("Unreferenced media.");
+  // Reapply the allowlist before any document reaches the editor.
+  projectPack(data.scenes,data.collection);
+  const scenes=data.scenes.map(normalize),collection=data.collection?normalize(data.collection):null;
+  if(collection)for(const item of [collection,...collection.variants])if(item.alert)item.alert.client="";
+  return {scenes,collection};
+ }
  function normalizeLayer(a){
   if(!a||!types.includes(a.type))throw Error("Unknown layer type");
   const lettering=a.type==="text"?{
    stretchX:clamp(a.stretchX,1,10000,100),stretchY:clamp(a.stretchY,1,10000,100),
    ...(a.timer&&typeof a.timer==="object"&&!a.marquee?{timer:normalizeTimer(a.timer)}:{}),
+   warp:["wave","double","bubble","bulge","pinch","perspective","circle"].includes(a.warp)?a.warp:"none",
+   strength:clamp(a.strength,0,100,55),finishSettings:materialSettings(a.finishSettings),
    arc:clamp(a.arc,-180,180,0)
   }:{};
   const drawing=a.type==="path"||a.type==="text"&&a.points?.length>=2?geometryData(a):{};
@@ -119,7 +226,7 @@ function createOverlayModel(){
   const paint=a.type==="text"||shapes.includes(a.type)?{
    paint:["linear","radial"].includes(a.paint)?a.paint:"material",endColor:color(a.endColor,"#8969fb"),paintAngle:clamp(a.paintAngle,0,360,90)
   }:{};
-  return {...paint,...drawing,...media,...lettering,...(parents.length?{parents}:{}),...(a.type==="text"&&a.marquee?{marquee:messageStyle(a.marquee)}:{}),...(str(a.group,80)?{group:str(a.group,80)}:{}),id:str(a.id,100)||id(),type:a.type,name:str(a.name)||"Layer",x:clamp(a.x,-7680,7680,0),y:clamp(a.y,-7680,7680,0),w:clamp(a.w,8,7680,360),h:clamp(a.h,8,7680,160),rotation:clamp(a.rotation,-360,360,0),opacity:clamp(a.opacity,0,100,100),visible:a.visible!==false,locked:a.locked===true,fill:color(a.fill,"#24243b"),stroke:color(a.stroke,"#a970ff"),border:clamp(a.border,0,100,0),radius:clamp(a.radius,0,1000,8),text:str(a.text,500),font:str(a.font,100)||"Arial",size:clamp(a.size,8,500,64),weight:["400","700","900"].includes(a.weight)?a.weight:"700",align:["left","center","right"].includes(a.align)?a.align:"center",material:materials.includes(a.material)?a.material:"classic",source:a.type==="video"?video(a.source):image(a.source),subtitle:str(a.subtitle,160),value:str(a.value,40),target:str(a.target,40),right:str(a.right,80),rightValue:str(a.rightValue,40),accent:color(a.accent,color(a.stroke,"#a970ff")),ink:color(a.ink,"#ffffff"),style:["classic","glass","neon","gold","carbon","ice","ocean","molten","chrome","minimal"].includes(a.style)?a.style:"classic",progress:clamp(a.progress,0,100,50),layout:["standard","compact","round","wide"].includes(a.layout)?a.layout:"standard",parts:normalizeParts(a.type,a.parts),imageFit:["contain","cover","fill"].includes(a.imageFit)?a.imageFit:"contain",imageX:clamp(a.imageX,0,100,50),imageY:clamp(a.imageY,0,100,50),effects:normalizeEffects(a.effects),slant:a.slant==="italic"?"italic":"normal",motion:normalizeMotion(a.motion)};
+  return {...(["multiply","screen","overlay","darken","lighten","difference","soft-light","hard-light"].includes(a.blend)?{blend:a.blend}:{blend:"normal"}),...inheritance(a.inherit),...paint,...drawing,...media,...lettering,...(parents.length?{parents}:{}),...(a.type==="text"&&a.marquee?{marquee:messageStyle(a.marquee)}:{}),...(str(a.group,80)?{group:str(a.group,80)}:{}),id:str(a.id,100)||id(),type:a.type,name:str(a.name)||"Layer",x:clamp(a.x,-7680,7680,0),y:clamp(a.y,-7680,7680,0),w:clamp(a.w,8,7680,360),h:clamp(a.h,8,7680,160),rotation:clamp(a.rotation,-360,360,0),opacity:clamp(a.opacity,0,100,100),visible:a.visible!==false,locked:a.locked===true,fill:color(a.fill,"#24243b"),stroke:color(a.stroke,"#a970ff"),border:clamp(a.border,0,100,0),radius:clamp(a.radius,0,1000,8),text:str(a.text,500),font:str(a.font,100)||"Arial",size:clamp(a.size,8,500,64),weight:["400","700","900"].includes(a.weight)?a.weight:"700",align:["left","center","right"].includes(a.align)?a.align:"center",material:materials.includes(a.material)?a.material:"classic",source:a.type==="video"?video(a.source):image(a.source),subtitle:str(a.subtitle,160),value:str(a.value,40),target:str(a.target,40),right:str(a.right,80),rightValue:str(a.rightValue,40),accent:color(a.accent,color(a.stroke,"#a970ff")),ink:color(a.ink,"#ffffff"),style:["classic","glass","neon","gold","carbon","ice","ocean","molten","chrome","minimal"].includes(a.style)?a.style:"classic",progress:clamp(a.progress,0,100,50),layout:["standard","compact","round","wide"].includes(a.layout)?a.layout:"standard",parts:normalizeParts(a.type,a.parts),imageFit:["contain","cover","fill"].includes(a.imageFit)?a.imageFit:"contain",imageX:clamp(a.imageX,0,100,50),imageY:clamp(a.imageY,0,100,50),effects:normalizeEffects(a.effects),slant:a.slant==="italic"?"italic":"normal",motion:normalizeMotion(a.motion)};
  }
  const triggers={
   follow:["New follower","channel.follow","moderator:read:followers","followed!"],
@@ -139,7 +246,7 @@ function createOverlayModel(){
   if(Array.isArray(raw))for(const f of raw.slice(0,60)){
    if(!f)continue;
    const time=Math.round(clamp(f.time,0,60,0)*100)/100;
-   unique.set(time,{time,x:clamp(f.x,-7680,7680,0),y:clamp(f.y,-4320,4320,0),scale:clamp(f.scale,0,500,100),angle:clamp(f.angle,-1080,1080,0),opacity:clamp(f.opacity,0,100,100)});
+   unique.set(time,{time,...(["linear","ease-in","ease-out","ease-in-out","steps(1, end)"].includes(f.ease)?{ease:f.ease}:{}),x:clamp(f.x,-7680,7680,0),y:clamp(f.y,-4320,4320,0),scale:clamp(f.scale,0,500,100),angle:clamp(f.angle,-1080,1080,0),opacity:clamp(f.opacity,0,100,100)});
   }
   return [...unique.values()].sort((a,b)=>a.time-b.time);
  }
@@ -235,7 +342,7 @@ function createOverlayModel(){
  ].map(([key,category,type,name,props])=>({key,category:category==="Screens"?"Stream screens":["Frames","Labels","Widgets"].includes(category)?"Live stream":category,type,name,props,purpose:category==="Channel graphics"?"channel":category==="Social media"?"social":"stream"}));
  function preset(key,props={}){const p=catalog.find(x=>x.key===key);if(!p)throw Error("Unknown preset");return component(p.type,{...p.props,name:p.name,...props})}
  function normalizeMotion(m={}){
-  return {frames:frames(m?.frames),easing:["ease-in","ease-out","ease-in-out","steps(1, end)"].includes(m?.easing)?m.easing:"linear",kind:["static","scroll","float","sway"].includes(m?.kind)?m.kind:"static",direction:["left","right","up","down"].includes(m?.direction)?m.direction:"left",seconds:clamp(m?.seconds,.5,300,12),entrance:["none","fade","zoom"].includes(m?.entrance)?m.entrance:"none",exit:["none","fade","zoom"].includes(m?.exit)?m.exit:"none",transition:clamp(m?.transition,.1,10,.6),hold:clamp(m?.hold,0,3600,0)};
+  return {...(["loop","alternate"].includes(m?.repeat)?{repeat:m.repeat}:{}),frames:frames(m?.frames),easing:["ease-in","ease-out","ease-in-out","steps(1, end)"].includes(m?.easing)?m.easing:"linear",kind:["static","scroll","float","sway"].includes(m?.kind)?m.kind:"static",direction:["left","right","up","down"].includes(m?.direction)?m.direction:"left",seconds:clamp(m?.seconds,.5,300,12),entrance:["none","fade","zoom"].includes(m?.entrance)?m.entrance:"none",exit:["none","fade","zoom"].includes(m?.exit)?m.exit:"none",transition:clamp(m?.transition,.1,10,.6),hold:clamp(m?.hold,0,3600,0)};
  }
  function place(l,width,height,anchor,padding=0){
   const [x,y]=anchor.split("-");if(!["left","center","right"].includes(x)||!["top","middle","bottom"].includes(y))return l;
@@ -245,7 +352,10 @@ function createOverlayModel(){
  function normalizeEffects(raw){
   if(!Array.isArray(raw))return [];
   const seen=new Set(),out=[];
-  for(const e of raw){if(!e||!effectKinds.includes(e.kind)||seen.has(e.kind))continue;seen.add(e.kind);out.push({kind:e.kind,...(["surface","outline","ambient"].includes(e.area)?{area:e.area}:{}),color:color(e.color,e.kind==="fire"?"#ff762c":"#85f1d6"),intensity:clamp(e.intensity,0,100,60),speed:clamp(e.speed,10,200,100),enabled:e.enabled!==false});}
+  for(const e of raw){if(!e||!effectKinds.includes(e.kind)||seen.has(e.kind))continue;seen.add(e.kind);out.push({kind:e.kind,
+   ...(e.core&&/^#[0-9a-f]{6}$/i.test(e.core)?{core:e.core}:{}),
+   ...(Number.isFinite(e.softness)?{softness:clamp(e.softness,1,24)}:{}),
+   ...(e.reverse===true?{reverse:true}:{}),...(["surface","outline","ambient"].includes(e.area)?{area:e.area}:{}),color:color(e.color,e.kind==="fire"?"#ff762c":"#85f1d6"),intensity:clamp(e.intensity,0,100,60),speed:clamp(e.speed,10,200,100),enabled:e.enabled!==false});}
   return out;
  }
  const alertLooks=[
@@ -338,7 +448,7 @@ function createOverlayModel(){
  function move(doc,id,delta){const i=doc.layers.findIndex(l=>l.id===id),j=i+delta;if(i<0||j<0||j>=doc.layers.length)return false;const [l]=doc.layers.splice(i,1);doc.layers.splice(j,0,l);return true}
  function encode(doc){return JSON.stringify(normalize(doc)).replace(/</g,"\\u003c")}
  function decode(html){const m=html.match(/<script type="application\/json" id="twitch-overlay-project">([\s\S]*?)<\/script>/);if(!m)return null;try{return normalize(JSON.parse(m[1]))}catch{return null}}
- return {imageBytes,videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
+ return {families,follow,synchronize,projectPack,projectRead,titleStack,imageBytes,videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
 }
 const OverlayModel=createOverlayModel();
 if(typeof module!=="undefined"&&module.exports)module.exports=OverlayModel;

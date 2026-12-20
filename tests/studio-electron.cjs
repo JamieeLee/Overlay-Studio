@@ -719,6 +719,27 @@ app.whenReady().then(async()=>{
   check(groupTest.children.length===3&&!groupTest.querySelector("[data-effect-group]"),"Group reordered interleaved layer");
   proof.layers=[OverlayModel.layer("text",{x:0,y:35,w:320,h:110,text:"I",size:66,fill:"#ffffff",effects:[{kind:"fire",intensity:95,color:"#ff4500"}]})];
   const fireProof=exportVisualOverlay(proof);
+  {
+   el("titleStack").click();
+   const row=()=>el("suiteLayers").querySelector(".suiteLayerRow");
+   for(let i=0;i<2;i++)row().querySelector(".suiteLayerName").dispatchEvent(new MouseEvent("click",{detail:i+1,bubbles:true}));
+   const rename=row().querySelector("input");
+   check(rename,"Layer rename did not begin");
+   rename.value="Caption";rename.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+   check(row().textContent.includes("Caption"),"Rename did not commit");
+   row().querySelectorAll(".suiteLayerToggle")[1].click();
+   check(!el("layerText").disabled&&document.querySelector('[data-suite-prop="x"]').disabled,"Lock scope");
+   const warp=document.querySelector('[data-suite-prop="warp"]');
+   for(const kind of ["wave","double","circle","bubble","bulge","pinch","perspective"]){
+    warp.value=kind;warp.dispatchEvent(new Event("change"));await frame();
+    check(canvas.querySelectorAll(".suiteArc > span").length>=20,"Warp glyph count "+kind);
+   }
+   const aura=el("finishControls").querySelector("[data-finish=light]");
+   aura.value="#112233";aura.dispatchEvent(new Event("input"));aura.dispatchEvent(new Event("change"));
+   check(el("finishControls").querySelector("[data-finish=light]").value==="#112233","Material edit lost");
+   console.log("Editor geometry verified inline rename, lock scope, text art and finish control");
+  }
+
   return [files[0],files[2],exportVisualOverlay(sampleDoc),combined,mediaHtml,glowProof,fireProof,titleProof,clockProof];
  })()`);
  for(const [source,kind] of [[glowProof,"glow"],[fireProof,"fire"]]){
