@@ -760,6 +760,28 @@ app.whenReady().then(async()=>{
    console.log("Editor geometry verified scene switching, linking and project restore");
   }
 
+  {
+   const xml='<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 20 640 360"><g><rect x="15" y="28" width="600" height="70" fill="#789"/><text x="50" y="68" fill="#fff">Studio</text></g><circle cx="50" cy="120" r="20" fill="blue"/></svg>';
+   const art=readStudioSVG(xml,"Example",OverlayModel);
+   check(art.doc.layers.length===3&&art.doc.layers[0].x===5&&art.doc.layers[0].fill==="#778899","SVG origin or solid fill");
+   check(art.doc.layers[0].group===art.doc.layers[1].group&&art.doc.layers[2].group===undefined,"SVG grouping");
+   check(art.warnings.length&&art.doc.layers[1].text==="Studio","SVG text report");
+   const editable=OverlayModel.decode(exportVisualOverlay(art.doc));
+   check(editable.layers[1].type==="text"&&editable.layers[2].type==="ellipse","SVG editable save");
+   for(const invalid of ['<image href="external.png"/>','<foreignObject/>','<path d="M0 0"/>','<rect onclick="bad()"/>']){
+    let rejected=false;
+    try{readStudioSVG(xml.replace("</svg>",invalid+"</svg>"),"Invalid",OverlayModel)}catch{rejected=true}
+    check(rejected,"Unsupported vector feature discarded");
+   }
+   window.studioDesktop.openArtwork=async()=>({name:"Scene.svg",type:"image/svg+xml",bytes:new TextEncoder().encode(xml)});
+   await window.overlaySuite.open();
+   check(canvas.querySelectorAll(".suite-layer").length===3,"Editable SVG picker");
+   viewport.focus();el("suiteLayers").querySelector(".suiteLayerName").click();
+   viewport.focus();press("F2");const input=el("suiteLayers").querySelector("input");
+   check(input&&document.activeElement===input,"Rename shortcut");
+   press("Escape");check(!el("suiteLayers").querySelector("input"),"Rename cancel");
+   console.log("Editor geometry verified editable SVG import, conversion refusal, save and scoped commands");
+  }
   return [files[0],files[2],exportVisualOverlay(sampleDoc),combined,mediaHtml,glowProof,fireProof,titleProof,clockProof];
  })()`);
  for(const [source,kind] of [[glowProof,"glow"],[fireProof,"fire"]]){

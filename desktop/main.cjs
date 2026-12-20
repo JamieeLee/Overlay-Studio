@@ -250,7 +250,7 @@ function register(){
   try{
    const folder=(media&&mediaFolder)||(folderId&&store.get(folderId,'directory').path)||lastFolder||app.getPath('documents');
    const chosen=await dialog.showOpenDialog(win,{title:media?'Import media':'Open design',defaultPath:folder,properties:media&&multiple?['openFile','multiSelections']:['openFile'],
-    filters:[{name:media?'Artwork and video':'Overlay Studio HTML',extensions:media?Object.keys(types):['html','htm']}]});
+    filters:[{name:media?'Artwork and video':'Editable HTML or SVG',extensions:media?Object.keys(types):['html','htm','svg']}]});
    if(chosen.canceled||!chosen.filePaths?.length)return null;
    const paths=media&&multiple?chosen.filePaths:chosen.filePaths.slice(0,1);
    if(paths.length>100)throw Error('Select up to 100 files.');
@@ -258,12 +258,12 @@ function register(){
    let total=0;
    for(const file of paths){
     const ext=path.extname(file).slice(1).toLowerCase();
-    if(media?!Object.hasOwn(types,ext):!['html','htm'].includes(ext))throw Error('Unsupported file type.');
+    if(media?!Object.hasOwn(types,ext):!['html','htm','svg'].includes(ext))throw Error('Unsupported file type.');
     const stat=await store.stat(file);
     if(!stat.isFile()||(total+=stat.size)>visualLimit)throw Error('Choose up to 32 MiB at a time.');
     const bytes=await fs.readFile(file);
     if(!media&&isMarquee(bytes.toString('utf8')))throw Error('Open linked marquees from Ads to preserve pairing.');
-    items.push({name:path.basename(file),type:media?types[ext]:'text/html',bytes:new Uint8Array(bytes),id:media?null:rememberDesign(file)});
+    items.push({name:path.basename(file),type:media?types[ext]:'text/html',bytes:new Uint8Array(bytes),id:media||ext==='svg'?null:rememberDesign(file)});
    }
    if(media)mediaFolder=path.dirname(paths[0]);else lastFolder=path.dirname(paths[0]);
    return items.length===1?items[0]:items;

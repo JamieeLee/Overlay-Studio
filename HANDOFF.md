@@ -30,3 +30,5 @@ The 1.3.0 release candidate carries the application code from Nightly 48. The ma
 ## Current architectural pass
 
 Nightly 58 passed Windows packaging and Electron checks. Subsequent work extracts inspector draft transactions and project serialization into separate editor-only modules. Verify the newest SHA before distributing. Use the matrix in EDITOR-ROADMAP.md for all 41 acceptance areas. Keep the proposed layout under review. Unverified items remain open even after a green build.
+
+Nightly 59 (5d32409) passed Windows packaging and the linked project restoration fixture. The next candidate introduces command definitions and editable SVG conversion. See the further source trace, UX audit and test boundaries in EDITOR-ROADMAP.md.

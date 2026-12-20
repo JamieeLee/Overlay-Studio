@@ -660,6 +660,18 @@
  }
  async function importFile(file,openedId=null){
   if(!file||busy||drag||pan)return;
+  if(/\.svg$/i.test(file.name)){
+   if(file.size>smallLimit)return note("Editable SVG is limited to 2 MiB. Use Import media for a flattened still.");
+   busy=true;actions();
+   try{
+    const {doc:art,warnings}=readStudioSVG(await file.text(),file.name,M);
+    if(warnings.length&&!confirm(warnings.join("\n")+"\nOpen this editable conversion?"))return;
+    if((notifications?other?.dirty:dirty())&&!confirm("Replace the unsaved design with these layers?"))return;
+    busy=false;switchWorkspace("overlays");loadState(stateFor(art));
+    note("Opened "+art.layers.length+" SVG layers. Save as editable HTML to keep changes.");
+   }catch(error){note(error.message)}finally{busy=false;actions()}
+   return;
+  }
   if(!/\.html?$/i.test(file.name)||file.size>limit){note("Choose a visual project up to 32 MiB.");return}
   busy=true;actions();note("Reading HTML…");
   try{
@@ -822,7 +834,7 @@
   if(panel.hidden)return;
   controls.replaceChildren();
   const values=effects({...looks[l.material][2],...l.finishSettings});
-  for(const [key,label,max] of [["mid","Middle"],["end","End"],["light","Aura"],["glow","Glow",36],["side","Depth color"],["depth","Depth",16],["shadow","Shadow"],["blur","Softness",32],["rimColor","Rim color"],["rim","Rim",6],["outline","Outline"],["stroke","Stroke",12],["angle","Angle",360],["pace","Period",20]]){
+  for(const [key,label,max] of [["mid","Middle"],["end","End"],["light","Aura"],["glow","Glow",36],["side","Depth color"],["depth","Depth",16],["shadow","Shadow"],["opacity","Shadow opacity",100],["blur","Softness",32],["rimColor","Rim color"],["rim","Rim",6],["outline","Outline"],["stroke","Stroke",12],["angle","Angle",360],["pace","Period",20]]){
    if(["mid","end","angle"].includes(key)&&(["solid","sign","tube","spectrum"].includes(values.fill)||l.paint!=="material"))continue;
    if(key==="angle"&&values.fill!=="gradient")continue;
    if(["outline","stroke"].includes(key)&&l.border)continue;
@@ -1523,25 +1535,12 @@
   const view={"+":"canvas-in","=":"canvas-in","-":"canvas-out","0":"canvas-fit","1":"canvas-actual","2":"canvas-all","3":"canvas-selection"}[key];
   if(view){e.preventDefault();zoom(view);return}
   if(isMessage())return;
-  const shortcut={x:"layersCut",a:"layersAll",g:e.shiftKey?"layersUngroup":"layersGroup",c:"layersCopy",v:"layersPaste"}[key];
-  if(mod&&key==="v"&&!clipboard.length)return;
-  if(mod&&shortcut){e.preventDefault();el(shortcut).click();return}
-  const l=current();if(!l)return;
-  if(!mod&&key==="f2"){
-   const label=[...el("suiteLayers").querySelectorAll(".suiteLayerName")].find(b=>b.dataset.layerKey===l.id);
-   if(label){e.preventDefault();beginRename(l,label)}
+  const action=StudioCommands.match(e);
+  if(action){
+   if(layerCommand(action.id))e.preventDefault();
    return;
   }
-  if(mod&&key==="d"){e.preventDefault();el("suiteDuplicate").click();return}
-  if(l.locked||mod)return;
-  if(key==="delete"||key==="backspace"){e.preventDefault();el("suiteDelete").click();return}
-  if(selectedPart)return;
-  if(e.shiftKey&&["BracketLeft","BracketRight"].includes(e.code)){
-   e.preventDefault();el(e.code==="BracketRight"?"layersFront":"layersBack").click();return;
-  }
-  if(key==="["||key==="]"){
-   e.preventDefault();el(key==="]"?"suiteUp":"suiteDown").click();return;
-  }
+  const l=current();if(!l||l.locked||mod||selectedPart)return;
   const offset={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
   if(offset){
    e.preventDefault();
@@ -1551,6 +1550,20 @@
    change(()=>items.forEach(t=>{t.x+=offset[0]*step;t.y+=offset[1]*step}));
   }
  });
+ function layerCommand(id){
+  if(!navigable()||isMessage()||busy||drag||pan||drawing||pointDrag||typing(document.activeElement)||document.querySelector("dialog[open]"))return false;
+  const action=StudioCommands.commands.find(c=>c.id===id);
+  if(!action||id==="paste"&&!clipboard.length)return false;
+  if(id==="rename"){
+   const label=[...el("suiteLayers").querySelectorAll(".suiteLayerName")].find(b=>b.dataset.layerKey===selected);
+   if(!label)return false;
+   beginRename(current(),label);return true;
+  }
+  if(selectedPart&&["raise","lower","front","back"].includes(id))return false;
+  const button=el(action.button);
+  if(button.disabled)return false;
+  button.click();return true;
+ }
  function typing(target){
   return target?.isContentEditable||target?.matches?.("textarea,input:is([type=text],[type=number],[type=password],[type=search],[type=url],[type=email],:not([type]))");
  }
@@ -2781,5 +2794,5 @@
  function paintPropertyGroup(){const p=el("suitePropertyPage").value;if(scrubbing&&!["overview","motion"].includes(p))stopMotion();el("suiteTransformGroup").hidden=p!=="overview"&&p!=="transform";el("suiteMotionGroup").hidden=p!=="overview"&&p!=="motion";el("suiteContentGroup").hidden=p!=="overview"&&p!=="content"}el("suitePropertyPage").onchange=paintPropertyGroup;
  function paintQuickMaterials(){const l=current(),g=el("suiteQuickGallery"),q=el("suiteQuickMaterials");g.replaceChildren();const source=[...el("suiteComponentMaterials").children,...el("suiteMaterials").children].filter(b=>!b.parentElement.hidden&&!b.disabled);q.hidden=!l||!source.length;for(const card of source.slice(0,16)){const b=button(card.lastElementChild?.textContent||card.title,"alt",()=>card.click());b.dataset.selected=card.dataset.selected;const chip=document.createElement("i");const sample=card.querySelector(".suiteMaterialSample");chip.style.background=sample?.style.background||card.firstElementChild?.style.color||"#bbb";b.prepend(chip);g.append(b)}}
  el("suiteAllMaterials").onclick=()=>setTab("materials");
- window.overlaySuite={fileCommand,recordMessage,resetMessages,cancelDrawing,stopMotion,historyCommand,syncNav,workspace:switchDocument,dirty:()=>dirty()||!!other?.dirty||parkedDirty(),busy:()=>busy||!!drag,open,discard:discardAll,export:saveAll,fit,zoom,showTab:tab=>{dockHidden=false;paintDock();saveDock();setTab(tab)},toggleDock:()=>{dockHidden=!dockHidden;paintDock();saveDock()},showSaved:()=>{if(savedFile?.purpose==="stream")window.studioWorkspace?.openSettings("Source");else if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id);else note("Save a design first.")}};paint("Ready · Create or open an overlay.");
+ window.overlaySuite={layerCommand,fileCommand,recordMessage,resetMessages,cancelDrawing,stopMotion,historyCommand,syncNav,workspace:switchDocument,dirty:()=>dirty()||!!other?.dirty||parkedDirty(),busy:()=>busy||!!drag,open,discard:discardAll,export:saveAll,fit,zoom,showTab:tab=>{dockHidden=false;paintDock();saveDock();setTab(tab)},toggleDock:()=>{dockHidden=!dockHidden;paintDock();saveDock()},showSaved:()=>{if(savedFile?.purpose==="stream")window.studioWorkspace?.openSettings("Source");else if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id);else note("Save a design first.")}};paint("Ready · Create or open an overlay.");
 })();

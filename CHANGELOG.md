@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Open simple SVG artwork as editable shapes and text using Open design. Import media still creates a flattened copy. Unsupported SVG features are reported before replacing your work.
+- Rename, grouping and layer ordering commands are now available through the desktop Edit menu as well as canvas shortcuts.
+
 - Restore shows font and OBS target hints before replacing a project. Switching workspaces keeps multi-selection. Use F2 to rename, or Escape to cancel a live inspector edit.
 
 - Project folder now offers visual scenes and experimental .osproj backup and restore. Backups include embedded media and layered events. Keep external fonts, custom HTML, standalone linked ads and account configuration separately. Publish each browser source separately.

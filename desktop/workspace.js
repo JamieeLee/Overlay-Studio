@@ -190,6 +190,7 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
  el("resetWorkspace").onclick=()=>{dockWidth=350;dock="properties";collapsed=false;selectPropertyPage("overview");paintDock();window.overlaySuite?.zoom("canvas-fit");persist()};
  for(const k of ["Twitch","Files","OBS","Approval","Source"])el("setup"+k).onclick=()=>selectSetupPage(k);
  native.onCommand(cmd=>{
+  if(cmd.startsWith("layer-")){window.overlaySuite?.layerCommand(cmd.slice(6));return}
   if(cmd==="undo"||cmd==="redo"){
    if(!window.overlaySuite?.historyCommand(cmd))document.execCommand(cmd);
    return;

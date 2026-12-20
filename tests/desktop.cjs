@@ -129,3 +129,18 @@ assert.equal(renderingSummary(true,'d3d11',{webgl:'enabled'}),'Hardware accelera
 const syncfs=require('node:fs'),guardRoot=syncfs.mkdtempSync(path.join(require('node:os').tmpdir(),'studio-gpu-'));
 try{const guard=startupGuard(guardRoot);assert.equal(guard.read(),null);assert(guard.begin('vulkan'));assert.equal(guard.read(),'vulkan');guard.clear();assert.equal(guard.read(),null)}finally{syncfs.rmSync(guardRoot,{recursive:true,force:true})}
 console.log('Graphics backend migration, launch flags, recovery and detection passed.');
+
+{
+ const {match,commands:specs}=require("../js/editor-commands.js");
+ assert.equal(new Set(specs.map(c=>c.shortcut)).size,specs.length);
+ for(const spec of specs){
+  const pieces=spec.shortcut.split("+");
+  assert.equal(match({key:pieces.at(-1),metaKey:pieces.includes("CmdOrCtrl"),shiftKey:pieces.includes("Shift")})?.id,spec.id);
+ }
+ assert.equal(match({key:"z",ctrlKey:true}),undefined);
+ assert.equal(match({key:"d",ctrlKey:true,isComposing:true}),undefined);
+ const sent=[];
+ const edit=buildStudioMenu(cmd=>sent.push(cmd),()=>{})[1];
+ edit.submenu.find(item=>item.label?.startsWith("Rename layer")).click();
+ assert.deepEqual(sent,["layer-rename"]);
+}

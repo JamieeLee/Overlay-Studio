@@ -168,3 +168,11 @@ Nightly installers are distributed as GitHub Actions artifacts. Extract the inst
 MIT License. Created by Jamie Linux.
 
 Independent software; not affiliated with, endorsed by, or sponsored by Twitch or OBS Studio.
+
+### Nightly visual projects
+
+Use **Project folder → Design scenes** to keep a second scene open alongside the first. In **Layers → Arrange → My assets**, expand sharing, choose an original layer and select which properties should follow it. Insert a linked copy or link the selection. Moving a copy leaves its source in place. Edit an inherited category to make it local or use Detach. Republish changed scenes before going live.
+
+**Project folder → Portable project** backs up visual designs and the layered event collection as an experimental .osproj file. Keep paired ad files, custom HTML, installed fonts and shelf presets separately. Restore reviews target choices and font availability. Reconnect Twitch and verify OBS mappings. Save browser-source HTML for each scene separately.
+
+**Open design** can convert simple SVG shapes and single text elements into editable layers. Complex SVG documents, including arbitrary paths or transforms, require **Import media** for a flattened copy. Preserve the original vector file.

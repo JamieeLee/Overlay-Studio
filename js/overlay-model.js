@@ -109,7 +109,7 @@ function createOverlayModel(){
  function materialSettings(raw){
   const result={};
   for(const k of ["mid","end","light","side","outline","shadow","rimColor"])if(/^#[0-9a-f]{6}$/i.test(raw?.[k]))result[k]=raw[k];
-  for(const [k,max] of Object.entries({glow:36,depth:16,stroke:12,blur:32,rim:6,angle:360,pace:20})){
+  for(const [k,max] of Object.entries({glow:36,opacity:100,depth:16,stroke:12,blur:32,rim:6,angle:360,pace:20})){
    if(Number.isFinite(raw?.[k]))result[k]=clamp(raw[k],k==="pace"?1:0,max);
   }
   return result;
