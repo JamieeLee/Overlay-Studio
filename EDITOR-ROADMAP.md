@@ -148,3 +148,11 @@ A static count of Setup.html at 5d32409 found 266 buttons, 158 inputs, 65 select
 Keep panel relocation gated on mockup review. Other open work includes real command accessibility verification, optional layout profiles, undo across legacy message conversions, data-loss reports on import, automatic recovery, multi-event project merging, full media and font packaging, physical OBS testing and the post-review audit.
 
 - [Nightly 59](https://github.com/JamieeLee/Overlay-Studio/actions/runs/50687513817), 5d32409, passed Windows packaging. The Electron fixture logged scene switching, linked copy and project restoration with a simulated desktop bridge. The native IPC test used a real temporary archive with simulated file dialogs. Both leave physical Windows restore and OBS verification open.
+
+## Continuation checkpoint — Nightly 60
+
+[03c988b Windows results](https://github.com/JamieeLee/Overlay-Studio/actions/runs/50688009868) passed for candidate A01 scoped commands, A04 rename and transform lock, G02/G08 effects matrix, S01/S02 scene switching and experimental restore, F03 basic editable SVG/refusal, T04 transparent timer. Partial implementations retain all untested criteria above.
+
+**B04 P0 open — large OBS sources.** Before adding payload-heavy features trace data URL, base64, IPC, WebSocket, delivery, browser settings and host paths. Exercise creation, sync, transparent render, publish and cold standalone operation at 1/2/5/10/25/50/100 MiB. Keep original media, automatic workflows and port 4455. Separate physical local and two-PC evidence from simulation. Cross-check B01–B03 and S02.
+
+Continuation after automated B04 checks — A01/A02 shared command and gesture parity, T05 shared marquee motion, S04 safe persistence, F02 editable stack adapter. Keep remaining matrix active including upstream tests and review-gated A08 layout. Real OBS and fresh-profile restore remain release gates before DEFCON and approval.

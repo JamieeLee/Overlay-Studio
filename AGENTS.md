@@ -1,5 +1,6 @@
 # Repository instructions
 
+- Resume from EDITOR-ROADMAP.md continuation and HANDOFF.md. Record priority, dependency, implementation path, acceptance evidence, gaps and next action per ID. Preserve upstream trace and physical gates.
 ## Development workflow
 - Review EDITOR-ROADMAP.md before implementation. Preserve the full matrix and update the affected IDs with real test evidence and outstanding limitations.
 - Make changes on `nightly` unless the maintainer explicitly approves another branch.
