@@ -672,7 +672,7 @@
    }catch(error){note(error.message)}finally{busy=false;actions()}
    return;
   }
-  if(!/\.html?$/i.test(file.name)||file.size>limit){note("Choose a visual project up to 32 MiB.");return}
+  if(!/\.html?$/i.test(file.name)||file.size>limit){note("Choose a visual project up to 128 MiB.");return}
   busy=true;actions();note("Reading HTML…");
   try{
    const html=await file.text();if(!html.trim())throw Error("File is empty.");
@@ -694,7 +694,7 @@
   if(busy)return false;
   let html;try{html=source()}catch(e){note("Export failed: "+e.message);return false}
   if(!html.trim()||new Blob([html]).size>(mode==="visual"?limit:smallLimit)){
-   note(mode==="visual"?"This project exceeds 32 MiB. Remove media or choose a smaller clip.":"Choose nonempty custom HTML up to 2 MiB.");return false
+   note(mode==="visual"?"This project exceeds 128 MiB. Remove media or choose a smaller clip.":"Choose nonempty custom HTML up to 2 MiB.");return false
   }
   busy=true;paint("Exporting…");
   try{
@@ -1001,7 +1001,7 @@
   const files=[input].flat();
   if(!files.length)return;
   if(files.length+(replace?0:doc.layers.length)>100)return note("Import would exceed 100 layers.");
-  if(files.reduce((total,f)=>total+f.size,0)>limit)return note("Import up to 32 MiB at a time.");
+  if(files.reduce((total,f)=>total+f.size,0)>limit)return note("Import up to 128 MiB at a time.");
   busy=true;actions();
   const layers=[];
   try{
@@ -1013,7 +1013,7 @@
     layers.push(layer);
    }
    const candidate={...doc,layers:replace?doc.layers.map(t=>t===replace?layers[0]:t):[...doc.layers,...layers]};
-   if(new Blob([exportVisualOverlay(candidate)]).size>limit)throw Error("Import would exceed the 32 MiB project limit. Use smaller assets.");
+   if(new Blob([exportVisualOverlay(candidate)]).size>limit)throw Error("Import would exceed the 128 MiB project limit. Use smaller assets.");
    busy=false;
    change(()=>{
     doc.layers=candidate.layers;
@@ -1181,7 +1181,7 @@
    for(const key of [l.group,...(l.parents||[])])if(key&&!groups.has(key))groups.set(key,crypto.randomUUID());
    return M.layer(l.type,{...l,id:undefined,inherit:undefined,group:groups.get(l.group),parents:l.parents?.map(k=>groups.get(k)),name:l.name+" copy",x:l.x+24,y:l.y+24,locked:false});
   });
-  if(new Blob([exportVisualOverlay({...doc,layers:[...doc.layers,...copies]})]).size>limit){note("Copies would exceed the 32 MiB project limit.");return}
+  if(new Blob([exportVisualOverlay({...doc,layers:[...doc.layers,...copies]})]).size>limit){note("Copies would exceed the 128 MiB project limit.");return}
   change(()=>{
    doc.layers.push(...copies);selected=copies.at(-1).id;selectedPart="";
    extras=new Set(copies.slice(0,-1).map(l=>l.id));
@@ -2024,7 +2024,7 @@
   if(documents().some(s=>[s,...s.variants].some(v=>v.layers.some(a=>a.inherit?.scene===doc.sourceId&&a.inherit.layer===target.id)))){
    assetNote.textContent="This layer supplies other links. Detach its copies first.";return;
   }
-  if(copy&&new Blob([exportVisualOverlay({...doc,layers:[...doc.layers,target]})]).size>limit){assetNote.textContent="Copy exceeds 32 MiB.";return}
+  if(copy&&new Blob([exportVisualOverlay({...doc,layers:[...doc.layers,target]})]).size>limit){assetNote.textContent="Copy exceeds 128 MiB.";return}
   shelf.close();
   change(()=>{
    if(copy)doc.layers.push(target);
@@ -2258,7 +2258,7 @@
  const syncButton=el("designSyncToggle"),syncStop=el("designSyncStop"),choice=el("obsDesignMode");
  function stopDesign(){
   const s=liveDesign;if(!s)return;
-  liveDesign=null;clearInterval(s.timer);
+  s.cancelled=true;liveDesign=null;clearInterval(s.timer);
   syncStop.hidden=true;
   syncButton.textContent="Live sync";syncButton.title="Send edits continuously to OBS";
   el("designEndless").title="Keep the current version on screen";
@@ -2300,20 +2300,17 @@
   s.pending=true;
   try{
    const packet={session:s.id};
-   if(changed||s.retry||Date.now()-s.full>=15000){
+   if(changed||s.retry||Date.now()-s.full>=(s.media?.size?120000:15000)){
     const draft=M.restore(state);
     draft.variants=[];
     for(const l of draft.layers){
      if(!l.source)continue;
      if(s.saved.get(l.id)===l.source){l.source="";l.savedMedia=true}
     }
-    if(new Blob([JSON.stringify(draft)]).size>smallLimit){
-     stopDesign();note("Live preview exceeds 2 MiB. Save the design, refresh its matching HTML in OBS and select that source.");return;
-    }
     packet.design=draft;
     packet.revision=changed?s.revision+1:s.revision;
    }
-   await enqueueOBS(()=>s===liveDesign&&obsEmit("OverlayStudioLive",packet,s.target));
+   await enqueueOBS(()=>s===liveDesign&&obsEmit("OverlayStudioLive",packet,s.target,s));
    if(s!==liveDesign)return;
    if(!s.sent)localStorage.setItem(targetKey(),s.target===s.source?"matching":"receiver");
    if(packet.design){s.full=Date.now();s.revision=packet.revision}
@@ -2400,8 +2397,6 @@
      }
     }
    }
-   if(!savedTrigger&&large&&new Blob([JSON.stringify(draft)]).size>smallLimit)
-    throw Error("The unsaved preview exceeds 2 MiB. Save HTML, refresh the matching OBS source, then test that saved source.");
    result.textContent="Sending…";
    // Reuse media in the saved browser source without transmitting it again.
    await enqueueOBS(()=>savedTrigger
@@ -2471,6 +2466,23 @@
  handle.onkeydown=e=>{if(!["ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();dockWidth=Math.max(275,Math.min(560,dockWidth+(e.key==="ArrowLeft"?10:-10)));paintDock();saveDock()};
  el("suiteHideInspector").onclick=()=>{dockHidden=true;paintDock();saveDock()};el("suiteShowInspector").onclick=()=>{dockHidden=false;paintDock();saveDock()};
  if(typeof ResizeObserver==="function")new ResizeObserver(fit).observe(well);paintDock();
+ const addSaved=el("suiteDragQuick");
+ addSaved.title="Drag to OBS or click to add or refresh saved visual HTML in local OBS";
+ let adding=false;
+ addSaved.onclick=async()=>{
+  if(adding||busy||!savedFile)return;
+  if(mode!=="visual"||savedFile.kind!=="html"||!window.studioDesktop?.designPath)return note("Drag this file to the OBS Sources panel.");
+  if(val("host")!=="127.0.0.1")return note("Use the synchronized file on the OBS PC. Test in OBS sends edits to that source.");
+  if(dirty())return note("Save changes before adding the design. Test in OBS previews unsaved edits.");
+  adding=true;
+  try{
+   const output=doc.output,file=await window.studioDesktop.designPath(savedFile.id);
+   note(await enqueueOBS(()=>withOBSRequests(request=>{
+    if(val("host")!=="127.0.0.1")throw Error("Local OBS required.");
+    return installVisualSource(request,file,output);
+   })));
+  }catch(e){note("OBS source: "+e.message)}finally{adding=false}
+ };
  function beginDrag(e){if(!savedFile||busy){e.preventDefault();return}e.preventDefault();window.studioDesktop?.dragOverlay(savedFile.id)}
  for(const id of ["suiteDragQuick","suiteDragSaved"])el(id).ondragstart=beginDrag;
  el("suiteRevealSaved").onclick=el("suiteRevealQuick").onclick=()=>{if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id)};

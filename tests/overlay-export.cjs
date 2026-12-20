@@ -67,7 +67,7 @@ const html=(w)=>'<script type="application/json" id="twitch-overlay-project">'+J
  await writeOverlay(design,large+' ',async()=>true);
  assert.equal((await store.read(entry.id,MAX)).text,large+' ');
  assert.throws(()=>checkSize('x'.repeat(3*1024*1024)),/Custom HTML/);
- assert.throws(()=>checkSize('x'.repeat(MAX+1)),/32 MiB/);
+ assert.throws(()=>checkSize('x'.repeat(MAX+1)),/128 MiB/);
  console.log('Large visual HTML save, project folder reopen, overwrite and separate size limits passed.');
  console.log('Visual export creation, explicit replacement and unrelated-file protection passed.');
  }finally{await fs.rm(dir,{recursive:true,force:true})}})().catch(e=>{console.error(e);process.exitCode=1});

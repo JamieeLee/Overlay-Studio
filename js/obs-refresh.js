@@ -13,12 +13,14 @@ async function withOBSRequests(run){
   const finish=(err,result)=>{if(finished)return;finished=true;clearTimeout(timer);for(const p of pending.values())p.reject(err||Error('Connection closed'));pending.clear();try{ws?.close()}catch{};err?reject(err):resolve(result)};
   const send=(op,d)=>ws.send(JSON.stringify({op,d}));
   const request=(requestType,requestData={})=>new Promise((resolve,reject)=>{if(finished)return reject(Error('Connection closed'));const requestId=crypto.randomUUID();pending.set(requestId,{resolve,reject});send(6,{requestType,requestId,requestData})});
-  try{ws=new WebSocket('ws://'+host+':'+port);timer=setTimeout(()=>finish(obsConnectionError('OBS refresh timed out.')),15000);
+  // A responsive peer may need more than 15 seconds for a large transfer.
+  function progress(){clearTimeout(timer);timer=setTimeout(()=>finish(obsConnectionError('OBS refresh timed out.')),15000)}
+  try{ws=new WebSocket('ws://'+host+':'+port);progress();
    ws.onerror=()=>finish(obsConnectionError('Could not connect to OBS.'));ws.onclose=()=>finish(obsConnectionError('OBS connection closed. Check WebSocket settings.'));
    ws.onmessage=async e=>{if(finished)return;try{const {op,d}=JSON.parse(e.data);
     if(op===0&&stage===0){stage=1;const auth=d.authentication;if(!auth?.salt||!auth.challenge)throw obsConnectionError('Enable OBS WebSocket authentication.');const authentication=await digest64(await digest64(password+auth.salt)+auth.challenge);if(!finished)send(1,{rpcVersion:1,eventSubscriptions:0,authentication})}
     else if(op===2&&stage===1){stage=2;try{finish(null,await run(request))}catch(e){finish(e)}}
-    else if(op===7&&stage===2){const p=pending.get(d.requestId);if(!p)return;pending.delete(d.requestId);if(d.requestStatus?.result)p.resolve(d.responseData||{});else p.reject(Error(d.requestStatus?.comment||'OBS rejected the request.'))}
+    else if(op===7&&stage===2){const p=pending.get(d.requestId);if(!p)return;progress();pending.delete(d.requestId);if(d.requestStatus?.result)p.resolve(d.responseData||{});else p.reject(Error(d.requestStatus?.comment||'OBS rejected the request.'))}
    }catch(e){finish(e)}};
   }catch(e){finish(e)}
  });
@@ -107,4 +109,32 @@ async function refreshUpgradedRuntime(){
   const message="Renderer upgraded. OBS accepted a refresh for "+count+" matching "+(count===1?"source.":"sources.");
   refreshStatus(message);return message;
  }catch(e){const message=fallback+" "+e.message;refreshStatus(message);return message}
+}
+
+// Explicit Add action only. Never change the active program during a broadcast.
+async function installVisualSource(request,file,output){
+ if(!file||!/.+\.html?$/i.test(file))throw Error("Save a visual HTML design first.");
+ for(const op of ["GetStreamStatus","GetRecordStatus"])
+  if((await request(op)).outputActive!==false)throw Error("Stop streaming and recording before changing sources.");
+ const {inputs}=await request("GetInputList");
+ const matches=[];
+ for(const input of inputs){
+  if(![input.inputKind,input.unversionedInputKind].includes("browser_source"))continue;
+  const {inputSettings:s}=await request("GetInputSettings",{inputName:input.inputName});
+  const p=s.is_local_file?s.local_file:(/^file:\/\//i.test(s.url||"")?s.url:null);
+  if(p&&normalizedSourcePath(p)===normalizedSourcePath(file))matches.push(input.inputName);
+ }
+ if(matches.length>1)throw Error("Multiple browser sources use this file. Select the intended one in OBS.");
+ if(matches.length){
+  await request("PressInputPropertiesButton",{inputName:matches[0],propertyName:"refreshnocache"});
+  return "Refreshed "+matches[0];
+ }
+ const {currentProgramSceneName:sceneName}=await request("GetCurrentProgramScene");
+ if(!sceneName)throw Error("Select a scene in OBS.");
+ const stem=file.split(/[\\/]/).pop().replace(/\.html?$/i,"");
+ let inputName=stem,index=1;
+ while(inputs.some(v=>v.inputName===inputName))inputName=stem+" ("+(++index)+")";
+ await request("CreateInput",{sceneName,inputName,inputKind:"browser_source",sceneItemEnabled:true,
+  inputSettings:{is_local_file:true,local_file:file,width:output.width,height:output.height,shutdown:false}});
+ return "Added "+inputName+" to "+sceneName;
 }

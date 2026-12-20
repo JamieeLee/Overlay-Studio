@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('studioDesktop',Object.freeze({
  workspaceArchive:text=>call('workspace-archive',text),
  openArtwork:(media,folder,multiple)=>call('suite-open',media,folder,multiple),
  exportOverlay:(name,html,format,output,folder,id)=>call('suite-export',name,html,format,output,folder,id),
+ designPath:id=>call("design-path",id),
  dragOverlay:id=>ipcRenderer.send('studio:drag-overlay',id),
  revealOverlay:id=>call('reveal-overlay',id),
  read:id=>call('read',id),

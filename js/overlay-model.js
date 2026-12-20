@@ -7,7 +7,7 @@ function createOverlayModel(){
  const shapes=["rectangle","ellipse","line","triangle","diamond","hexagon","arrow","ring"];
  const types=["text","image","video","path",...shapes,...components];
  const materials=["classic","chrome","synth","gold","molten","aurora","comic","ice","vhs","neon","spectrum","toxic","carbon","vapor","ocean","contrast"];
- const imageBytes=8*1024*1024,videoBytes=16*1024*1024,projectBytes=32*1024*1024;
+ const imageBytes=8*1024*1024,videoBytes=16*1024*1024,projectBytes=128*1024*1024;
  function video(v){
   if(typeof v!=="string"||v.length>Math.ceil(videoBytes/3)*4+24)return "";
   const prefix=/^data:video\/(?:webm|mp4);base64,/i.exec(v)?.[0];

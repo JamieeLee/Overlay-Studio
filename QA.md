@@ -22,3 +22,6 @@ Each row remains open for manual verification. Record the build, environment, re
 | General | Check narrow and fullscreen layouts, Project folder, drag to OBS, thumbnail export, linked marquee endpoints, ads, alerts, updater indicator and What's New. Keep the current GitHub guide link until a dedicated guide is ready. |
 
 Automated coverage includes Node model and gesture tests plus Windows Electron interaction and raster tests. The picker bridge and OBS event transport are simulated in the interaction tests. Native Windows shell and live OBS checks require manual review.
+
+### B04 physical acceptance (pending)
+Repeat at 1, 2, 5, 10, 25, 50 and 100 MiB on local and two-PC OBS. Record build, host, browser plugin, file bytes, transfer time and visible result per size. Add while idle, repeat without duplicates, preserve custom names and other sources. Check transparent edges over color, masked motion and media, countdown continuity, both marquee directions and alert queue. Move a layer, replace media, pause, disconnect, recover and stop. Save, let remote files synchronize, close Studio completely and restart OBS. Compare first frame, playback and triggers. Reopen backup on clean Windows. No passing status from request acknowledgement alone.

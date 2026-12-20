@@ -1,11 +1,11 @@
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path'),{randomUUID}=require('node:crypto');
 const {isClip}=require('./overlay-media.cjs');
-const MAX=32*1024*1024;
+const MAX=128*1024*1024;
 function checkSize(html){
  if(typeof html!=="string"||!html.trim())throw Error("Choose nonempty HTML.");
  const bytes=Buffer.byteLength(html);
- if(bytes>MAX)throw Error("Visual projects are limited to 32 MiB.");
+ if(bytes>MAX)throw Error("Visual projects are limited to 128 MiB.");
  if(bytes>2*1024*1024&&!visual(html))throw Error("Custom HTML is limited to 2 MiB.");
 }
 const {assertName}=require('./file-store.cjs');

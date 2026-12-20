@@ -33,12 +33,41 @@ function flashStop(){
  stopFlashTimer=setTimeout(()=>button.setAttribute("data-flash","false"),350);
 }
 function clearOBSTest(){clearTimeout(liveTimer);clearInterval(liveHeartbeat);activeOBSTest=null;lastLiveDesign="";clearTestIndicator()}
-function obsEmit(event_name,event_data,target=imported?.id){
- if(!target)return Promise.reject(Error('Link or create a marquee before testing in OBS.'));
- return withOBSRequests(async request=>{
-  const result=await request("CallVendorRequest",{vendorName:"obs-browser",requestType:"emit_event",requestData:{event_name,event_data:{...event_data,target}}});
+// A single authenticated connection per revision. A vendor response acknowledges
+// dispatch only, never browser visibility. Keep small events compatible with old HTML.
+async function sendStudioEvent(request,name,data,target,live){
+ async function emit(event_name,body){
+  const result=await request("CallVendorRequest",{vendorName:"obs-browser",requestType:"emit_event",requestData:{event_name,event_data:{...body,target}}});
   if(result?.responseData?.success===false)throw Error("OBS browser plugin rejected the event.");
+ }
+ if(!data.design||!name.startsWith("OverlayStudio"))return emit(name,data);
+ const block=128*1024;
+ const assets=new Map(),added=[],previous=live&&!live.retry&&live.sent&&live.revision!==data.revision?live.media:null;
+ // Never mutate the editor snapshot. Repeated layers and unchanged edits use IDs.
+ const json=JSON.stringify(data,(key,value)=>{
+  if(key!=="source"||typeof value!=="string"||!value.startsWith("data:"))return value;
+  let id=assets.get(value);
+  if(!id){
+   id=previous?.get(value);
+   if(!id){id=crypto.randomUUID();added.push([id,value])}
+   assets.set(value,id);
+  }
+  return {asset:id};
  });
+ if(json.length+[...assets.keys()].reduce((n,s)=>n+s.length,0)<block&&
+    JSON.stringify(data).length<block){if(live)live.media=null;return emit(name,data)}
+ const id=crypto.randomUUID(),wire=JSON.stringify({name,json,added}),total=Math.ceil(wire.length/block);
+ let beat=Date.now();
+ for(let i=0;i<total;i++){
+  if(live?.cancelled)return;
+  if(live&&Date.now()-beat>4500){await emit(name,{session:data.session});beat=Date.now()}
+  await emit("OverlayStudioPart",{id,i,total,part:wire.slice(i*block,(i+1)*block)});
+ }
+ if(live)live.media=assets;
+}
+function obsEmit(name,data,target=imported?.id,live){
+ if(!target)return Promise.reject(Error('Link or create a marquee before testing in OBS.'));
+ return withOBSRequests(request=>sendStudioEvent(request,name,data,target,live));
 }
 function enqueueOBS(fn){const job=obsQueue.then(fn,fn);obsQueue=job.catch(()=>{});return job}
 function queueLiveOBS(force=false){

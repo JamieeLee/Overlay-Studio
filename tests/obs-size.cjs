@@ -1,0 +1,78 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),os=require('node:os'),z=require('node:zlib');
+const M=require('../js/overlay-model.js'),{writeOverlay}=require('../desktop/overlay-export.cjs');
+const read=p=>fs.readFileSync(path.join(__dirname,'../js',p+'.js'),'utf8');
+const ctx=vm.createContext({el:()=>({}),console,crypto:globalThis.crypto,clearTimeout,setTimeout,clearInterval,document:{documentElement:{dataset:{}}}});
+for(const f of ['overlay-model','source-bundle','presets','overlay-render','obs-refresh','obs-test'])vm.runInContext(read(f),ctx);
+const originalRender=ctx.renderOverlayDocument;
+const sizes=[1,2,5,10,25,50,100],MiB=1048576;
+// Valid red pixel with a private ancillary chunk to vary encoded size losslessly.
+function chunk(type,body){
+ const b=Buffer.alloc(body.length+12);b.writeUInt32BE(body.length);b.write(type,4);body.copy(b,8);
+ b.writeUInt32BE(z.crc32(b.subarray(4,-4)),b.length-4);return b;
+}
+function fixture(size){
+ const d=M.create('blank');
+ const count=Math.ceil(size/9);
+ const head=Buffer.from('00000001000000010806000000','hex');
+ const bytes=Math.floor((size*MiB-ctx.exportVisualOverlay(d).length)*.75/count)-1600;
+ for(let i=0;i<count;i++){
+  const png=Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',head),chunk('ptSt',Buffer.alloc(bytes,i)),chunk('IDAT',z.deflateSync(Buffer.from([0,255,0,0,255]))),chunk('IEND',Buffer.alloc(0))]);
+  d.layers.push(M.layer('image',{source:'data:image/png;base64,'+png.toString('base64'),x:i*10,y:0,w:100,h:100}));
+ }
+ return d;
+}
+async function publish(dir,size){
+ ctx.renderOverlayDocument=originalRender;
+ const d=fixture(size),file=path.join(dir,size+'.html'),html=ctx.exportVisualOverlay(d);
+ assert(Math.abs(Buffer.byteLength(html)/MiB-size)<.25);
+ await writeOverlay(file,html,async()=>true);
+ return file;
+}
+async function run(size,dir){
+ const file=await publish(dir,size);
+ const design=M.decode(fs.readFileSync(file,'utf8'));
+ assert(design.layers.every(l=>l.source.length>10000));
+ const requests=[],inputs=[];
+ async function obs(op,arg){
+  requests.push(op);
+  if(op==='GetInputList')return {inputs};
+  if(op==='GetInputSettings')return inputs[0];
+  if(op==='CreateInput'){assert.equal(arg.inputSettings.local_file,file);assert.equal(arg.inputSettings.is_local_file,true);assert.equal(arg.inputSettings.width,1920);inputs.push(arg)}
+  return {outputActive:false,currentProgramSceneName:'Preview'};
+ }
+ await ctx.installVisualSource(obs,file,design.output);
+ await ctx.installVisualSource(obs,file,design.output);
+ assert.equal(inputs.length,1);assert.equal(requests.at(-1),'PressInputPropertiesButton');
+ const events={},saved=M.create('blank'),live={};
+ let frame,bytes=0,drop=true;
+ ctx.addEventListener=(name,fn)=>events[name]=fn;
+ ctx.CustomEvent=class{constructor(type,{detail}){Object.assign(this,{type,detail})}};
+ ctx.dispatchEvent=e=>events[e.type](e);
+ ctx.renderOverlayDocument=(_,d)=>frame=d;
+ ctx.runStudioOutput({style:{},replaceChildren(){}},saved,M);
+ async function deliver(op,p){
+  assert.equal(op,'CallVendorRequest');
+  const raw=JSON.stringify(p);bytes+=raw.length;assert(raw.length<160000);
+  const {event_name,event_data}=JSON.parse(raw).requestData;
+  if(drop&&event_data.i===1)return;
+  events[event_name]({detail:event_data});
+ }
+ const send=revision=>ctx.sendStudioEvent(deliver,'OverlayStudioLive',{session:'test',revision,design},saved.sourceId,live);
+ if(size===2){await send(1);assert.equal(frame,saved)}
+ drop=false;await send(1);assert.equal(frame.layers.at(-1).source,design.layers.at(-1).source);
+ live.sent=true;live.revision=1;bytes=0;design.layers[0].x=321;
+ await send(2);assert.equal(frame.layers[0].x,321);assert(bytes<100000);const editBytes=bytes;
+ events.OverlayStudioLive({detail:{target:saved.sourceId,session:'test',stop:true}});assert.equal(frame,saved);
+ if(size===5){
+  await ctx.sendStudioEvent(deliver,'OverlayStudioPreview',{design},saved.sourceId);
+  assert.equal(frame.layers[0].x,321);
+ }
+ console.log(size+' MiB published, decoded, created/refreshed and synchronized with simulated OBS. Edit bytes '+editBytes);
+}
+module.exports={sizes,publish};
+if(require.main===module)(async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'studio-size-'));
+ try{for(const size of sizes)await run(size,dir)}
+ finally{fs.rmSync(dir,{recursive:true,force:true})}
+})().catch(e=>{console.error(e);process.exitCode=1});

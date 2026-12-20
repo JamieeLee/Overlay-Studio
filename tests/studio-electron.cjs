@@ -943,6 +943,29 @@ app.whenReady().then(async()=>{
  const image=await renderRaster(thumbnail,{width:1280,height:720},'png',{BrowserWindow,session});
  assert.equal(image.readUInt32BE(16),1280);assert.equal(image.readUInt32BE(20),720);
  console.log("Curved thumbnail text, stretch, undo, HTML playback and 1280x720 PNG passed.");
- win.destroy();console.log('Workspace switching, chat, presets, removal, save-all, sequential local playback, test event, export and native PNG capture passed.');
- clearTimeout(timer);app.exit(0);
+ await wc.loadURL('about:blank');console.log('Workspace switching, chat, presets, removal, save-all, sequential local playback, test event, export and native PNG capture passed.');
+ // Load actual files in a new renderer without a Studio window or WebSocket.
+ const fs=require("node:fs/promises"),{sizes,publish}=require("./obs-size.cjs");
+ const dir=await fs.mkdtemp(path.join(require("node:os").tmpdir(),"cold-output-"));
+ try{
+  for(const size of sizes){
+   const file=await publish(dir,size);
+   const cold=new BrowserWindow({show:false,width:640,height:360,webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true}});
+   try{
+    await cold.loadFile(file);
+    const ok=await cold.webContents.executeJavaScript(`(async()=>{
+     const images=[...document.querySelectorAll("#suite-output img")];
+     await Promise.all(images.map(img=>img.decode()));
+     const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+     ctx.drawImage(images.at(-1),0,0);
+     return ctx.getImageData(0,0,1,1).data.join(",")==="255,0,0,255"&&
+      getComputedStyle(document.body).backgroundColor==="rgba(0, 0, 0, 0)"&&
+      images.every(img=>img.getBoundingClientRect().width>0);
+    })()`);
+    assert(ok,"Cold browser source failed at "+size);
+    console.log("Cold file verified",size,"MiB");
+   }finally{cold.destroy()}
+  }
+ }finally{await fs.rm(dir,{recursive:true,force:true})}
+ win.destroy();clearTimeout(timer);app.exit(0);
 }).catch(error=>{console.error(error);app.exit(1)});

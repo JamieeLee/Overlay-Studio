@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Large visual drafts now stream to updated OBS sources in pieces. Live edits reuse unchanged media. Local Add to OBS can create a saved browser source or refresh an exact match. Visual HTML supports up to 128 MiB.
 
 - Open simple SVG artwork as editable shapes and text using Open design. Import media still creates a flattened copy. Unsupported SVG features are reported before replacing your work.
 - Rename, grouping and layer ordering commands are now available through the desktop Edit menu as well as canvas shortcuts.

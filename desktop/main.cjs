@@ -260,7 +260,7 @@ function register(){
     const ext=path.extname(file).slice(1).toLowerCase();
     if(media?!Object.hasOwn(types,ext):!['html','htm','svg'].includes(ext))throw Error('Unsupported file type.');
     const stat=await store.stat(file);
-    if(!stat.isFile()||(total+=stat.size)>visualLimit)throw Error('Choose up to 32 MiB at a time.');
+    if(!stat.isFile()||(total+=stat.size)>visualLimit)throw Error('Choose up to 128 MiB at a time.');
     const bytes=await fs.readFile(file);
     if(!media&&isMarquee(bytes.toString('utf8')))throw Error('Open linked marquees from Ads to preserve pairing.');
     items.push({name:path.basename(file),type:media?types[ext]:'text/html',bytes:new Uint8Array(bytes),id:media||ext==='svg'?null:rememberDesign(file)});
@@ -304,6 +304,7 @@ function register(){
   const id=rememberDesign(output);
   return {id,name:path.basename(output),kind:format,...(size||{})};
  });
+ handler('design-path',id=>savedSuiteFiles.get(id)||null);
  handler('reveal-overlay',id=>{const file=savedSuiteFiles.get(id);if(file)shell.showItemInFolder(file)});
  ipcMain.on('studio:drag-overlay',(event,id)=>{
   if(!win||event.sender!==win.webContents)return;

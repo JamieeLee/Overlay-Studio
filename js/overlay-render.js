@@ -637,8 +637,41 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
  // returns it to disk content if Studio closes or the connection disappears.
  let session=null,expiry,cancelTest,revision,repeat;
  function stopSession(){
-  clearTimeout(expiry);clearInterval(repeat);session=null;liveOrigins.clear();render(project,null,savedOrigins);
+  clearTimeout(expiry);clearInterval(repeat);session=null;media.clear();clearParts();liveOrigins.clear();render(project,null,savedOrigins);
  }
+ // One staging buffer per receiver. No URLs, files or scripts are loaded
+ // from transport packets. Incomplete transfers never replace the live frame.
+ let incoming,discard,media=new Map();
+ function clearParts(){clearTimeout(discard);incoming=null}
+ if(!still)addEventListener("OverlayStudioPart",e=>{
+  try{
+   const d=typeof e.detail==="string"?JSON.parse(e.detail):e.detail;
+   if(d?.target!==project.sourceId)return;
+   const {id,i,total,part}=d,block=128*1024;
+   if(typeof id!=="string"||id.length>64||!Number.isInteger(total)||total<1||
+      total>Math.ceil(model.projectBytes/block)+4||typeof part!=="string"||part.length>block)return;
+   if(i===0)incoming={id,total,parts:[]};
+   if(!incoming||incoming.id!==id||incoming.total!==total||i!==incoming.parts.length)return;
+   incoming.parts.push(part);
+   clearTimeout(discard);
+   if(i+1<total){discard=setTimeout(clearParts,20000);return}
+   const wire=incoming.parts.join("");clearParts();
+   const {name,json,added}=JSON.parse(wire);
+   if(!["OverlayStudioLive","OverlayStudioPreview"].includes(name))return;
+   const supplied=new Map(added),used=new Map();
+   let bytes=json.length;
+   const detail=JSON.parse(json,(key,v)=>{
+    if(key!=="source"||!v||typeof v!=="object")return v;
+    const value=supplied.get(v.asset)??media.get(v.asset);
+    if(typeof value!=="string"||!value.startsWith("data:")||(bytes+=value.length)>model.projectBytes+block)
+     throw Error("Missing or invalid asset");
+    used.set(v.asset,value);return value;
+   });
+   if(!detail.design)return;
+   dispatchEvent(new CustomEvent(name,{detail:{...detail,target:project.sourceId}}));
+   if(name==="OverlayStudioLive"&&session===detail.session&&revision===detail.revision)media=used;
+  }catch{clearParts();console.warn("Incomplete Studio preview")}
+ });
  // Resolve references only inside the matching saved event. A missing
  // reference cancels the entire draft before playback or queue insertion.
  function restoreMedia(draft){
