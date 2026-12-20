@@ -170,3 +170,16 @@ for(const key of ['chatpulse','chatfrost','chatvolt']){
  assert.equal(frames.at(-1).layers[0].x,40);
  console.log("OBS design targeting, media reuse, lease, stop and recovery passed.");
 }
+
+{
+ const poses=M.normalizeMotion({repeat:"alternate",easing:"ease-in",frames:[{time:0,ease:"steps(1, end)"},{time:1,ease:"bad"},{time:2}]});
+ const animate=(frames,options)=>({frames,options});
+ for(const [doc,preview,loop] of [[M.create(),false,true],[M.create(),true,false],[M.create("alert-follow"),false,false]]){
+  const [track]=ctx.applyOverlayMotion({animate},M.layer("text",{motion:poses}),doc,preview);
+  assert.equal(track.frames[0].easing,"steps(1, end)");
+  assert.equal(track.frames[1].easing,"ease-in");
+  assert.equal(track.options.iterations,loop?Infinity:1);
+  assert.equal(track.options.direction,loop?"alternate":"normal");
+ }
+ console.log("Segment easing fallback and finite event vs repeating design playback passed.");
+}

@@ -9,3 +9,9 @@ The application creates local graphics and animations for streamers. Design Stud
 - js/obs-test.js serializes OBS requests. Timed alerts share a local queue. Continuous previews target a specific non-alert browser source with a renewable lease. Remember only the target preference. Require explicit activation. Stop and lease expiry restore saved content.
 
 Use [EDITOR-ROADMAP.md](EDITOR-ROADMAP.md) as the authoritative inventory and acceptance checklist. Review [the workspace proposal](workspace-review.svg) before changing panel structure.
+
+### Ownership after the scene changes
+
+- js/edit-session.js owns provisional inspector edits. A gesture has a document, layer, part, history and revision. The caller commits once on change or restores the previous snapshot on Escape. Range, color, component, effect and finish controls use the same mechanism. Pointer geometry, drawing and paired marquee history still have separate gesture handlers.
+- js/scene-project.js owns one-level property links, resolution, validation and the portable visual project schema. It depends on the normalized model. It never reads a filesystem or sends an event. js/overlay-suite.js owns open editor state and passes only visual documents and two allowlisted target choices to this service. desktop/main.cjs handles native archive dialogs and temporary file replacement.
+- The renderer serializes resolved values. Neither editor-only module is required for playback. A published scene is a snapshot. Republish dependent scenes to distribute edits to the stream PC. The archive deliberately excludes OBS connection settings, passwords, Twitch pairing and arbitrary code.

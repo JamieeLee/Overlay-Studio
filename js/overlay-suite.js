@@ -38,7 +38,20 @@
   for(const id of ["startThumbnail","suiteNew","suiteOpen","suiteMode","suiteTemplate","suiteAddImage"])el(id).disabled=busy;for(const card of el("suiteComponents").children)card.disabled=busy;
   field.readOnly=busy;paintHistory();
  }
- function remember(){undo.push(M.snapshot(doc));if(undo.length>25)undo.shift();redo=[]}
+ function pushUndo(before){undo.push(before);if(undo.length>25)undo.shift();redo=[]}
+ const drafts=createStudioDrafts(M,()=>({doc,target:current(),part:selectedPart,history:undo,revision:undo.at(-1)}),
+  pushUndo,previous=>{doc=previous;paint("Edit cancelled.")});
+ function remember(){drafts.flush();pushUndo(M.snapshot(doc))}
+ function liveField(input,write,message){
+  input.oninput=()=>{
+   if(busy||input.disabled||!current())return;
+   drafts.begin(input);write();paintCanvas();actions();
+  };
+  input.onchange=()=>{if(drafts.finish(input))paint(message)};
+  input.addEventListener("keydown",e=>{
+   if(e.key==="Escape"&&!e.isComposing&&drafts.finish(input,true)){e.preventDefault();e.stopPropagation()}
+  });
+ }
  // The active layer drives the inspector. Additional IDs are view state, never output.
  let extras=new Set(),clipboard=[];
  function selection(){return doc.layers.filter(l=>l.id===selected||extras.has(l.id))}
@@ -53,7 +66,7 @@
   const next=old.filter(t=>!items.includes(t));
   if(remove)chooseLayers(next);else chooseLayers([...next,...items],l);
  }
- function select(id,part="",keep=false){if(testCanvas)stopMotion();if(!keep)extras.clear();selected=id;selectedPart=partsOf(current()).includes(part)?part:"";paintSelection();paintLayers();paintInspector()}
+ function select(id,part="",keep=false){drafts.flush();if(testCanvas)stopMotion();if(!keep)extras.clear();selected=id;selectedPart=partsOf(current()).includes(part)?part:"";paintSelection();paintLayers();paintInspector()}
  const gridToggle=el("suiteGrid"),gridStep=el("suiteGridStep"),snapToggle=el("suiteSnap"),alignToggle=el("suiteAlignGuides");
  const gridKey="studio.editor.grid.v1";
  try{
@@ -380,7 +393,7 @@
   collectBounds();selectionGeometry();
  };
  function paintCanvas(){
-  syncLinks();
+  project.resolve(doc,documents());
   cancelDrawing();
   stopMotion();renderOverlayDocument(stage,eventDesign(doc,alertSample(doc.alert?.type)),true);
   collectBounds();
@@ -471,6 +484,9 @@
    pickLayer(item,event);return;
   }
   lastLabel=null;
+  beginRename(item,event.currentTarget);
+ }
+ function beginRename(item,label){
   const input=document.createElement("input");
   input.type="text";input.maxLength=120;input.value=item.name;input.style.minWidth="0";
   input.setAttribute("aria-label","Rename layer");
@@ -487,7 +503,7 @@
    if(!e.isComposing&&["Enter","Escape"].includes(e.key)){e.preventDefault();finish(e.key==="Escape")}
   };
   input.onblur=()=>finish(false);
-  event.currentTarget.replaceWith(input);input.focus();input.select();
+  label.replaceWith(input);input.focus();input.select();
  }
  function paintLayers(){
   endSort();
@@ -503,6 +519,7 @@
     nameButton.style.paddingInlineStart=Math.min(36,10+item.parents.length*7)+"px";
     nameButton.textContent="↳ "+nameButton.textContent;
    }
+   nameButton.dataset.layerKey=item.id;
    nameButton.draggable=!busy&&!item.locked;
    nameButton.title=item.name+(item.locked?" · Position locked · Double-click to rename":" · Drag to reorder · Double-click to rename");
    nameButton.ondragstart=e=>{
@@ -739,11 +756,12 @@
  el("suiteResetPart").onclick=()=>{const l=current();if(l&&selectedPart)change(()=>{delete l.parts[selectedPart]},"Part restored to component defaults.")};
  el("suitePartText").onchange=()=>{const l=current(),k=partTextKeys[selectedPart];if(l&&k)change(()=>{l[k]=el("suitePartText").value.slice(0,k==="text"?500:160)},"Text updated.")};
  for(const p of partProps){
-  let before=null;const key=p.dataset.suitePartProp;
+  const key=p.dataset.suitePartProp;
   const write=()=>{const l=current();if(!l||busy||!selectedPart)return false;const value=p.type==="checkbox"?p.checked:p.type==="range"?Number(p.value):p.value;setPart(l,key,value);return true};
   if(p.type==="range"||p.type==="color"){
-   p.oninput=()=>{if(before===null)before=M.snapshot(doc);if(write()){paintCanvas();actions();for(const o of document.querySelectorAll("[data-suite-part-value]"))if(o.dataset.suitePartValue===key)o.textContent=p.value}};
-   p.onchange=()=>{if(before!==null){undo.push(before);if(undo.length>25)undo.shift();redo=[];before=null;paint("Part updated.")}};
+   liveField(p,()=>{
+    if(write())for(const o of document.querySelectorAll("[data-suite-part-value]"))if(o.dataset.suitePartValue===key)o.textContent=p.value;
+   },"Part updated.");
   }else p.onchange=()=>{const l=current();if(l&&!busy&&selectedPart)change(()=>write(),"Part updated.")};
  }
  for(const b of document.querySelectorAll("[data-arc]"))b.onclick=()=>{
@@ -764,10 +782,13 @@
   Object.assign(l,M.normalizeLayer(next));
  }
  for(const p of props){
-  let before=null;
   if(p.type==="range"||p.type==="color"||p.tagName==="TEXTAREA"||(p.tagName==="INPUT"&&["text","subtitle","value","target","right","rightValue"].includes(p.dataset.suiteProp))){
-   p.oninput=()=>{const l=current();if(!l||busy||p.disabled)return;if(before===null)before=M.snapshot(doc);propertyChange(l,p.dataset.suiteProp,p.value);paintCanvas();actions();for(const o of document.querySelectorAll("[data-suite-value]"))if(o.dataset.suiteValue===p.dataset.suiteProp)o.textContent=p.value;for(const other of props)if(other!==p&&other.dataset.suiteProp===p.dataset.suiteProp)other.value=p.value;note("Unsaved changes.")};
-   p.onchange=()=>{if(before!==null){undo.push(before);if(undo.length>25)undo.shift();redo=[];before=null;paint("Property updated.")}};
+   liveField(p,()=>{
+    propertyChange(current(),p.dataset.suiteProp,p.value);
+    for(const o of document.querySelectorAll("[data-suite-value]"))if(o.dataset.suiteValue===p.dataset.suiteProp)o.textContent=p.value;
+    for(const other of props)if(other!==p&&other.dataset.suiteProp===p.dataset.suiteProp)other.value=p.value;
+    note("Unsaved changes.");
+   },"Property updated.");
   }else p.onchange=()=>{const l=current();if(!l||busy||p.disabled)return;const k=p.dataset.suiteProp;change(()=>propertyChange(l,k,p.value))};
  }
  const category=el("suiteCategory"),librarySearch=el("suiteLibrarySearch");
@@ -802,20 +823,15 @@
   controls.replaceChildren();
   const values=effects({...looks[l.material][2],...l.finishSettings});
   for(const [key,label,max] of [["mid","Middle"],["end","End"],["light","Aura"],["glow","Glow",36],["side","Depth color"],["depth","Depth",16],["shadow","Shadow"],["blur","Softness",32],["rimColor","Rim color"],["rim","Rim",6],["outline","Outline"],["stroke","Stroke",12],["angle","Angle",360],["pace","Period",20]]){
-   if(["mid","end","angle"].includes(key)&&(values.fill==="solid"||l.paint!=="material"))continue;
+   if(["mid","end","angle"].includes(key)&&(["solid","sign","tube","spectrum"].includes(values.fill)||l.paint!=="material"))continue;
+   if(key==="angle"&&values.fill!=="gradient")continue;
    if(["outline","stroke"].includes(key)&&l.border)continue;
    if(key==="pace"&&values.finish==="none"&&values.pulse==="off"&&values.fill!=="flow")continue;
    const row=document.createElement("label"),input=document.createElement("input");
    row.textContent=label;input.type=max?"range":"color";input.disabled=busy;
    if(max){input.min=key==="pace"?1:0;input.max=max}
    input.value=values[key];input.dataset.finish=key;
-   let start;
-   input.oninput=()=>{
-    start??=M.snapshot(doc);
-    l.finishSettings[key]=max?Number(input.value):input.value;
-    paintCanvas();actions();
-   };
-   input.onchange=()=>{if(start){undo.push(start);if(undo.length>25)undo.shift();redo=[];start=null;paint("Material updated.")}};
+   liveField(input,()=>{l.finishSettings[key]=max?Number(input.value):input.value},"Material updated.");
    row.append(input);controls.append(row);
   }
   controls.append(button("Reset finish","alt",()=>change(()=>l.finishSettings={})));
@@ -844,7 +860,10 @@
    for(const [key,label,type,min,max] of [["color","Color","color"],...extra,["intensity","Intensity","range",0,100],["speed","Speed","range",10,200]]){
     if(key==="speed"&&["glow","shadow"].includes(fx.kind))continue;
     const row=document.createElement("label");row.textContent=label;const input=document.createElement("input");input.type=type;if(min!==undefined){input.min=min;input.max=max}input.value=fx[key]??fallback[key];input.disabled=!enabled;const val=document.createElement("output");val.textContent=type==="range"?input.value:"";row.append(input,val);box.append(row);
-    let before=null;input.oninput=()=>{if(!enabled)return;if(before===null)before=M.snapshot(doc);const next=effectList(l).map(e=>e.kind===fx.kind?{...e,[key]:type==="range"?Number(input.value):input.value}:e);setEffects(l,next);val.textContent=type==="range"?input.value:"";paintCanvas();actions()};input.onchange=()=>{if(before!==null){undo.push(before);if(undo.length>25)undo.shift();redo=[];before=null;paint("Effect updated.")}};
+    liveField(input,()=>{
+     const next=effectList(l).map(e=>e.kind===fx.kind?{...e,[key]:type==="range"?Number(input.value):input.value}:e);
+     setEffects(l,next);val.textContent=type==="range"?input.value:"";
+    },"Effect updated.");
    }stack.append(box);
   }
  }
@@ -1508,6 +1527,11 @@
   if(mod&&key==="v"&&!clipboard.length)return;
   if(mod&&shortcut){e.preventDefault();el(shortcut).click();return}
   const l=current();if(!l)return;
+  if(!mod&&key==="f2"){
+   const label=[...el("suiteLayers").querySelectorAll(".suiteLayerName")].find(b=>b.dataset.layerKey===l.id);
+   if(label){e.preventDefault();beginRename(l,label)}
+   return;
+  }
   if(mod&&key==="d"){e.preventDefault();el("suiteDuplicate").click();return}
   if(l.locked||mod)return;
   if(key==="delete"||key==="backspace"){e.preventDefault();el("suiteDelete").click();return}
@@ -1548,7 +1572,8 @@
  const trigger=el("alertType"),client=el("alertClient"),seconds=el("alertSeconds"),editor=el("notificationEditor"),template=el("adTemplate");
  let notifications=false,other=null;
  function capture(){
-  return {doc,mode,selected,name,newDraft,undo,redo,baseline,savedFile,selectedPart,inspectorTab,layerView,
+  drafts.flush();
+  return {doc,mode,selected,name,newDraft,undo,redo,baseline,savedFile,selectedPart,inspectorTab,layerView,multi:[...extras],
    raw:field.value,group:el("suitePropertyPage").value,status:status.textContent,dirty:dirty()};
  }
  function switchDocument(on){
@@ -1556,9 +1581,9 @@
   cancelDrawing();
   if(notifications!==on){
    stopDesign();
-   extras.clear();
    waitingForViewer=false;
    const previous=capture(),next=other;
+   extras=new Set(next?.multi||[]);
    stopMotion();notifications=on;
    if(next){
     ({doc,mode,selected,name,newDraft,undo,redo,baseline,savedFile,selectedPart,inspectorTab,layerView}=next);
@@ -1581,8 +1606,8 @@
   try{return await exportHTML()}finally{switchDocument(home)}
  }
  function discardAll(){
-  parked.length=0;
   if(busy||drag)return;
+  parked.length=0;
   if(dirty())discard();
   if(other?.dirty){const home=notifications;switchDocument(!home);discard();switchDocument(home)}
  }
@@ -1884,24 +1909,10 @@
  try{projectFolder=JSON.parse(localStorage.getItem("studio.designFolder")||"null")}catch{}
  const folders=el("projectFolderDialog"),folderList=el("folderItems");
  // Inactive scenes keep their own undo stack, selection, file handle and view.
- const parked=[],lastResolved=new WeakMap();
+ const parked=[],project=createSceneProject(M);
  const parkedDirty=()=>parked.some(s=>s.dirty);
  function documents(){
   return [doc,...parked.map(s=>s.doc),...(other?.mode==="visual"?[other.doc]:[])];
- }
- function syncLinks(){
-  const links=doc.layers.filter(l=>l.inherit);
-  if(!links.length)return;
-  // A direct edit makes only that property family local.
-  const value=(l,k)=>JSON.stringify(M.families[k].map(p=>l[p]));
-  for(const l of links){
-   const old=lastResolved.get(l);
-   if(!old)continue;
-   l.inherit.keys=l.inherit.keys.filter(k=>!old.has(k)||old.get(k)===value(l,k));
-   if(!l.inherit.keys.length)delete l.inherit;
-  }
-  M.synchronize(documents(),doc);
-  for(const l of links)if(l.inherit)lastResolved.set(l,new Map(l.inherit.keys.map(k=>[k,value(l,k)])));
  }
  function stateFor(d){
   return {doc:d,mode:"visual",selected:null,name:d.name+".html",newDraft:true,undo:[],redo:[],
@@ -1911,6 +1922,7 @@
  function loadState(state){
   stopDesign();stopMotion();cancelDrawing();extras.clear();pointLayer=null;waitingForViewer=false;
   ({doc,mode,selected,name,newDraft,undo,redo,baseline,savedFile,selectedPart,inspectorTab,layerView}=state);
+  extras=new Set(state.multi||[]);
   field.value=state.raw;el("suitePropertyPage").value=state.group;
   paint(state.status);syncNav();
  }
@@ -1942,7 +1954,7 @@
    if(!restore){
     if(mode!=="visual"||other&&other.mode!=="visual")throw Error("Save Custom HTML separately and switch to visual mode first.");
     const design=notifications?other?.doc:doc,events=notifications?doc:other?.doc;
-    const text=M.projectPack([design||M.create(),...parked.map(s=>s.doc)],events);
+    const text=project.projectPack([design||M.create(),...parked.map(s=>s.doc)],events,["design","alerts"].map(mode=>localStorage.getItem("studio.obs.target."+mode)));
     const saved=await window.studioDesktop.workspaceArchive(text);
     if(saved){
      for(const state of parked)state.dirty=false;
@@ -1952,12 +1964,16 @@
    }
    const text=await window.studioDesktop.workspaceArchive();
    if(!text)return false;
-   const {scenes,collection}=M.projectRead(text);
-   if((dirty()||other?.dirty||parked.length)&&!confirm("Replace all visual scenes and the alert collection with this backup?"))return false;
+   const {scenes,collection,report}=project.projectRead(text);
+   await refreshFontFamilies();
+   const installed=window.studioFontFamilies?.()||[];
+   const missing=report.fonts.filter(font=>!installed.some(name=>name.toLowerCase()===font.toLowerCase()));
+   const warnings=[report.unresolved.length?"Unresolved links will keep their last appearance.":"",missing.length?"Verify fonts — "+missing.join(", "):"",report.targets.length?"Previous OBS targets — "+report.targets.join(", "):""].filter(Boolean);
+   if(!confirm(["Restore "+scenes.length+" design scene(s) and "+(collection?.alert?1+collection.variants.length:0)+" event(s)?",...warnings,"This replaces all open visual scenes and events. Reconnect Twitch and remap OBS sources before publishing."].join("\n")))return false;
    const states=scenes.map(stateFor),events=collection?stateFor(collection):null;
    if(notifications){busy=false;switchWorkspace("overlays");busy=true}
    other=events;parked.splice(0,parked.length,...states.slice(1));folders.close();
-   loadState(states[0]);note("Restored. Check fonts, reconnect Twitch and choose OBS sources before publishing.");
+   busy=false;loadState(states[0]);note("Restored. Check fonts, reconnect Twitch and choose OBS sources before publishing.");
    return true;
   }catch(e){msg.textContent=e.message;note(e.message);return false}
   finally{busy=false;actions();if(restore)paintInspector()}
@@ -1999,7 +2015,7 @@
   shelf.close();
   change(()=>{
    if(copy)doc.layers.push(target);
-   selected=target.id;extras.clear();selectedPart="";lastResolved.delete(target);
+   selected=target.id;extras.clear();selectedPart="";project.relink(target);
    target.inherit={scene:d.sourceId,layer:l.id,keys};
   },"Linked properties updated.");
  }

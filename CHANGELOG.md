@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Restore shows font and OBS target hints before replacing a project. Switching workspaces keeps multi-selection. Use F2 to rename, or Escape to cancel a live inspector edit.
+
 - Project folder now offers visual scenes and experimental .osproj backup and restore. Backups include embedded media and layered events. Keep external fonts, custom HTML, standalone linked ads and account configuration separately. Publish each browser source separately.
 - Use Layers → Arrange → My assets to share selected properties between layers and scenes. Editing an inherited category makes it local. Positions remain independent.
 - Double-click a layer name to rename it. Lock placement while editing text and appearance. Arrange also offers a grouped three-line title.

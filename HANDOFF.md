@@ -26,3 +26,7 @@ The 1.3.0 release candidate carries the application code from Nightly 48. The ma
 3. Check native file picker responsiveness, live OBS and display scaling first. Consecutive group members with the same effects share a silhouette. Interleaved members and differing stacks render independently to preserve z-order. SVG imports become pixels.
 4. Preserve user work and branch history. Run python tools/build.py, npm test, python tests/nightly-notes.py and desktop syntax checks. Check Windows Electron tests and installer artifacts on the same commit.
 5. Keep the separate DEFCON audit pending maintainer review. Verify release workflow results before reporting publication. At a development pause record unfinished work and verification status here.
+
+## Current architectural pass
+
+Nightly 58 passed Windows packaging and Electron checks. Subsequent work extracts inspector draft transactions and project serialization into separate editor-only modules. Verify the newest SHA before distributing. Use the matrix in EDITOR-ROADMAP.md for all 41 acceptance areas. Keep the proposed layout under review. Unverified items remain open even after a green build.

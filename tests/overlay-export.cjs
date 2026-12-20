@@ -19,9 +19,23 @@ const html=(w)=>'<script type="application/json" id="twitch-overlay-project">'+J
  // Exercise the desktop IPC handler with the OS dialog replaced by a test double.
  const src=await fs.readFile(path.join(__dirname,'../desktop/main.cjs'),'utf8');
  const picker=src.slice(src.indexOf(' let picking=false'),src.indexOf(" handler('suite-export'"));
- const dialog={};let open;
+ const dialog={};let open,archive;
  const bind=new Function('handler','dialog','app','win','store','fs','path','randomUUID','savedSuiteFiles','isMarquee','visualLimit',picker);
- bind((name,fn)=>{if(name==='suite-open')open=fn},dialog,{getPath:()=>dir},{},store,fs,path,require('node:crypto').randomUUID,new Map(),require('../desktop/file-store.cjs').isMarquee,MAX);
+ bind((name,fn)=>{if(name==='suite-open')open=fn;if(name==='workspace-archive')archive=fn},dialog,{getPath:()=>dir},{},store,fs,path,require('node:crypto').randomUUID,new Map(),require('../desktop/file-store.cjs').isMarquee,MAX);
+ const backed=path.join(dir,"portable.osproj"),project=require("../js/scene-project.js")(M);
+ const visualScene=M.create("brb");
+ const backup=project.projectPack([visualScene],null,["matching","receiver"]);
+ dialog.showSaveDialog=async()=>({filePath:backed});
+ assert.equal(await archive(backup),true);
+ dialog.showOpenDialog=async()=>({filePaths:[backed]});
+ const clean=require("../js/scene-project.js")(M).projectRead(await archive());
+ assert.deepEqual(clean.scenes,[visualScene]);
+ assert.deepEqual(clean.report.targets,["design / matching","alerts / receiver"]);
+ dialog.showSaveDialog=async()=>({canceled:true});assert.equal(await archive(backup),null);
+ dialog.showSaveDialog=async()=>({filePath:f});await assert.rejects(archive(backup),/osproj/);
+ assert.equal(await fs.readFile(f,"utf8"),"unrelated");
+ assert.equal(await fs.readFile(backed,"utf8"),backup);
+ console.log("Visual archive native handler, clean reader, cancellation and destination checks passed.");
  for(let i=0;i<20;i++){
   let release;
   dialog.showOpenDialog=()=>new Promise(resolve=>{release=resolve});

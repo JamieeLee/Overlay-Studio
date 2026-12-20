@@ -738,6 +738,26 @@ app.whenReady().then(async()=>{
    aura.value="#112233";aura.dispatchEvent(new Event("input"));aura.dispatchEvent(new Event("change"));
    check(el("finishControls").querySelector("[data-finish=light]").value==="#112233","Material edit lost");
    console.log("Editor geometry verified inline rename, lock scope, text art and finish control");
+   let backup;
+   window.studioDesktop.workspaceArchive=async text=>text===undefined?backup:!!(backup=text);
+   window.studioDesktop.defaultFolder=async()=>({id:"mock"});
+   window.studioDesktop.list=async()=>[];
+   await el("folderOpen").onclick();
+   el("addScene").click();
+   check(!canvas.querySelector(".suite-layer"),"Blank design contains previous layers");
+   el("myAssets").click();
+   const menu=el("sharedSource");
+   menu.selectedIndex=[...menu.options].findIndex(o=>o.textContent.endsWith("/ Caption"));
+   check(menu.selectedIndex>=0,"Previous scene absent from sharing");
+   el("linkCopy").click();
+   check(canvas.querySelector(".suiteArc"),"Linked lettering was flattened");
+   await el("folderOpen").onclick();
+   check(await el("archiveSave").onclick(),"Project backup failed "+el("archiveNote").textContent);
+   check(await el("archiveLoad").onclick(),"Project restore failed "+el("archiveNote").textContent);
+   check(canvas.querySelector(".suiteArc")&&row().querySelector("button").draggable,"Restored copy cannot be edited");
+   await el("folderOpen").onclick();el("sceneList").firstElementChild.click();
+   check(row().textContent.includes("Caption"),"Lost original scene");
+   console.log("Editor geometry verified scene switching, linking and project restore");
   }
 
   return [files[0],files[2],exportVisualOverlay(sampleDoc),combined,mediaHtml,glowProof,fireProof,titleProof,clockProof];

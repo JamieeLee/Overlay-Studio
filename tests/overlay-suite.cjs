@@ -302,6 +302,7 @@ console.log("120 shared preview bounds covering timed layers and linked messages
 }
 
 {
+ const project=require("../js/scene-project.js")(M);
  const main=M.create(),brb=M.create("brb"),events=M.activate(M.create(),"follow",6,"private123");
  main.layers=M.titleStack(1920,1080);
  assert.equal(new Set(main.layers.map(a=>a.group)).size,1);
@@ -311,27 +312,34 @@ console.log("120 shared preview bounds covering timed layers and linked messages
  origin.fill="#123456";origin.warp="wave";origin.finishSettings={light:"#224466",glow:12};
  origin.motion=M.normalizeMotion({repeat:"alternate",frames:[{time:0,ease:"ease-in"},{time:2,x:50}]});
  origin.effects=M.normalizeEffects([{kind:"fire",core:"#333333",softness:11}]);
- assert.deepEqual(M.synchronize([main,brb,events]),[]);
+ assert.deepEqual(project.synchronize([main,brb,events]),[]);
  const local=brb.layers.at(-1);
+ project.resolve(brb,[main,brb]);
+ local.font="Example";
+ project.resolve(brb,[main,brb]);
+ assert(!local.inherit.keys.includes("typography"));
+ assert(local.inherit.keys.includes("palette"));
+ assert.deepEqual(project.resolve(brb,[brb]),[local.name]);
+ assert.equal(local.font,"Example");
  assert.equal(local.fill,origin.fill);assert.equal(local.x,87);assert.equal(local.w,214);
  local.inherit.keys=local.inherit.keys.filter(k=>k!=="palette");
  origin.fill="#abcdef";local.motion.frames[0].x=48;
  assert.equal(origin.motion.frames[0].x,0);
  const source="data:image/png;base64,AAAA";
  for(const d of [main,brb])d.layers.unshift(M.layer("image",{source}));
- const text=M.projectPack([main,brb],events),data=JSON.parse(text);
+ const text=project.projectPack([main,brb],events),data=JSON.parse(text);
  assert.equal(data.sources.length,1);assert(!text.includes("private123"));
- const restored=M.projectRead(text);
+ const restored=project.projectRead(text);
  const target=restored.scenes[1].layers.at(-1);
  assert.equal(target.fill,"#123456");assert.equal(target.motion.repeat,"alternate");
  assert.equal(target.motion.frames[0].ease,"ease-in");
  assert.equal(target.finishSettings.light,"#224466");assert.equal(target.effects[0].core,"#333333");
  assert.equal(restored.collection.layers.at(-1).fill,"#abcdef");
  assert.equal(restored.scenes[1].layers[0].source,source);
- assert.throws(()=>M.projectPack([main,main],events));
- assert.throws(()=>M.projectRead(text.slice(0,-2)));
+ assert.throws(()=>project.projectPack([main,main],events));
+ assert.throws(()=>project.projectRead(text.slice(0,-2)));
  for(const mutate of [p=>p.data.version++,p=>p.sources.length=0,p=>p.sources.push(source),p=>p.sources[0]="file:///wrong",p=>p.data.scenes[0].layers[0].source=-1]){
-  const bad=JSON.parse(text);mutate(bad);assert.throws(()=>M.projectRead(JSON.stringify(bad)));
+  const bad=JSON.parse(text);mutate(bad);assert.throws(()=>project.projectRead(JSON.stringify(bad)));
  }
  for(const warp of ["wave","double","circle","perspective","bulge","pinch","bubble"]){
   origin.warp=warp;origin.blend="screen";
@@ -339,4 +347,18 @@ console.log("120 shared preview bounds covering timed layers and linked messages
   assert.equal(title.warp,warp);assert.equal(title.blend,"screen");
  }
  console.log("Scene links, independent overrides, portable archive, corruption rejection and typography round trips passed.");
+}
+
+{
+ const context={doc:M.create(),history:[],target:"a",part:"",revision:0},field={};
+ const drafts=require("../js/edit-session.js")(M,()=>({...context}),before=>context.history.push(before),old=>context.doc=old);
+ for(let i=0;i<50;i++){drafts.begin(field);context.doc.width=200+i}
+ assert(drafts.finish(field));assert.equal(context.history.length,1);
+ assert.equal(M.restore(context.history[0]).width,1920);
+ drafts.begin(field);context.doc.width=900;assert(drafts.finish(field,true));assert.equal(context.doc.width,249);
+ drafts.begin(field);assert.equal(drafts.finish(field),false);
+ drafts.begin(field);context.doc.width=1000;context.revision++;assert.equal(drafts.finish(field),false);
+ drafts.begin(field);context.doc=M.create("thumbnail");assert.equal(drafts.finish(field,true),false);
+ assert.equal(context.doc.width,1280);assert.equal(context.history.length,1);
+ console.log("Inspector previews coalesce, cancel, skip no-ops and reject stale commits across documents.");
 }
