@@ -214,6 +214,7 @@ function register(){
   }
   throw Error('Too many copies. Rename or move an existing copy and retry.');
  });
+ handler('recovery',require('./recovery.cjs')(app.getPath('userData'),visualLimit));
  let picking=false,lastFolder,mediaFolder;
  const types={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',svg:'image/svg+xml',webp:'image/webp',gif:'image/gif',avif:'image/avif',bmp:'image/bmp',mp4:'video/mp4',webm:'video/webm'};
  function rememberDesign(file){

@@ -81,6 +81,11 @@
  <p>Use Layers → Arrange → My assets to link properties across scenes.</p></details>
  <details><summary>Portable project</summary><p>Includes open visual scenes, embedded media and layered events. Keep linked ad files, fonts, custom HTML and account settings separately. Check OBS targets after restore.</p>
  <div class="actions"><button type="button" id="archiveSave">Back up project</button><button type="button" id="archiveLoad">Restore project</button></div></details>
+ <details id="recoveryTools"><summary>Local recovery</summary>
+ <label><input type="checkbox" id="autoRecovery"> Keep two recent drafts on this PC</label>
+ <p>After five idle seconds, copy visual scenes and events to your profile. Excludes linked ads and custom HTML. Disabling keeps existing copies.</p>
+ <div class="actions"><button type="button" id="recoverScene">Recover draft</button><button type="button" id="clearRecovery">Clear copies</button></div>
+ <p role="status" id="recoveryStatus"></p></details>
  <p role="status" id="archiveNote"></p>
  <p id="folderLocation"></p><div class="actions"><button id="folderChoose" type="button">Choose folder</button><button id="folderReset" class="alt" type="button">Use default</button></div>
  <p>Save exports together here. Open an editable HTML design below.</p><div id="folderItems"></div>

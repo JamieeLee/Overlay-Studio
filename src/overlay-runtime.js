@@ -20,15 +20,12 @@ function stopTicker(){
 }
 function playTicker(line,c,total,channel="channel",full=total,endAt=Date.now()+total*1000,options={}){
  stopTicker();
- const passSeconds=Math.max(2,Math.min(300,Number(c.seconds)||50));
  const elapsed=options.endless?Math.max(0,(Date.now()-options.startedAt)/1000):Math.min(full,Math.max(0,full-(endAt-Date.now())/1000));
  tickerGroup=createTickerGroup(ads,line,c,channel,full,elapsed,options.endless===true,()=>({width:ads.clientWidth||window.innerWidth||1920,height:ads.clientHeight||window.innerHeight||1080}));
  if(c.message.includes("{remaining}")){
-  let last;
   function tick(){
-   const remaining=options.endless?Math.max(0,Math.ceil(passSeconds-((Date.now()-options.startedAt)/1000)%passSeconds)):Math.max(0,Math.ceil((endAt-Date.now())/1000));
-   if(remaining!==last)tickerGroup?.ink(remaining);
-   last=remaining;if(!remaining)clearInterval(counter);
+   const seconds=options.endless?(Date.now()-options.startedAt)/1000:full-(endAt-Date.now())/1000;
+   if(tickerGroup?.seek(seconds)===0)clearInterval(counter);
   }
   tick();counter=setInterval(tick,200);
  }

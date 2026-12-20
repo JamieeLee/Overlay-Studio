@@ -38,7 +38,7 @@
   for(const id of ["startThumbnail","suiteNew","suiteOpen","suiteMode","suiteTemplate","suiteAddImage"])el(id).disabled=busy;for(const card of el("suiteComponents").children)card.disabled=busy;
   field.readOnly=busy;paintHistory();
  }
- function pushUndo(before){undo.push(before);if(undo.length>25)undo.shift();redo=[]}
+ function pushUndo(before){queueRecovery();undo.push(before);if(undo.length>25)undo.shift();redo=[]}
  const drafts=createStudioDrafts(M,()=>({doc,target:current(),part:selectedPart,history:undo,revision:undo.at(-1)}),
   pushUndo,previous=>{doc=previous;paint("Edit cancelled.")});
  function remember(){drafts.flush();pushUndo(M.snapshot(doc))}
@@ -350,7 +350,7 @@
   pointDrag=null;
   if(cancel)doc=M.restore(d.before);
   else if(!M.sameSnapshot(d.before,M.snapshot(doc))){
-   undo.push(d.before);if(undo.length>25)undo.shift();redo=[];
+   pushUndo(d.before);
   }
   paint();
  }
@@ -1266,7 +1266,7 @@
   const restored=doc.layers.find(l=>!previous.layers.some(old=>old.id===l.id));
   if(restored||!current()){selected=restored?.id||null;selectedPart=""}
   if(doc.alert)waitingForViewer=false;
-  paint("History restored.");
+  paint("History restored.");queueRecovery();
  }
  // Linked messages keep only style snapshots. Never put file handles or tickets in history.
  const messageState=()=>({design:config(),material:messageMaterial()});
@@ -1291,6 +1291,8 @@
   lastField=field;lastEdit=now;messageNow=next;messageRedo.length=0;paintHistory();
  }
  function stepHistory(back){
+  if(busy||drag||pan||drawing||pointDrag)return;
+  drafts.flush();
   if(!isMessage())return back?travel(undo,redo):travel(redo,undo);
   const from=back?messageUndo:messageRedo,to=back?messageRedo:messageUndo;
   if(!from.length||busy||loading||writing)return;
@@ -1494,7 +1496,7 @@
   if(cancel){doc=M.restore(d.before);selected=d.previous.id;selectedPart=d.previous.part;paint();return}
   if(!d.moved){if(!extras.size)select(d.id,d.resize?"":d.clickPart);return}
   if(d.items)for(const {item} of d.items)Object.assign(item,M.normalizeLayer(item));
-  if(!M.sameSnapshot(d.before,M.snapshot(doc))){undo.push(d.before);if(undo.length>25)undo.shift();redo=[]}
+  if(!M.sameSnapshot(d.before,M.snapshot(doc))){pushUndo(d.before)}
   paint(d.side==="rotate"?"Layer rotated.":d.resize?"Layer resized.":"Layer moved.");
  }
  stage.onpointerup=e=>finishDrag(e);stage.onpointercancel=e=>finishDrag(e,true);stage.onlostpointercapture=e=>finishDrag(e,true);
@@ -1568,7 +1570,7 @@
   return target?.isContentEditable||target?.matches?.("textarea,input:is([type=text],[type=number],[type=password],[type=search],[type=url],[type=email],:not([type]))");
  }
  function historyCommand(cmd){
-  if(!navigable()||typing(document.activeElement)||document.querySelector("dialog[open]"))return false;
+  if(!navigable()||busy||drag||pan||drawing||pointDrag||typing(document.activeElement)||document.querySelector("dialog[open]"))return false;
   stepHistory(cmd==="undo");
   return true;
  }
@@ -1959,15 +1961,60 @@
   next.name=el("sceneTemplate").selectedOptions[0].textContent+" "+(parked.length+2);
   parked.push(capture());folders.close();loadState(stateFor(next));
  };
- async function archive(restore=false){
+ const recovery=el("autoRecovery"),recoveryStatus=el("recoveryStatus");
+ recovery.checked=localStorage.getItem("studio.recovery")==="yes";
+ el("recoveryTools").hidden=!window.studioDesktop?.recovery;
+ let recoveryTimer,recovering=false;
+ function packWorkspace(){
+  if(mode!=="visual"||other&&other.mode!=="visual")throw Error("Save Custom HTML separately and switch to visual mode first.");
+  const design=notifications?other?.doc:doc,events=notifications?doc:other?.doc;
+  return project.projectPack([design||M.create(),...parked.map(s=>s.doc)],events,["design","alerts"].map(key=>localStorage.getItem("studio.obs.target."+key)));
+ }
+ function queueRecovery(){
+  clearTimeout(recoveryTimer);
+  if(!recovery.checked||!window.studioDesktop?.recovery)return;
+  recoveryTimer=setTimeout(async()=>{
+   if(busy||drag||pan||pointDrag||drawing||recovering)return queueRecovery();
+   if(!dirty()&&!parkedDirty()&&!other?.dirty)return;
+   recovering=true;
+   try{
+    await window.studioDesktop.recovery("store",packWorkspace());
+    recoveryStatus.textContent="Recovery copy saved at "+new Date().toLocaleTimeString();
+   }catch(e){recoveryStatus.textContent="Recovery skipped. "+e.message;note(recoveryStatus.textContent)}
+   finally{recovering=false}
+  },5000);
+ }
+ recovery.onchange=()=>{
+  localStorage.setItem("studio.recovery",recovery.checked?"yes":"no");
+  queueRecovery();
+ };
+ el("recoverScene").onclick=()=>archive(true,true);
+ el("clearRecovery").onclick=async()=>{
+  if(!confirm("Delete both local recovery copies? Published files and manual backups stay unchanged."))return;
+  clearTimeout(recoveryTimer);
+  try{await window.studioDesktop.recovery("clear");recoveryStatus.textContent="Local recovery copies cleared."}
+  catch(e){recoveryStatus.textContent=e.message}
+ };
+ async function readRecovery(){
+  let reason="No local recovery copies found.";
+  for(const key of ["latest","previous"]){
+   try{
+    const text=await window.studioDesktop.recovery(key);
+    if(!text)continue;
+    const result=project.projectRead(text);
+    if(key==="previous")result.fallback=true;
+    return result;
+   }catch(e){reason=e.message}
+  }
+  throw Error(reason);
+ }
+ async function archive(restore=false,local=false){
   if(busy||drag)return false;
   const msg=el("archiveNote");
   busy=true;
   try{
    if(!restore){
-    if(mode!=="visual"||other&&other.mode!=="visual")throw Error("Save Custom HTML separately and switch to visual mode first.");
-    const design=notifications?other?.doc:doc,events=notifications?doc:other?.doc;
-    const text=project.projectPack([design||M.create(),...parked.map(s=>s.doc)],events,["design","alerts"].map(mode=>localStorage.getItem("studio.obs.target."+mode)));
+    const text=packWorkspace();
     const saved=await window.studioDesktop.workspaceArchive(text);
     if(saved){
      for(const state of parked)state.dirty=false;
@@ -1975,14 +2022,15 @@
     }
     return !!saved;
    }
-   const text=await window.studioDesktop.workspaceArchive();
-   if(!text)return false;
-   const {scenes,collection,report}=project.projectRead(text);
+   const text=local?null:await window.studioDesktop.workspaceArchive();
+   if(!local&&!text)return false;
+   const {scenes,collection,report,fallback}=local?await readRecovery():project.projectRead(text);
    await refreshFontFamilies();
    const installed=window.studioFontFamilies?.()||[];
    const missing=report.fonts.filter(font=>!installed.some(name=>name.toLowerCase()===font.toLowerCase()));
-   const warnings=[report.unresolved.length?"Unresolved links will keep their last appearance.":"",missing.length?"Verify fonts — "+missing.join(", "):"",report.targets.length?"Previous OBS targets — "+report.targets.join(", "):""].filter(Boolean);
+   const warnings=[fallback?"Latest draft unavailable. Using previous recovery copy.":"",report.unresolved.length?"Unresolved links will keep their last appearance.":"",missing.length?"Verify fonts — "+missing.join(", "):"",report.targets.length?"Previous OBS targets — "+report.targets.join(", "):""].filter(Boolean);
    if(!confirm(["Restore "+scenes.length+" design scene(s) and "+(collection?.alert?1+collection.variants.length:0)+" event(s)?",...warnings,"This replaces all open visual scenes and events. Reconnect Twitch and remap OBS sources before publishing."].join("\n")))return false;
+   clearTimeout(recoveryTimer);
    const states=scenes.map(stateFor),events=collection?stateFor(collection):null;
    if(notifications){busy=false;switchWorkspace("overlays");busy=true}
    other=events;parked.splice(0,parked.length,...states.slice(1));folders.close();

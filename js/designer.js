@@ -64,11 +64,9 @@ function playInlinePreview(c=config(),elapsed=0){
  canvas.style.animation="none";void canvas.offsetWidth;
  canvas.style.animation="studioPreviewClock "+full+"s linear "+(-elapsed)+"s 1";
  if(c.message.includes("{remaining}")&&typeof canvas.nodeType==="number"){
-  let last=Math.max(0,Math.ceil(full-elapsed));
-  if(elapsed)inlineGroup.ink(last);
+  inlineGroup.seek(elapsed);
   inlineClock=setInterval(()=>{
-   const left=Math.max(0,Math.ceil(full-(Date.now()-inlineStarted)/1000));
-   if(left!==last){inlineGroup?.ink(left);last=left}
+   inlineGroup?.seek((Date.now()-inlineStarted)/1000);
   },200);
  }
 }

@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('studioDesktop',Object.freeze({
  pick:(kind,start,name)=>call('pick',kind,start,name),
  defaultFolder:()=>call('default-folder'),
  copyMarquee:id=>call('copy-marquee',id),
+ recovery:(op,text)=>call("recovery",op,text),
  workspaceArchive:text=>call('workspace-archive',text),
  openArtwork:(media,folder,multiple)=>call('suite-open',media,folder,multiple),
  exportOverlay:(name,html,format,output,folder,id)=>call('suite-export',name,html,format,output,folder,id),

@@ -523,7 +523,7 @@ function renderOverlayDocument(stage,doc,editing=false,origins=new Map()){
   resize();
   const group=createTickerGroup(surface,line,c,m.channelDisplay||doc.breakChannel||"Overlay Studio",full,elapsed,!doc.alert,()=>bounds);
   if(stage.tickerBounds)layouts.push(()=>{resize();group.layout()});
-  group.ink(full-elapsed);groups.push(group);
+  group.ink(full-elapsed);group.seek(elapsed);groups.push(group);
  });
  let clockInterval;
  if(clocks.length&&!editing){
@@ -551,9 +551,13 @@ function renderOverlayDocument(stage,doc,editing=false,origins=new Map()){
   if(!still)clockInterval=setInterval(()=>update(Date.now()),200);
  }
  let timer;
- if(groups.length&&!editing&&!still&&doc.alert)timer=setInterval(()=>{
-  for(const g of groups)g.ink(full-elapsed-(Date.now()-started)/1000);
- },1000);
+ if(groups.length&&!editing){
+  const seekClocks=stage.seekTimers;
+  const sample=seconds=>{for(const g of groups)g.seek(elapsed+seconds)};
+  stage.seekTimers=seconds=>{clearInterval(timer);timer=null;seekClocks?.(seconds);sample(seconds)};
+  if(!still&&doc.layers.some(l=>l.marquee&&l.text.includes("{remaining}")))
+   timer=setInterval(()=>sample((Date.now()-started)/1000),200);
+ }
  if(layouts.length)stage.reflowTickers=()=>layouts.forEach(fn=>fn());
  stage.stopTickers=()=>{disposed=true;stage.seekTimers=null;if(clockInterval)clearInterval(clockInterval);stage.reflowTickers=null;if(timer)clearInterval(timer);for(const g of groups)g.dispose();stage.stopTickers=null};
  if(!editing&&document.documentElement?.dataset.suiteStill!=="true")nodes.forEach((node,i)=>applyOverlayMotion(node,doc.layers[i],doc));

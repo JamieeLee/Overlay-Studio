@@ -461,6 +461,11 @@ function tickerAnimations(p,passSeconds,full,elapsed,endless=false){
 }
 // One renderer for inline preview, local pop-out and OBS. The caller supplies
 // its canvas and shared clock. A single group owns all mirrored instances.
+// A deterministic time sample for live, editor, seek and published frames.
+function tickerRemaining(full,elapsed,passSeconds,endless){
+ const t=Math.max(0,elapsed);
+ return Math.max(0,Math.ceil(endless?passSeconds-t%passSeconds:full-t));
+}
 function createTickerGroup(surface,primary,c,channel,full,elapsed=0,endless=false,dimensions){
  const passSeconds=Math.max(2,Math.min(300,Number(c.seconds)||50));
  const items=mirroredPlacements(c).map((p,i)=>{
@@ -475,7 +480,7 @@ function createTickerGroup(surface,primary,c,channel,full,elapsed=0,endless=fals
   for(const {line,p} of items)layoutTicker(line,p,width,height,c.textSize);
  };
  layout();
- let disposed=false;
+ let disposed=false,last;
  if(document.fonts?.load){
   const f=effects(c.fx);
   document.fonts.load(f.slant+" "+(c.textWeight||"400")+" "+c.textSize+" "+cssFontFamily(f.font),c.message||"ADS IN PROGRESS").then(faces=>{
@@ -496,6 +501,12 @@ function createTickerGroup(surface,primary,c,channel,full,elapsed=0,endless=fals
  return {
   layout,
   ink(left){for(const {line} of items)ink(line,c,full,left,channel);layout()},
+  seek(seconds){
+   if(disposed||!c.message.includes("{remaining}"))return;
+   const left=tickerRemaining(full,seconds,passSeconds,endless);
+   if(left!==last){this.ink(left);last=left}
+   return left;
+  },
   dispose(){disposed=true;for(const {line} of items){line.style.animation="none";line.style.transform="";line.className="ticker";line.replaceChildren();if(line!==primary)line.remove?.()}}
  };
 }

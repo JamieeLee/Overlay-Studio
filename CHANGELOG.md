@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Optional Local recovery in Project folder keeps two recent visual drafts on this PC. Edit menu clipboard commands now route to layers on the canvas. Linked and layered marquee countdowns share playback timing.
 - Large visual drafts now stream to updated OBS sources in pieces. Live edits reuse unchanged media. Local Add to OBS can create a saved browser source or refresh an exact match. Visual HTML supports up to 128 MiB.
 
 - Open simple SVG artwork as editable shapes and text using Open design. Import media still creates a flattened copy. Unsupported SVG features are reported before replacing your work.

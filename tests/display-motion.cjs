@@ -57,3 +57,7 @@ for(const [direction,angle] of [['down',90],['up',-90],['rtl',0],['ltr',0]]){
 assert.equal(run('anchorLayout(placement({motion:"static",position:"left",direction:"down",padding:24}),1920,1080,400,100).x'),78);
 assert.equal(run('mirroredPlacements({motion:"static",position:"left",direction:"down",mirrorHorizontal:true})[1].direction'),'up');
 console.log('Stationary orientation, vertical fitting and mirrored orientation passed.');
+for(const [time,single,loop] of [[0,90,50],[.5,90,50],[49.9,41,1],[50,40,50],[90,0,10],[101,0,49]]){
+ assert.equal(ctx.tickerRemaining(90,time,50,false),single);
+ assert.equal(ctx.tickerRemaining(90,time,50,true),loop);
+}

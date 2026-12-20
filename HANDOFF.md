@@ -1,6 +1,6 @@
 # Nightly handoff
 
-Nightly 60 passed. Start B04 P0 then resume the roadmap continuation sequence automatically. Nightly only.
+Paused after B04 delivery (e5d0121) and A01/A02, T05 and S04 candidates. See EDITOR-ROADMAP.md pause checkpoint. Verify latest Actions logs for all seven cold files, follow B04 physical gates and continue F02. No promotion.
 Start with [the authoritative implementation matrix](EDITOR-ROADMAP.md#authoritative-implementation-matrix). Retain open criteria through every handoff and update evidence by ID.
 
 The baseline for the architectural review is Nightly 57 (ba8353a). The current changes include dynamic selection geometry and font reflow, Neon wipe, path editing, motion transfer, equal gaps, Halo, media limits, pen pressure in Retouch, timer seeking, live ad timing and reuse of saved media. Verify the latest commit in Actions before relying on its build. Confirm the Windows job reports all seven effects and all four placements for arc, straight, arrow, path, ring, mask and typePath. See QA.md for remaining physical checks. Keep QA.md open until actual results are recorded.

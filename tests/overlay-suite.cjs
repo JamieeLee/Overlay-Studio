@@ -85,6 +85,8 @@ const pointerSource=read("js/overlay-suite.js");
 const pointerBlock=pointerSource.slice(pointerSource.indexOf("function artwork("),pointerSource.indexOf(' document.addEventListener("keydown"'));
 const gesture=new Function("M","textLayer","step","targets","artFrames=new Map()",`
  const extras=new Set();
+ const queueRecovery=()=>{};
+ ${pointerSource.slice(pointerSource.indexOf("function pushUndo("),pointerSource.indexOf(" const drafts=createStudioDrafts"))}
  const pointLayer=null,current=()=>doc.layers[0];const selectionBox={getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})};
  const l=textLayer||M.component("camera",{x:100,y:100}),node={dataset:{layerId:l.id},style:{}},stage={style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}},dataset:{},children:[node],querySelectorAll(){return this.children},setPointerCapture(id){this.captured=id}};
  let doc={...M.create("blank"),layers:[l,...(targets||[])]},alignToggle={checked:!!targets},selected=l.id,selectedPart="title",drag=null,busy=false,mode="visual",scale=.5,undo=[],redo=[];

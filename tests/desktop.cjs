@@ -144,3 +144,8 @@ console.log('Graphics backend migration, launch flags, recovery and detection pa
  edit.submenu.find(item=>item.label?.startsWith("Rename layer")).click();
  assert.deepEqual(sent,["layer-rename"]);
 }
+for(const cmd of ['copy','paste','cut','selectAll']){
+ const edit=buildStudioMenu(id=>commands.push(id),()=>{})[1];
+ edit.submenu.find(item=>item.label===({selectAll:"Select all"}[cmd]||cmd[0].toUpperCase()+cmd.slice(1))).click();
+ assert.equal(commands.at(-1),'layer-'+cmd);
+}

@@ -74,3 +74,18 @@ const html=(w)=>'<script type="application/json" id="twitch-overlay-project">'+J
 
 const {assertDesignName}=require('../desktop/overlay-export.cjs');
 assert.equal(assertDesignName('Artwork.webp','webp'),'Artwork.webp');assert.equal(assertDesignName('Artwork.png','png'),'Artwork.png');assert.throws(()=>assertDesignName('CON.webp','webp'));assert.throws(()=>assertDesignName('Artwork.html','png'));assert.throws(()=>assertDesignName('../Artwork.png','png'));
+(async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),"recovery-"));
+ try{
+  const store=require("../desktop/recovery.cjs")(dir,64);
+  assert.equal(await store("latest"),null);
+  await Promise.all([store("store","first"),store("store","second")]);
+  await assert.rejects(store("store","x".repeat(65)));
+  assert.equal(await store("latest"),"second");
+  assert.equal(await store("previous"),"first");
+  await fs.unlink(path.join(dir,"studio-draft.osproj"));
+  const restart=require("../desktop/recovery.cjs")(dir,64);
+  assert.equal(await restart("previous"),"first");
+  await restart("clear");assert.deepEqual(await fs.readdir(dir),[]);
+ }finally{await fs.rm(dir,{recursive:true,force:true})}
+})().catch(e=>{console.error(e);process.exitCode=1});
