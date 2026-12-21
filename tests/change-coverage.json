@@ -117,5 +117,17 @@
       "tests/media-probe.cjs"
     ],
     "reason": "Reject saved identities altered by model normalization, including overlong layer IDs that collide after truncation and invalid source IDs. Preserve legacy missing IDs and enforce string color type."
+  },
+  {
+    "id": "nightly-success-only-numbering",
+    "kind": "behavior",
+    "areas": [
+      "R01"
+    ],
+    "tests": [
+      "tests/nightly-notes.py",
+      "tests/nightly-update.cjs"
+    ],
+    "reason": "Allocate only consecutive successful installed Nightly versions while retaining raw GitHub workflow attempt identity; validate complete paginated history, failure/cancellation/reruns, consistent marker and manifest, and refusal of stale or ambiguous version updates."
   }
 ]

@@ -8,7 +8,7 @@ permissions:
   actions: read
 concurrency:
   group: studio-nightly
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   nightly:
     if: github.ref == 'refs/heads/nightly'
@@ -39,13 +39,16 @@ jobs:
           python tests/nightly-notes.py
           for file in desktop/*.cjs desktop/*.js js/*.js src/*.js tests/*.cjs; do node --check "$file"; done
       - name: Set build identifier; retain shared app identity
+        id: version
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          node -e 'const fs=require("fs"),p=require("./package.json");p.version=p.version.split("-")[0]+"-nightly."+process.env.GITHUB_RUN_NUMBER;p.build.win.artifactName="Twitch_Overlay_Nightly_Setup.exe";fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
+          set -euo pipefail
+          python tools/nightly-notes.py nightly-notes.json nightly-number.txt
+          echo "number=$(cat nightly-number.txt)" >> "$GITHUB_OUTPUT"
+          node -e 'const fs=require("fs"),p=require("./package.json");p.version=p.version.split("-")[0]+"-nightly."+fs.readFileSync("nightly-number.txt","utf8").trim();p.build.win.artifactName="Twitch_Overlay_Nightly_Setup.exe";fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
           version=$(node -p 'require("./package.json").version')
-          python tools/nightly-notes.py nightly-notes.json
           python tools/build.py "$version" nightly-notes.json
       - run: npm install --no-audit --no-fund
       - run: npm run dist
@@ -55,13 +58,14 @@ jobs:
           set -euo pipefail
           mkdir -p nightly-artifact
           cp dist/Twitch_Overlay_Nightly_Setup.exe nightly-artifact/
-          python -c 'import hashlib,json,os,pathlib; p=pathlib.Path("nightly-artifact/Twitch_Overlay_Nightly_Setup.exe"); (p.parent/"nightly.json").write_text(json.dumps(dict(installIdentity="twitch-overlay-v1",runId=int(os.environ["GITHUB_RUN_ID"]),runNumber=int(os.environ["GITHUB_RUN_NUMBER"]),commit=os.environ["GITHUB_SHA"],installer=p.name,sha256=hashlib.file_digest(p.open("rb"),"sha256").hexdigest())))'
+          python -c 'import hashlib,json,os,pathlib; p=pathlib.Path("nightly-artifact/Twitch_Overlay_Nightly_Setup.exe"); (p.parent/"nightly.json").write_text(json.dumps(dict(installIdentity="twitch-overlay-v1",runId=int(os.environ["GITHUB_RUN_ID"]),runNumber=int(os.environ["GITHUB_RUN_NUMBER"]),nightlyNumber=int(pathlib.Path("nightly-number.txt").read_text()),commit=os.environ["GITHUB_SHA"],installer=p.name,sha256=hashlib.file_digest(p.open("rb"),"sha256").hexdigest())))'
       - uses: actions/upload-artifact@v4
         with:
           name: Twitch-Overlay-Unified-Nightly
           path: nightly-artifact/
           retention-days: 7
           if-no-files-found: error
+          overwrite: true
       - name: Generate packaged installation checksums
         shell: bash
         run: python tools/install-manifest.py dist/win-unpacked dist/installation-manifest.json "$(node -p 'require("./package.json").version')"
@@ -71,6 +75,7 @@ jobs:
           path: dist/installation-manifest.json
           retention-days: 7
           if-no-files-found: error
+          overwrite: true
       - name: Generate offline OBS QA fixtures
         shell: bash
         run: node tests/obs-size.cjs --fixtures qa-fixtures
@@ -80,3 +85,11 @@ jobs:
           path: qa-fixtures/
           retention-days: 7
           if-no-files-found: error
+          overwrite: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Overlay-Studio-Nightly-Version-${{ steps.version.outputs.number }}
+          path: nightly-number.txt
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true

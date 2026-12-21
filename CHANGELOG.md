@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Keep Nightly versions consecutive across unsuccessful build attempts. Separate the GitHub Actions run number from the displayed and installed Nightly version.
 - Refuse corrupted saved source or layer IDs that would silently change when reopening a design; preserve legacy files that lack IDs. Keep normalized color values correctly typed.
 - Protect unsaved linked marquee edits during asynchronous open, restore and folder discovery; prevent competing save and close operations. Bound downloaded Nightly manifest reads and fail incomplete asynchronous regression tests.
 - Send the current Ads, Alerts and visual draft to OBS even when it has an older saved revision loaded. Reuse media only within the transmitted Live sync session; Resend restores current assets. Prevent cancelled preview receiver creation from leaving a phantom target and keep native file dialogs mutually exclusive.

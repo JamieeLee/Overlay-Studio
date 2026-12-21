@@ -17,6 +17,23 @@ require("./async-completion.js")("nightly-update 1",async()=>{
  await assert.rejects(findNightly('1.1.0-nightly.54',async()=>JSON.stringify({})),/Invalid Nightly workflow response/);
  await assert.rejects(findNightly('1.1.0-nightly.54',async args=>JSON.stringify(args[1].includes('/workflows/')?{workflow_runs:[run(55)]}:{})),/Invalid Nightly artifact response/);
  const m={installIdentity:'twitch-overlay-v1',runId:109,runNumber:9,commit:'a'.repeat(40),installer:'Twitch_Overlay_Nightly_Setup.exe',sha256:'b'.repeat(64)};
+ // GitHub workflow attempts and user-visible Nightly IDs are different after 77.
+ const marker=n=>({name:'Overlay-Studio-Nightly-Version-'+n,expired:false,size_in_bytes:3});
+ const installerArtifact={name:'Twitch-Overlay-Unified-Nightly',expired:false,size_in_bytes:100};
+ const retryRows=[run(80),run(79,'nightly','failure'),run(78,'nightly','cancelled'),run(77)];
+ const retryCommand=async args=>JSON.stringify(args[1].includes('/workflows/')?{workflow_runs:retryRows}:{artifacts:args[1].includes('/180/')?[installerArtifact,marker(78)]:[installerArtifact]});
+ const retry=await findNightly('1.3.0-nightly.77',retryCommand);
+ assert.deepEqual(retry,{id:180,number:78,runNumber:80,sha:'a'.repeat(40)});
+ assert.equal(await findNightly('1.3.0-nightly.78',retryCommand),null,'Do not offer same successful Nightly again');
+ validateManifest({...m,runId:retry.id,runNumber:80,nightlyNumber:78},retry);
+ assert.throws(()=>validateManifest({...m,runId:retry.id,runNumber:78,nightlyNumber:78},retry),/mismatch/);
+ assert.throws(()=>validateManifest({...m,runId:retry.id,runNumber:80,nightlyNumber:79},retry),/mismatch/);
+ assert.throws(()=>validateManifest({...m,runId:retry.id,runNumber:80},retry),/mismatch/);
+ for(const markers of [[],[marker(78),marker(79)],[marker(81)],[marker(76)]]){
+  const result=await findNightly('1.3.0-nightly.77',async args=>JSON.stringify(args[1].includes('/workflows/')?{workflow_runs:[run(80)]}:{artifacts:[installerArtifact,...markers]}));
+  assert.equal(result,null,'Missing, conflicting or invalid version metadata must not be guessed');
+ }
+ console.log('Nightly updater distinguishes workflow attempt and successful version, validates both, and refuses stale or ambiguous updates.');
  validateManifest(m,selected);assert.throws(()=>validateManifest({...m,installIdentity:undefined},selected));
  assert.equal(await prerequisites(async()=>{throw Error('missing')}),'missing');assert.equal(await prerequisites(async args=>{if(args[0]==='auth')throw Error('auth')}),'auth');assert.equal(await prerequisites(async()=>''),'ready');let cliArgs;await installCLI(async (exe,args)=>{assert.equal(exe,'winget.exe');cliArgs=args});assert(cliArgs.includes('GitHub.cli'));
 assert.throws(()=>validateManifest({...m,runId:110},selected));assert.throws(()=>validateManifest({...m,installer:'../other.exe'},selected));assert.throws(()=>validateManifest({...m,sha256:'bad'},selected));

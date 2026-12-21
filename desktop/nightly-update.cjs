@@ -9,6 +9,7 @@ const os=require('node:os');
 const {readBounded}=require('./file-store.cjs');
 const REPO='JamieeLee/Overlay-Studio', ARTIFACT='Twitch-Overlay-Unified-Nightly', EXE='Twitch_Overlay_Nightly_Setup.exe';
 const execute=promisify(execFile);
+const NUMBERING_START_RUN=78,VERSION_MARKER='Overlay-Studio-Nightly-Version-';
 function ghExecutable(){
  if(process.platform==='win32'){
   for(const root of [process.env.ProgramFiles,process.env.LOCALAPPDATA&&path.join(process.env.LOCALAPPDATA,'Programs')]){
@@ -36,12 +37,22 @@ async function findNightly(version,command=gh){
  for(const run of selectRuns(runs,numberOf(version))){
   const {artifacts}=JSON.parse(await command(['api','repos/'+REPO+'/actions/runs/'+run.id+'/artifacts?per_page=100','-H','Cache-Control: no-cache'],30000));
   if(!Array.isArray(artifacts))throw Error('Invalid Nightly artifact response.');
-  if(artifacts.some(a=>a.name===ARTIFACT&&!a.expired&&a.size_in_bytes>0))return {id:run.id,number:run.run_number,sha:run.head_sha};
+  if(!artifacts.some(a=>a.name===ARTIFACT&&!a.expired&&a.size_in_bytes>0))continue;
+  let number=run.run_number;
+  if(run.run_number>=NUMBERING_START_RUN){
+   const markers=artifacts.filter(a=>typeof a.name==="string"&&a.name.startsWith(VERSION_MARKER)&&!a.expired&&a.size_in_bytes>0);
+   if(markers.length!==1)continue;
+   const value=markers[0].name.slice(VERSION_MARKER.length);
+   if(!/^\d+$/.test(value))continue;
+   number=Number(value);
+   if(!Number.isSafeInteger(number)||number<77||number>run.run_number||number<=numberOf(version))continue;
+  }
+  return {id:run.id,number,runNumber:run.run_number,sha:run.head_sha};
  }
  return null;
 }
 function validateManifest(m,run){
- if(!m||m.installIdentity!=='twitch-overlay-v1'||m.runId!==run.id||m.runNumber!==run.number||m.commit!==run.sha||m.installer!==EXE||!(/^[a-f0-9]{64}$/.test(m.sha256)))throw Error('Nightly manifest mismatch.');
+ if(!m||m.installIdentity!=='twitch-overlay-v1'||m.runId!==run.id||m.runNumber!==(run.runNumber??run.number)||((run.runNumber??run.number)>=NUMBERING_START_RUN?m.nightlyNumber!==run.number:m.nightlyNumber!==undefined&&m.nightlyNumber!==run.number)||m.commit!==run.sha||m.installer!==EXE||!(/^[a-f0-9]{64}$/.test(m.sha256)))throw Error('Nightly manifest mismatch.');
 }
 async function sha256(file){
  const hash=createHash('sha256');for await(const chunk of createReadStream(file))hash.update(chunk);return hash.digest('hex');
