@@ -28,10 +28,10 @@ const html=(w)=>'<script type="application/json" id="twitch-overlay-project">'+J
  const folder=await store.remember(dir,'directory');
  // Exercise the desktop IPC handler with the OS dialog replaced by a test double.
  const src=await fs.readFile(path.join(__dirname,'../desktop/main.cjs'),'utf8');
- const picker=src.slice(src.indexOf(' let picking=false'),src.indexOf(" handler('read',"));
+ const picker=src.slice(src.indexOf(" handler('pick',"),src.indexOf(" handler('default-folder',"))+src.slice(src.indexOf(' let picking=false'),src.indexOf(" handler('read',"));
  const dialog={},handlers={};
- const bind=new Function('handler','dialog','app','win','store','fs','path','randomUUID','savedSuiteFiles','isMarquee','visualLimit','fingerprint','checkSize','writeOverlay','visual','assertDesignName','isClip','dimensions','ipcMain','shell',picker);
- bind((name,fn)=>handlers[name]=fn,dialog,{getPath:()=>dir},{},store,fs,path,require('node:crypto').randomUUID,new Map(),require('../desktop/file-store.cjs').isMarquee,MAX,hash,checkSize,writeOverlay,visual,require('../desktop/overlay-export.cjs').assertDesignName,require('../desktop/overlay-media.cjs').isClip,require('../desktop/overlay-raster.cjs').dimensions,{on(){}},{});
+ const bind=new Function('handler','dialog','app','win','store','fs','path','randomUUID','savedSuiteFiles','isMarquee','visualLimit','fingerprint','checkSize','writeOverlay','visual','assertDesignName','isClip','dimensions','ipcMain','shell','assertName',picker);
+ bind((name,fn)=>handlers[name]=fn,dialog,{getPath:()=>dir},{},store,fs,path,require('node:crypto').randomUUID,new Map(),require('../desktop/file-store.cjs').isMarquee,MAX,hash,checkSize,writeOverlay,visual,require('../desktop/overlay-export.cjs').assertDesignName,require('../desktop/overlay-media.cjs').isClip,require('../desktop/overlay-raster.cjs').dimensions,{on(){}},{},require('../desktop/file-store.cjs').assertName);
  const open=handlers['suite-open'],archive=handlers['workspace-archive'],readDesign=handlers['read-design'],save=handlers['suite-export'],designPath=handlers['design-path'];
  const backed=path.join(dir,"portable.osproj"),project=require("../js/scene-project.js")(M);
  const visualScene=M.create("brb");
@@ -47,6 +47,34 @@ const html=(w)=>'<script type="application/json" id="twitch-overlay-project">'+J
  assert.equal(await fs.readFile(f,"utf8"),"unrelated");
  assert.equal(await fs.readFile(backed,"utf8"),backup);
  console.log("Visual archive native handler, clean reader, cancellation and destination checks passed.");
+ // A native picker owns the dialog across marquee, visual and archive paths.
+ let finishOpen,openCalls=0,saveCalls=0;
+ dialog.showOpenDialog=()=>{openCalls++;return openCalls===1?new Promise(resolve=>{finishOpen=resolve}):Promise.resolve({canceled:true})};
+ dialog.showSaveDialog=async()=>{saveCalls++;return {canceled:true}};
+ const opening=open(false,folder.id);
+ try{
+  assert.equal(await handlers.pick('directory'),null);
+  assert.equal(await save('Other.html',html(1920)),null);
+  assert.equal(await archive(),null);
+  assert.equal(openCalls,1,'Linked marquee picker opened on top of visual picker');
+  assert.equal(saveCalls,0,'Visual Save opened on top of a native picker');
+ }finally{finishOpen({canceled:true});await opening}
+ let finishSave,started;
+ const began=new Promise(resolve=>{started=resolve});
+ dialog.showSaveDialog=()=>{started();return new Promise(resolve=>{finishSave=resolve})};
+ const saving=save('Other.html',html(1920));
+ await began;
+ try{
+  assert.equal(await open(false),null);
+  assert.equal(await handlers.pick('open'),null);
+  assert.equal(await archive(),null);
+  assert.equal(openCalls,1,'Save did not reserve native picker');
+ }finally{finishSave({canceled:true});await saving}
+ dialog.showOpenDialog=async()=>({canceled:true});
+ assert.equal(await handlers.pick('directory'),null);
+ assert.equal(await open(false),null);
+ console.log('Shared native picker exclusion and cancellation release passed.');
+
  for(let i=0;i<20;i++){
   let release;
   dialog.showOpenDialog=()=>new Promise(resolve=>{release=resolve});

@@ -555,13 +555,13 @@ app.whenReady().then(async()=>{
    window.obsEmit=async(event,data,target)=>packets.push({event,data,target});
    el("designSyncToggle").click();await new Promise(r=>setTimeout(r,450));
    const movieLayer=packets[0]?.data.design?.layers.find(l=>l.type==="video");
-   check(movieLayer?.savedMedia&&!movieLayer.source,"Live sync retransmitted saved clip");
+   check(movieLayer?.source===video.src&&!movieLayer.savedMedia,"Live sync must send current clip on first transmission; actual wire cache handles later deltas");
    el("designResend").click();await new Promise(r=>setTimeout(r,400));
    check(packets.at(-1).data.design.layers.find(l=>l.type==="video").source===video.src,"Full resend omitted saved media");
    el("designSyncStop").click();await new Promise(r=>setTimeout(r,200));
    lockTop();el("suiteProjectOBS").click();await new Promise(r=>setTimeout(r,250));
    const last=packets.at(-1);
-   check(last.event==="OverlayStudioPreview"&&last.data.design.layers.some(l=>l.type==="video"&&l.savedMedia&&!l.source),"One-click test missed the saved clip");
+   check(last.event==="OverlayStudioPreview"&&last.data.design.layers.some(l=>l.type==="video"&&l.source===video.src&&!l.savedMedia),"One-click test missed current clip");
    el("suiteUndo").click();
    window.obsEmit=emit;
   }
@@ -1068,7 +1068,15 @@ app.whenReady().then(async()=>{
   await window.overlaySuite.export();
   const saved=files.at(-1);check(saved&&OverlayModel.decode(saved).alert.type==="cheer","Alert save failed");
   check(available(),"Saved alert lost continuous test controls");
+  localStorage.removeItem("studio.previewReceiver");
   localStorage.removeItem("studio.obs.target.alerts");
+  el("designSettings").click();
+  const receiverExport=window.studioDesktop.exportOverlay;
+  window.studioDesktop.exportOverlay=async()=>null;
+  await el("createReceiver").onclick();
+  check(!localStorage.getItem("studio.previewReceiver")&&el("testReceiver").disabled,"Cancelled preview receiver creation leaves a phantom target");
+  window.studioDesktop.exportOverlay=receiverExport;
+  el("closeProjectTest").click();
   el("designEndless").click();
   check(el("projectTestDialog").open&&!el("obsDesignModes").hidden&&el("obsDesignMode").value==="hold","Endless target picker failed");
   el("testMatching").click();await settle();

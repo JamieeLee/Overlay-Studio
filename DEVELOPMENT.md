@@ -83,7 +83,7 @@ Twitch EventSub uses a single session per loaded collection. The browser source 
 
 ## OBS preview verification
 
-Design Studio and layered Ads/Alerts send targeted continuous rehearsals separately from the real alert queue. Use a freshly exported browser source. Automated tests cover target filtering, hold, resume, saved media reuse, expiry and Stop. Before promotion, check real OBS with rapid drags, strokes, idle playback, large saved media, source refresh and WebSocket loss. Confirm saved artwork returns on Stop and alerts remain independent.
+Design Studio and layered Ads/Alerts send targeted continuous rehearsals separately from the real alert queue. Use a freshly exported browser source. Automated tests cover target filtering, hold, resume, current-draft delivery against stale saved revisions, session media reuse, expiry and Stop. Before promotion, check real OBS with rapid drags, strokes, idle playback, large saved media, source refresh and WebSocket loss. Confirm saved artwork returns on Stop and alerts remain independent.
 
 ## Nightly editor checklist
 

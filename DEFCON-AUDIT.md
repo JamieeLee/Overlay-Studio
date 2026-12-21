@@ -1,6 +1,6 @@
 # DEFCON stabilization audit — Issue #1
 
-Status: continued source cleanup before maintainer testing; Windows verification and physical acceptance are separate gates. Nightly 73 is an automated baseline, not the requested final clean baseline. Scope: all existing workflows, not new functionality. Feature development and promotion remain frozen. [Manual checklist](QA-STABILIZATION.md) and [coverage inventory](tests/coverage-manifest.json) are the working acceptance record. The original roadmap is retained.
+Status: continued source cleanup before maintainer testing; Windows verification and physical acceptance are separate gates. Nightly 74 is an automated baseline, not the requested final clean baseline. Scope: all existing workflows, not new functionality. Feature development and promotion remain frozen. [Manual checklist](QA-STABILIZATION.md) and [coverage inventory](tests/coverage-manifest.json) are the working acceptance record. The original roadmap is retained.
 
 ## P0 baseline
 
@@ -46,3 +46,14 @@ Maintainer acceptance is held until the additional source cleanup and verificati
 - Reviewed the actual updater/cache/verification, file access and export handlers, scene archive/model normalization and format parser boundaries, runtime rehearsal transfer and queue, inspector and UI lifecycle. Do not conflate intentional separation of editor and self-contained HTML rendering with unused duplication. Remaining deep audit includes live cache/asset identity and linked runtime compatibility, concurrency of native dialogs and long-lived sessions, model boundary cases and dependency/release reproducibility. No physical QA request until those have been reviewed and the final candidate is verified. Record further findings by roadmap ID, including reviewed-no-change decisions. No broad rewrite solely for line count.
 
 The unavoidable desktop file check-to-rename and OBS request-to-action races remain; source checks are not an operating-system transaction or an OBS visibility acknowledgement.
+
+
+## Subsequent source audit — Nightly 75 candidate
+
+Nightly 74 ([exact Windows run](https://github.com/JamieeLee/Overlay-Studio/actions/runs/50870241119), d32969229617a1ca5d50e077622eaeb6f0f9efd0) completed all source checks, Windows Electron and packaging, installer/integrity/fixture artifacts. It is not QA authorization.
+
+- A09/B03/B04/T05/T06/T07: code review found optimistic saved-file reuse in both continuous and one-shot preview. Matching source/layer IDs did not prove that OBS had loaded the current saved media or revision. New tests/obs-size.cjs scheduler fixture failed against 74 (old image shown with matching IDs); tests/obs-rehearsal.cjs extracted the actual one-shot sender and failed against 74 (old placement shown despite clean editor). Both pass with current draft transmission. Removed the optimistic saved-reference and clean-trigger branches. First/full transmission now includes the actual media; existing transport deduplicates subsequent edits. At 100 MiB, the simulated small edit is 17,981 bytes. Older receiver-side savedMedia and Trigger event support remain for compatibility; re-export/refresh older HTML once. Stop restores the file that OBS actually loaded, which may still be the previous published revision. No claim of OBS visibility acknowledgement.
+- A09/B02: cancelled dedicated receiver export no longer persists a new receiver ID; prevent re-entry and mark the operation busy. Source list refresh invalidates a previous connection revision even when the endpoint string is identical. Windows UI regression covers receiver cancellation.
+- A01/A08/S02/S04/F01: a native visual picker could overlap a linked marquee picker or visual Save because their guards were independent. The real native handler regression failed before the fix. One shared guard now serializes native picker/export/archive operations and releases on cancel/error. No unrelated file paths or existing pairing data changed.
+- Tradeoff: previewing a large file that was already loaded now sends more data on first/full transmission, in exchange for correct asset identity; simulated seven-size and cache recovery assertions remain in place. Physical performance/visibility, native dialog behavior and multi-PC conditions still require acceptance.
+- Remaining pre-QA review: linked marquee asynchronous startup/open/discovery vs saves and user edits, updater cache and bounded manifest handling, cross-editor model normalization and long-lived resource lifecycle. Do not start maintainer testing yet.

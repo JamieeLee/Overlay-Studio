@@ -186,18 +186,22 @@ function register(){
  });
  handler('confirm-exit',()=>{const target=win;setImmediate(()=>{if(target&&!target.isDestroyed())target.confirmStudioExit()});return true});
  handler('pick',async(kind,start,name)=>{
-  if(!['open','save','directory'].includes(kind))throw Error('Invalid picker.');
-  let base=app.getPath('documents');
-  if(start){try{const e=store.get(start);base=e.kind==='directory'?e.path:path.dirname(e.path)}catch{}}
-  if(kind==='save'){
-   const chosen=await dialog.showSaveDialog(win,{title:'Save Twitch ad marquee',defaultPath:path.join(base,assertName(name||'Twitch Ad Marquee.html')),filters:[{name:'HTML',extensions:['html','htm']}]});
-   if(chosen.canceled||!chosen.filePath)return null;
-   let p=chosen.filePath;if(!/\.html?$/i.test(p))p+='.html';
-   const d=await store.remember(p,'file');try{await store.read(d.id)}catch(e){if(e.code!=='ENOENT')throw e;await fs.writeFile(p,'',{flag:'wx',mode:0o600})}return d
-  }
-  const chosen=await dialog.showOpenDialog(win,{title:kind==='directory'?'Choose project folder':'Link existing marquee',defaultPath:base,properties:[kind==='directory'?'openDirectory':'openFile',...(kind==='directory'?['createDirectory']:[])],...(kind==='open'?{filters:[{name:'HTML',extensions:['html','htm']}]}:{})});
-  if(chosen.canceled||!chosen.filePaths.length)return null;
-  const p=chosen.filePaths[0];await store.stat(p);return store.remember(p,kind==='directory'?'directory':'file')
+  if(picking)return null;
+  picking=true;
+  try{
+   if(!['open','save','directory'].includes(kind))throw Error('Invalid picker.');
+   let base=app.getPath('documents');
+   if(start){try{const e=store.get(start);base=e.kind==='directory'?e.path:path.dirname(e.path)}catch{}}
+   if(kind==='save'){
+    const chosen=await dialog.showSaveDialog(win,{title:'Save Twitch ad marquee',defaultPath:path.join(base,assertName(name||'Twitch Ad Marquee.html')),filters:[{name:'HTML',extensions:['html','htm']}]});
+    if(chosen.canceled||!chosen.filePath)return null;
+    let p=chosen.filePath;if(!/\.html?$/i.test(p))p+='.html';
+    const d=await store.remember(p,'file');try{await store.read(d.id)}catch(e){if(e.code!=='ENOENT')throw e;await fs.writeFile(p,'',{flag:'wx',mode:0o600})}return d
+   }
+   const chosen=await dialog.showOpenDialog(win,{title:kind==='directory'?'Choose project folder':'Link existing marquee',defaultPath:base,properties:[kind==='directory'?'openDirectory':'openFile',...(kind==='directory'?['createDirectory']:[])],...(kind==='open'?{filters:[{name:'HTML',extensions:['html','htm']}]}:{})});
+   if(chosen.canceled||!chosen.filePaths.length)return null;
+   const p=chosen.filePaths[0];await store.stat(p);return store.remember(p,kind==='directory'?'directory':'file')
+  }finally{picking=false}
  });
  handler('default-folder',async()=>{const folder=path.join(app.getPath('documents'),'Twitch Overlay');await fs.mkdir(folder,{recursive:true});return store.remember(folder,'directory')});
  handler('copy-marquee',async id=>{
@@ -270,40 +274,44 @@ function register(){
   }finally{picking=false}
  });
  handler('suite-export',async(name,html,format='html',outputSize=null,folderId=null,existingId=null)=>{
-  checkSize(html);
-  if(!isClip(format)&&!['html','png','webp','jpg'].includes(format))throw Error('Unsupported format.');
-  const raster=format!=='html';
-  if(raster&&!visual(html))throw Error('Image export requires a visual overlay project.');
-  const size=outputSize?dimensions(outputSize):null;
-  if(raster&&!size)throw Error('Choose an image resolution.');
-  const safe=assertDesignName((name||'Overlay Studio.html').replace(/\.(html?|png|webp)$/i,'')+'.'+format,format);
-  const folder=folderId?store.get(folderId,'directory').path:lastFolder||path.join(app.getPath('documents'),'Twitch Overlay');
-  if(folderId){if(!(await store.stat(folder)).isDirectory())throw Error('Choose an available project folder.')}
-  else await fs.mkdir(folder,{recursive:true});
-  const existing=format==='html'&&existingId?savedSuiteFiles.get(existingId):null;
-  if(existingId&&format==='html'&&!existing?.hash)throw Error('Saved design reference expired. Reopen the file or Save As.');
-  const chosen=existing?{filePath:existing.path}:await dialog.showSaveDialog(win,{title:raster?'Export media':'Save design',defaultPath:path.join(folder,safe),filters:[{name:format.toUpperCase(),extensions:format==='html'?['html','htm']:[format]}]});
-  if(chosen.canceled||!chosen.filePath)return null;
-  const ext=path.extname(chosen.filePath).toLowerCase();
-  const output=(format==='html'?['.html','.htm'].includes(ext):ext==='.'+format)?chosen.filePath:chosen.filePath+'.'+format;
-  assertDesignName(path.basename(output),format);
-  let saved;
-  if(isClip(format)){
-   try{await fs.lstat(output);throw Error('Media already exists. Choose a new filename.')}catch(e){if(e.code!=='ENOENT')throw e}
-   await renderRaster(html,{...size,fps:outputSize.fps,seconds:outputSize.seconds},format,{BrowserWindow,session},output);
-   saved=true;
-  }else if(raster){
-   const image=await renderRaster(html,size,format,{BrowserWindow,session});
-   // Do not overwrite an unrelated file when exporting a still image.
-   try{await fs.writeFile(output,image,{flag:'wx',mode:0o600});saved=true}catch(e){if(e.code==='EEXIST')throw Error('Image already exists. Choose a new filename.');throw e}
-  }else saved=await writeOverlay(output,html,async()=>{
-   const r=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Replace visual overlay'],defaultId:0,cancelId:0,message:'Replace '+path.basename(output)+'?',detail:'This updates the existing editable HTML file with the current design and output settings. Only Overlay Studio visual exports can be replaced.'});
-   return r.response===1;
-  },existing?.hash??null);
-  if(!saved)return null;
-  lastFolder=path.dirname(output);
-  const id=rememberDesign(output,format==='html'?fingerprint(html):null,existing?existingId:undefined);
-  return {id,name:path.basename(output),kind:format,...(size||{})};
+  if(picking)return null;
+  picking=true;
+  try{
+   checkSize(html);
+   if(!isClip(format)&&!['html','png','webp','jpg'].includes(format))throw Error('Unsupported format.');
+   const raster=format!=='html';
+   if(raster&&!visual(html))throw Error('Image export requires a visual overlay project.');
+   const size=outputSize?dimensions(outputSize):null;
+   if(raster&&!size)throw Error('Choose an image resolution.');
+   const safe=assertDesignName((name||'Overlay Studio.html').replace(/\.(html?|png|webp)$/i,'')+'.'+format,format);
+   const folder=folderId?store.get(folderId,'directory').path:lastFolder||path.join(app.getPath('documents'),'Twitch Overlay');
+   if(folderId){if(!(await store.stat(folder)).isDirectory())throw Error('Choose an available project folder.')}
+   else await fs.mkdir(folder,{recursive:true});
+   const existing=format==='html'&&existingId?savedSuiteFiles.get(existingId):null;
+   if(existingId&&format==='html'&&!existing?.hash)throw Error('Saved design reference expired. Reopen the file or Save As.');
+   const chosen=existing?{filePath:existing.path}:await dialog.showSaveDialog(win,{title:raster?'Export media':'Save design',defaultPath:path.join(folder,safe),filters:[{name:format.toUpperCase(),extensions:format==='html'?['html','htm']:[format]}]});
+   if(chosen.canceled||!chosen.filePath)return null;
+   const ext=path.extname(chosen.filePath).toLowerCase();
+   const output=(format==='html'?['.html','.htm'].includes(ext):ext==='.'+format)?chosen.filePath:chosen.filePath+'.'+format;
+   assertDesignName(path.basename(output),format);
+   let saved;
+   if(isClip(format)){
+    try{await fs.lstat(output);throw Error('Media already exists. Choose a new filename.')}catch(e){if(e.code!=='ENOENT')throw e}
+    await renderRaster(html,{...size,fps:outputSize.fps,seconds:outputSize.seconds},format,{BrowserWindow,session},output);
+    saved=true;
+   }else if(raster){
+    const image=await renderRaster(html,size,format,{BrowserWindow,session});
+    // Do not overwrite an unrelated file when exporting a still image.
+    try{await fs.writeFile(output,image,{flag:'wx',mode:0o600});saved=true}catch(e){if(e.code==='EEXIST')throw Error('Image already exists. Choose a new filename.');throw e}
+   }else saved=await writeOverlay(output,html,async()=>{
+    const r=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Replace visual overlay'],defaultId:0,cancelId:0,message:'Replace '+path.basename(output)+'?',detail:'This updates the existing editable HTML file with the current design and output settings. Only Overlay Studio visual exports can be replaced.'});
+    return r.response===1;
+   },existing?.hash??null);
+   if(!saved)return null;
+   lastFolder=path.dirname(output);
+   const id=rememberDesign(output,format==='html'?fingerprint(html):null,existing?existingId:undefined);
+   return {id,name:path.basename(output),kind:format,...(size||{})};
+  }finally{picking=false}
  });
  handler('design-path',id=>savedSuiteFiles.get(id)?.path||null);
  handler('reveal-overlay',id=>{const file=savedSuiteFiles.get(id)?.path;if(file)shell.showItemInFolder(file)});

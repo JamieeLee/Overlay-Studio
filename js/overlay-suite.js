@@ -2509,28 +2509,29 @@
   el("designEndless").setAttribute("aria-pressed","true");
   syncButton.title=s.sync?"Pause edits and keep the current OBS preview":"Resume live edits in OBS";
  }
- let hostSources=[],listedHost="";
+ let hostSources=[],listedHost="",listedRevision=-1;
  const endpoint=()=>val("host")+":"+val("port");
  const sourceList=el("publishedSources"),refreshSelected=el("refreshPublished");
  el("listPublished").onclick=async()=>{
-  const host=endpoint();
-  refreshSelected.disabled=true;sourceList.replaceChildren();hostSources=[];
+  const host=endpoint(),revision=obsConnectionRevision;
+  el("listPublished").disabled=true;refreshSelected.disabled=true;sourceList.replaceChildren();hostSources=[];
   try{
    const rows=await enqueueOBS(()=>withOBSRequests(visualInputs));
-   if(host!==endpoint())throw Error("Connection changed. List sources again.");
-   listedHost=host;hostSources=rows;
+   if(host!==endpoint()||revision!==obsConnectionRevision)throw Error("Connection changed. List sources again.");
+   listedHost=host;listedRevision=revision;hostSources=rows;
    for(const row of rows)sourceList.add(new Option(row.inputName+" — "+row.file));
    refreshSelected.disabled=!rows.length;
    result.textContent=rows.length?"Select the file on the OBS machine after it has synchronized.":"No local HTML browser sources on this OBS host.";
   }catch(e){result.textContent=e.message}
+  finally{el("listPublished").disabled=false}
  };
  refreshSelected.onclick=async()=>{
-  const choice=hostSources[sourceList.selectedIndex],host=listedHost;
+  const choice=hostSources[sourceList.selectedIndex],host=listedHost,revision=listedRevision;
   if(!choice)return;
   refreshSelected.disabled=true;
   try{
    await enqueueOBS(()=>{
-    if(host!==endpoint())throw Error("Connection changed. List sources again.");
+    if(host!==endpoint()||revision!==obsConnectionRevision)throw Error("Connection changed. List sources again.");
     return withOBSRequests(request=>refreshVisualInput(request,choice));
    });
    result.textContent="OBS accepted refresh for "+choice.inputName+". Check the preview.";
@@ -2569,15 +2570,13 @@
   s.pending=true;
   try{
    if(full)s.media=null;
-   if(resend||s.retry){s.saved.clear();s.resend=false}
+   if(resend||s.retry)s.resend=false;
    const packet={session:s.id};
    if(changed||s.retry||fullDue){
     const draft=M.restore(state);
     draft.variants=[];
-    for(const l of draft.layers){
-     if(!l.source)continue;
-     if(s.saved.get(l.id)===l.source){l.source="";l.savedMedia=true}
-    }
+    // The independent OBS source may still contain an older saved file.
+    // Include current media; transport deduplicates only what this session sent.
     packet.design=draft;
     packet.revision=changed?s.revision+1:s.revision;
    }
@@ -2594,26 +2593,16 @@
   }finally{s.pending=false}
  }
  function startDesign(target){
-  const saved=new Map();
-  if(target===doc.sourceId){
-   const original=M.restore(baseline).doc;
-   const event=M.alertDesigns(original).find(d=>d.alert?.type===doc.alert?.type);
-   if(original.sourceId===target)for(const l of event?.layers||[])if(l.source)saved.set(l.id,l.source);
-  }
-  const s=liveDesign={target,source:doc.sourceId,id:crypto.randomUUID(),event:doc.alert?.type||"",connection:obsConnectionRevision,saved,sync:choice.value==="sync",held:M.snapshot(rehearsalDoc()),retry:0,revision:0};
+  const s=liveDesign={target,source:doc.sourceId,id:crypto.randomUUID(),event:doc.alert?.type||"",connection:obsConnectionRevision,sync:choice.value==="sync",held:M.snapshot(rehearsalDoc()),retry:0,revision:0};
   if(testSheet.open)testSheet.close();el("designSettings").disabled=true;syncButton.hidden=el("designResend").hidden=syncStop.hidden=false;el("suiteProjectOBS").hidden=true;
   syncLabel(s);s.timer=setInterval(()=>tickDesign(s),160);tickDesign(s);
  }
- let receiverFile=null;
+ let receiverFile=null,creatingReceiver=false;
  const receiverKey="studio.previewReceiver";
- function receiverId(){
-  let id=localStorage.getItem(receiverKey);
-  if(!id){id=crypto.randomUUID();localStorage.setItem(receiverKey,id)}
-  return id;
- }
+ const receiverId=()=>localStorage.getItem(receiverKey);
  const targetKey=()=>"studio.obs.target."+(notifications?"alerts":"design");
  function quickTest(play){
-  if(!previewAvailable()||busy||onceInFlight)return;
+  if(!previewAvailable()||busy||onceInFlight||creatingReceiver)return;
   const target=localStorage.getItem(targetKey());
   if(!target||target==="receiver"&&!localStorage.getItem(receiverKey))return settings(play);
   if(liveDesign)return;
@@ -2623,7 +2612,7 @@
  el("suiteProjectOBS").onclick=()=>quickTest("once");
  el("designSettings").onclick=()=>settings("once");
  function settings(play){
-  if(!previewAvailable()||busy||onceInFlight)return;
+  if(!previewAvailable()||busy||onceInFlight||creatingReceiver)return;
   el("obsDesignModes").hidden=false;
   choice.value=play;
   el("testBatch").value="one";rehearsalMode();
@@ -2632,19 +2621,23 @@
  };
  el("closeProjectTest").onclick=()=>testSheet.close();
  el("createReceiver").onclick=async()=>{
+  if(creatingReceiver)return;
+  creatingReceiver=true;el("createReceiver").disabled=true;
   try{
-   const receiver=M.create();receiver.name="OBS draft preview";receiver.sourceId=receiverId();
+   const receiver=M.create();receiver.name="OBS draft preview";receiver.sourceId=receiverId()||crypto.randomUUID();
    const file=await window.studioDesktop.exportOverlay(receiver.name+".html",exportVisualOverlay(receiver),"html",receiver.output,projectFolder?.id);
    if(!file)return;
+   localStorage.setItem(receiverKey,receiver.sourceId);
    receiverFile=file;el("dragReceiver").hidden=false;el("testReceiver").disabled=false;
    result.textContent="Drag "+file.name+" to OBS as a Browser source.";
   }catch(e){result.textContent=e.message}
+  finally{creatingReceiver=false;el("createReceiver").disabled=false}
  };
  el("dragReceiver").ondragstart=e=>{e.preventDefault();if(receiverFile)window.studioDesktop.dragOverlay(receiverFile.id)};
  el("testReceiver").onclick=()=>sendDraft(receiverId());
  el("testMatching").onclick=()=>sendDraft(doc.sourceId);
  async function sendDraft(target){
-  if(busy||!previewAvailable()||liveDesign||onceInFlight)return;
+  if(!target||busy||!previewAvailable()||liveDesign||onceInFlight||creatingReceiver)return;
   try{
    const key=targetKey(),preference=target===doc.sourceId?"matching":"receiver";
    if(choice.value!=="once")return startDesign(target);
@@ -2656,31 +2649,12 @@
    if(!all)draft.variants=[];
    if(draft.alert)draft.alert.client="";
    for(const v of draft.variants)v.alert.client="";
-   // Keep small previews compatible with previously exported browser sources.
-   const matching=target===doc.sourceId&&!dirty();
-   const large=!(matching&&draft.alert)&&new Blob([JSON.stringify(draft)]).size>smallLimit;
-   const savedTrigger=matching&&(draft.alert||large);
-   if(!savedTrigger&&large&&target===doc.sourceId){
-    const saved=M.restore(baseline).doc;
-    if(saved.sourceId===target){
-     const originals=M.alertDesigns(saved);
-     for(const design of [draft,...draft.variants]){
-      const original=originals.find(v=>v.alert?.type===design.alert?.type);
-      for(const l of design.layers){
-       if(l.source&&original?.layers.some(v=>v.id===l.id&&v.type===l.type&&v.source===l.source)){
-        l.source="";l.savedMedia=true;
-       }
-      }
-     }
-    }
-   }
+   // Saving Studio's copy does not prove OBS has loaded that revision.
+   // Rehearse the current draft even when it is clean and IDs match.
    result.textContent="Sending…";
-   // Reuse media in the saved browser source without transmitting it again.
    await enqueueOBS(()=>{
     if(!previewScope(scope))throw Error("Design or event changed before the test started.");
-    return savedTrigger
-     ?obsEmit("OverlayStudioTrigger",{type:all?"all":draft.alert?.type||"replay"},target)
-     :obsEmit("OverlayStudioPreview",{design:draft,all},target);
+    return obsEmit("OverlayStudioPreview",{design:draft,all},target);
    });
    localStorage.setItem(key,preference);
    result.textContent=(all?"Sequence sent.":"Test sent.")+" OBS does not confirm visibility.";
@@ -3106,5 +3080,5 @@
  function paintPropertyGroup(){const p=el("suitePropertyPage").value;if(scrubbing&&!["overview","motion"].includes(p))stopMotion();el("suiteTransformGroup").hidden=p!=="overview"&&p!=="transform";el("suiteMotionGroup").hidden=p!=="overview"&&p!=="motion";el("suiteContentGroup").hidden=p!=="overview"&&p!=="content"}el("suitePropertyPage").onchange=paintPropertyGroup;
  function paintQuickMaterials(){const l=current(),g=el("suiteQuickGallery"),q=el("suiteQuickMaterials");g.replaceChildren();const source=[...el("suiteComponentMaterials").children,...el("suiteMaterials").children].filter(b=>!b.parentElement.hidden&&!b.disabled);q.hidden=!l||!source.length;for(const card of source.slice(0,16)){const b=button(card.lastElementChild?.textContent||card.title,"alt",()=>card.click());b.dataset.selected=card.dataset.selected;const chip=document.createElement("i");const sample=card.querySelector(".suiteMaterialSample");chip.style.background=sample?.style.background||card.firstElementChild?.style.color||"#bbb";b.prepend(chip);g.append(b)}}
  el("suiteAllMaterials").onclick=()=>setTab("materials");
- window.overlaySuite={layerCommand,fileCommand,recordMessage,resetMessages,cancelDrawing,stopMotion,historyCommand,syncNav,workspace:switchDocument,dirty:()=>dirty()||!!other?.dirty||parkedDirty(),busy:()=>busy||picking||!!drag||!!pan||!!pointDrag||!!drawing,open,discard:discardAll,export:saveAll,fit,zoom,showTab:tab=>{dockHidden=false;paintDock();saveDock();setTab(tab)},toggleDock:()=>{dockHidden=!dockHidden;paintDock();saveDock()},showSaved:()=>{if(savedFile?.purpose==="stream")window.studioWorkspace?.openSettings("Source");else if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id);else note("Save a design first.")}};paint("Ready · Create or open an overlay.");
+ window.overlaySuite={layerCommand,fileCommand,recordMessage,resetMessages,cancelDrawing,stopMotion,historyCommand,syncNav,workspace:switchDocument,dirty:()=>dirty()||!!other?.dirty||parkedDirty(),busy:()=>busy||picking||creatingReceiver||!!drag||!!pan||!!pointDrag||!!drawing,open,discard:discardAll,export:saveAll,fit,zoom,showTab:tab=>{dockHidden=false;paintDock();saveDock();setTab(tab)},toggleDock:()=>{dockHidden=!dockHidden;paintDock();saveDock()},showSaved:()=>{if(savedFile?.purpose==="stream")window.studioWorkspace?.openSettings("Source");else if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id);else note("Save a design first.")}};paint("Ready · Create or open an overlay.");
 })();

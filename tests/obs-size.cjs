@@ -97,6 +97,25 @@ async function run(size,dir){
   }finally{ctx.console=originalConsole}
   events.OverlayStudioLive({detail:{target:saved.sourceId,session:"periodic",stop:true}});
   console.log("Periodic full OBS recovery survived continuous edits after receiver cache loss.");
+  // The editor has saved a replacement media asset, but the matching OBS
+  // source is still loaded from the older file revision with the same IDs.
+  const stale=M.normalize(design);
+  stale.layers[0].source=design.layers[1].source;
+  assert.notEqual(stale.layers[0].source,design.layers[0].source);
+  ctx.runStudioOutput({style:{},replaceChildren(){}},stale,M);
+  const latest={id:"new-revision",target:design.sourceId,source:design.sourceId,connection:0,
+   saved:new Map(design.layers.map(l=>[l.id,l.source])),retry:0,revision:0,sync:true};
+  clock.liveDesign=latest;
+  await clock.tickDesign(latest);
+  assert.equal(frame.layers[0].source,design.layers[0].source,"Preview must transmit current media when OBS still has the previous saved revision");
+  bytes=0;design.layers[0].x=198;now+=1000;
+  await clock.tickDesign(latest);assert.equal(frame.layers[0].x,198);assert(bytes<100000,"Follow-up edit must reuse the transmitted assets");
+  events.OverlayStudioLive({detail:{target:design.sourceId,session:latest.id,stop:true}});
+  assert.equal(frame,stale,"Stop restores the actual independently loaded file");
+  // Restore original fixture target for the remaining checks.
+  ctx.runStudioOutput({style:{},replaceChildren(){}},saved,M);
+  console.log("Fresh live sessions transmit the correct media despite an older loaded matching file and still reuse small deltas.");
+
  }
  events.OverlayStudioLive({detail:{target:saved.sourceId,session:'test',stop:true}});assert.equal(frame,saved);
  if(size===5){

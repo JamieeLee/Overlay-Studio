@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Send the current Ads, Alerts and visual draft to OBS even when it has an older saved revision loaded. Reuse media only within the transmitted Live sync session; Resend restores current assets. Prevent cancelled preview receiver creation from leaving a phantom target and keep native file dialogs mutually exclusive.
 - Keep saved visual file identity when opening from Project folder or saving through the native menu. Refuse changes made externally since Open/Save; reopen or Save As without modifying the newer file. Fix first-use Stop OBS and reject stale marquee source refreshes; consolidate browser-file matching and remove confirmed unused code.
 - Stabilize native file reads and saves, including refusing conflicting synchronized-file changes and corrupted editable HTML. Validate imported media signatures and decoded dimensions, and keep pending save and edit gestures scoped to the current document.
 - Prevent queued OBS requests targeting changed connections, recheck stream/record state before source changes, and keep the alert queue advancing when an event is malformed or cannot render.
@@ -34,7 +35,7 @@
 - Refresh lettering, selection and effect bounds after fonts finish loading.
 
 - Scrub a standalone timer or motion cycle without adding keyframes. Preview up to the first minute when no keyframes are set.
-- One-click OBS tests can reuse unchanged media in matching HTML saved with this build. Live layered ads follow the remaining Twitch break duration.
+- Live layered ads follow the remaining Twitch break duration.
 
 - Selection handles follow straight lettering, Bézier curves and extending component parts. Timers measure the new lettering when their display changes.
 - Use Arrange to equalize horizontal or vertical gaps. Reverse a path with its handles, or open and close a text path.

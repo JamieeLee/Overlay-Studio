@@ -56,5 +56,31 @@
       "tests/studio-electron.cjs"
     ],
     "reason": "Keep a file revision fingerprint and stable native identity across normal Save and Project folder reopen, make Save all update existing sources, prevent stale legacy refresh/rename and first-use Stop failure. Remove confirmed unreferenced folder helper, unused preset and inspector locals, and unreachable null-connection branch; use one file-path matching routine across OBS workflows."
+  },
+  {
+    "id": "nightly-75-preview-identity-native-exclusion",
+    "kind": "behavior",
+    "areas": [
+      "A01",
+      "A08",
+      "A09",
+      "S02",
+      "S04",
+      "F01",
+      "B01",
+      "B02",
+      "B03",
+      "B04",
+      "T05",
+      "T06",
+      "T07"
+    ],
+    "tests": [
+      "tests/obs-size.cjs",
+      "tests/obs-rehearsal.cjs",
+      "tests/overlay-export.cjs",
+      "tests/studio-electron.cjs"
+    ],
+    "reason": "Prove stale saved media and stale one-shot preview against an older matching OBS revision, use actual current draft and session delta reuse, guard cancelled receiver creation and changed list connection, and exclude overlapping native marquee, visual and archive pickers."
   }
 ]

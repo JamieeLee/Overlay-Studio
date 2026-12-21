@@ -19,7 +19,7 @@
 | A01 | Create layered Ads with a marquee, save HTML, add the exact file as an OBS Browser source in a private scene. Test once. | Correct source plays once; no other sources change. | |
 | A02 | Click Endless; wait beyond a normal timed test. Move via right inspector X/Y, canvas drag, anchor grid and padding. | Endless remains active; move controls are usable. Hold mode retains the transmitted version until Live sync/Resend. | |
 | A03 | Enable Live sync, drag and change numeric X/Y, padding and anchor repeatedly; pause and resume. | New positions appear in OBS without export/restart; paused output holds, resume sends current edits. | |
-| A04 | Save while editing, close/reopen saved ad, choose Endless and Live sync again. | Both modes available after save/reopen; right-side positioning still usable. Actual saved output persists. | |
+| A04 | Save while editing, close/reopen saved ad, choose Endless and Live sync again. | Both modes available after save/reopen; right-side positioning still usable. Actual saved output persists. Before refreshing OBS, change a visible image and position, Save, then test once and Live sync; both show the current draft. Stop returns to the previously loaded published file until refreshed. | |
 | A05 | Create alert with image/text and two variants (e.g. follow + raid). Save collection and refresh matching OBS file. Test once, then Endless. | Correct selected alert repeats only during rehearsal; source returns transparent when stopped. | |
 | A06 | While Endless/Live sync active, type X/Y and use anchor/padding on supported layers, move by canvas; save, reopen and repeat. | No stuck controls; changes reflected for the selected event; no other variant moves. | |
 | A07 | Switch event during hold/live, test other variant, click Stop OBS. | Old rehearsal stops; correct variant targeted; no stuck loop or unexpected source content. | |
@@ -48,7 +48,7 @@ If any A01–A10 fails, halt the checklist, document it, and return to Issue #1.
 | C02 | Repeat A02–A08 for layered ad and alerts, with a second unaffected target. | Actual streaming PC preview tracks edits; stop and event switching target correctly. | |
 | C03 | Save a revised test HTML on design PC, wait for OneDrive/other sync, refresh selected published source. | Correct updated file; no stale/local-only path and no collateral refresh. | |
 | C04 | Change the test copy externally after opening, attempt Save. Then reopen or Save As. | Refusal for conflicting visual or marquee file change; external file preserved. Reopen or Save As to a new name. | |
-| C05 | Drop network briefly during live edit, observe expiry, reconnect, Resend; restart OBS. | No frozen rehearsal after lease, correct latest draft and saved-media recovery. | |
+| C05 | Drop network briefly during live edit, observe expiry, reconnect, Resend; restart OBS. | No frozen rehearsal after lease, correct latest draft and current-media recovery. | |
 | C06 | Close Studio on design PC, reboot/restart streaming OBS and verify real triggers if possible. | Exported timer/graphics/notifications continue without Studio. | |
 
 ## Session D — large-source matrix (split over sessions; 35–60 minutes)

@@ -65,3 +65,23 @@ context.renderOverlayDocument=render;
 real({user_name:'AfterFailure'},'cheer');assert.equal(name(),'AfterFailure');tick(6000);
 assert.equal(last(),null);
 console.log('OBS continuous alert and ad rehearsal: matching/receiver targeting, repeat, priority FIFO, live edits, stop and lease expiration passed.');
+
+// A clean editor document may be newer than the HTML already loaded in OBS.
+// Test once must rehearse the editor's current version, not trigger an
+// unrelated old snapshot just because its sourceId matches.
+(async()=>{
+ timers.clear();frames.length=0;
+ context.runStudioOutput(stage,project,M,()=>{});
+ const latest=M.normalize(project);
+ latest.layers[0].x=654;
+ const nodes=new Map(),el=id=>{if(!nodes.has(id))nodes.set(id,{value:"one"});return nodes.get(id)};
+ const editor=vm.createContext({M,doc:latest,busy:false,previewAvailable:()=>true,liveDesign:null,onceInFlight:false,creatingReceiver:false,
+  choice:{value:"once"},targetKey:()=>"test",el,dirty:()=>false,Blob,smallLimit:2*1024*1024,
+  result:{},testSheet:{open:false},localStorage:{setItem(){},getItem(){return null}},receiverKey:"receiver",
+  enqueueOBS:fn=>fn(),previewScope:()=>true,obsEmit:(name,data,target)=>send(name,data,target),note(){}});
+ const source=read("overlay-suite");
+ vm.runInContext(source.slice(source.indexOf(" async function sendDraft("),source.indexOf(" const isClip=format",source.indexOf(" async function sendDraft("))),editor);
+ await editor.sendDraft(latest.sourceId);
+ assert.equal(last()?.layers[0].x,654,"One-shot test must send the current draft even after Save");
+ console.log("One-shot rehearsal sends the current draft when the published source still holds an older revision.");
+})().catch(error=>{console.error(error);process.exitCode=1});
