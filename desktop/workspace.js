@@ -79,7 +79,6 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
     for(const n of nodes)if(n.dataset.propPage===remove)n.hidden=true;
    }
    props.classList.toggle("compactOverflow",props.scrollHeight>props.clientHeight+2);
-   const remaining=props.clientHeight-props.scrollHeight;
    // scrollHeight is at least clientHeight; measure the final visible group
    // to find the actual unused area inside the inspector.
    const visible=nodes.filter(n=>!n.hidden),last=visible.at(-1);
@@ -92,7 +91,7 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
   if(!materials.hidden)layoutMaterials();
  }
  function layoutMaterials(){
-  const materials=el("materialDock"),gallery=el("gallery"),tiles=Array.from(gallery.children),pager=materials.querySelector(".materialPager"),title=materials.querySelector(".materialShelfTitle");
+  const materials=el("materialDock"),gallery=el("gallery"),tiles=Array.from(gallery.children),pager=materials.querySelector(".materialPager");
   if(!tiles.length||!materials.clientHeight)return;
   const theme=el("themeTransfer"),shelf=materials.dataset.shelf==="true";
   // Measure real rows including the tallest named swatch. No page scroll.

@@ -366,7 +366,6 @@ function createOverlayModel(){
  }
  function create(kind="blank"){
   const d={version:1,name:"Untitled overlay",width:1920,height:1080,layers:[]},add=(t,p)=>d.layers.push(layer(t,p));
-  const bg=(fill="#131321")=>add("rectangle",{name:"Background",x:0,y:0,w:1920,h:1080,fill,radius:0,locked:true});
   const text=(text,x,y,w,h,size,extra={})=>add("text",{name:text,text,x,y,w,h,size,fill:"#ffffff",...extra});
   if(kind.startsWith("alert-")&&Object.hasOwn(triggers,kind.slice(6))){
    const type=kind.slice(6);

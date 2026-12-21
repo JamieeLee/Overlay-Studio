@@ -48,14 +48,3 @@ async function createFreshMarqueeHandle(){
  catch(e){if(e.name!=='NotFoundError')throw e;}
  return marqueeFolder.getFileHandle(DEFAULT_MARQUEE,{create:true});
 }
-async function chooseMarqueeFolder(){
- if(!window.showDirectoryPicker){projectStatus('Folder access is not supported. Use Link existing HTML.');return}
- if(dirtyProject()&&!confirm('Search another folder and discard unsaved edits?'))return;
- try{const options={id:'marquee-files',mode:'readwrite'};if(marqueeFolder)options.startIn=marqueeFolder;else if(linkedHandle||rememberedHandle)options.startIn=linkedHandle||rememberedHandle;
- const h=await showDirectoryPicker(options);
- const beside=!window.desktopHandles&&location.protocol==='file:'&&confirm('Is this the folder containing the Setup.html you are running now? This lets Studio prepare the drag-and-drop path automatically.');
- await rememberFolder(h,beside);if(linkedHandle&&await folderContains(linkedHandle)){await inferLinkedPath(linkedHandle);projectStatus('Marquee folder remembered.');return}
- await discoverMarquee(true);
- }catch(e){if(e.name!=='AbortError')projectStatus('Folder access unavailable. '+e.message)}
-}
-

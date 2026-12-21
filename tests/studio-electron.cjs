@@ -1115,6 +1115,28 @@ app.whenReady().then(async()=>{
   await el("suiteImageFile").onchange({target:{files:[new File(["GIF89a0000000"],"wrong.png",{type:"image/png"})]}});
   check(el("suiteStatus").textContent.includes("signature")&&el("suiteCanvas").querySelectorAll(".suite-layer").length===before,"Mismatched media altered project");
   console.log("Editor geometry verified corrupt source and mismatched media rejection without replacing current artwork");
+  // Folder reopen must keep the exact saved-file identity through toolbar
+  // Save and native-menu/close Save all, without converting those to Save As.
+  switchWorkspace("overlays");
+  const persisted=exportVisualOverlay(OverlayModel.create("brb"));
+  window.studioDesktop.defaultFolder=async()=>({id:"folder"});
+  window.studioDesktop.list=async()=>[{id:"listed",name:"Saved.html"}];
+  window.studioDesktop.readDesign=async()=>({id:"saved-file",text:persisted});
+  const saveIDs=[];
+  window.studioDesktop.exportOverlay=async(name,html,format,output,folder,id)=>{
+   saveIDs.push(id);return {id:"saved-revision-"+saveIDs.length,name,kind:"html"};
+  };
+  await el("folderOpen").onclick();
+  await el("folderItems").firstElementChild.onclick();
+  check(!el("projectFolderDialog").open&&el("suiteCanvas").querySelector(".suite-layer"),"Folder reopen failed");
+  await el("suiteExport").onclick();
+  check(saveIDs[0]==="saved-file","Folder reopen discarded native identity: "+saveIDs[0]);
+  el("suiteLayers").querySelector(".suiteLayerName").click();
+  const edit=field("x");check(edit&&!edit.disabled,"Folder reopen layer not editable");
+  edit.value=String(Number(edit.value)+19);edit.dispatchEvent(new Event("change"));
+  await window.overlaySuite.export();
+  check(saveIDs.includes("saved-revision-1"),"Save all bypassed existing file identity");
+  console.log("Editor geometry verified Project folder reopen and Save all preserve native source identity");
   return {saved,rehearsal,adSaved,adPacket};
  })()`);
  for(const [source,packet] of [[proof.saved,proof.rehearsal],[proof.adSaved,proof.adPacket]]){

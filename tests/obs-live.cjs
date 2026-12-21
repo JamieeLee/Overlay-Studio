@@ -12,6 +12,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/obs-test.js'),'utf8'),ctx);
  const run=s=>vm.runInContext(s,ctx),flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve()};
  const fire=()=>{const pending=[...timers.values()];timers.clear();pending.forEach(f=>f())};
+ // Stop must work on first use, even if the preview was started before Studio reopened.
+ await run('sendOBS(0)');
+ assert.equal(sent.at(-1)?.event_name,'JamieLinuxOverlayTestV1_0');
+ sent.length=0;fire();el("liveOBSTest").checked=true;
  block=true;const starting=run('sendOBS(60)');await flush();
  assert.equal(sent.length,1);design={message:'edited during start'};requestResolve();await starting;fire();await flush();
  assert.equal(sent.at(-1).event_data.design.message,'edited during start');
@@ -34,6 +38,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
  el('liveOBSTest').checked=false;await el('liveOBSTest').onchange();assert.equal(el('obsTest-endless').attributes['aria-pressed'],'false');assert.equal(sent.at(-1).event_name,'JamieLinuxOverlayTestV1_0');
  el('liveOBSTest').checked=true;block=true;const rapid=el('liveOBSTest').onchange();await flush();el('liveOBSTest').checked=false;const stopped=el('liveOBSTest').onchange();requestResolve();await rapid;await stopped;assert.equal(el('obsTest-endless').attributes['aria-pressed'],'false');assert.equal(sent.at(-1).event_name,'JamieLinuxOverlayTestV1_0');
  el('liveOBSTest').checked=true;await el('liveOBSTest').onchange();await run('sendOBS(0)');assert.equal(el('liveOBSTest').checked,false);
+ const stopCount=sent.length;run('obsConnectionRevision++');await run('sendOBS(0)');assert.equal(sent.length,stopCount+1,'Completed Stop must not retain an obsolete connection');
  const count=sent.length;run('imported=null');await run('sendOBS(60)');assert.equal(sent.length,count);assert.match(el('obsState').textContent,/Link or create/);run('imported={id:"source"}');await run('sendOBS("endless")');run('imported={id:"other"}');await run('sendOBS(0)');assert.equal(sent.at(-1).event_data.target,'source');run('imported={id:"source"}');
  failure=Object.assign(Error('Could not connect to OBS.'),{code:'OBS_CONNECTION'});await run('sendOBS(10)');assert.equal(run('obsTestFailure'),'connection');assert.equal(el('obsTestConnection').textContent,'OBS disconnected.');assert.equal(el('liveOBSTest').checked,false);
  failure=Error('OBS rejected the request.');await run('sendOBS(10)');assert.equal(run('obsTestFailure'),'test');assert.match(el('obsTestConnection').textContent,/OBS authenticated/);

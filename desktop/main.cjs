@@ -4,7 +4,7 @@ const path=require('node:path');
 const fs=require('node:fs/promises');
 const {pathToFileURL}=require('node:url');
 const {FileStore,assertName,isMarquee}=require('./file-store.cjs');
-const {MAX:visualLimit,checkSize,writeOverlay,visual,assertDesignName}=require('./overlay-export.cjs');
+const {MAX:visualLimit,checkSize,writeOverlay,visual,assertDesignName,fingerprint}=require('./overlay-export.cjs');
 const {isClip}=require('./overlay-media.cjs');
 const {renderRaster,dimensions}=require('./overlay-raster.cjs');
 const {randomUUID}=require('node:crypto');
@@ -217,8 +217,8 @@ function register(){
  handler('recovery',require('./recovery.cjs')(app.getPath('userData'),visualLimit));
  let picking=false,lastFolder,mediaFolder;
  const types={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',svg:'image/svg+xml',webp:'image/webp',gif:'image/gif',avif:'image/avif',bmp:'image/bmp',mp4:'video/mp4',webm:'video/webm'};
- function rememberDesign(file){
-  const id=randomUUID();savedSuiteFiles.set(id,file);
+ function rememberDesign(file,hash=null,id=randomUUID()){
+  savedSuiteFiles.delete(id);savedSuiteFiles.set(id,{path:file,hash});
   if(savedSuiteFiles.size>64)savedSuiteFiles.delete(savedSuiteFiles.keys().next().value);
   return id;
  }
@@ -263,7 +263,7 @@ function register(){
     const {bytes}=await store.readPath(file,visualLimit-total);
     total+=bytes.length;
     if(!media&&!['ora','psd'].includes(ext)&&isMarquee(bytes.toString('utf8')))throw Error('Open linked marquees from Ads to preserve pairing.');
-    items.push({name:path.basename(file),type:media?types[ext]:'text/html',bytes:new Uint8Array(bytes),id:media||['svg','ora','psd'].includes(ext)?null:rememberDesign(file)});
+    items.push({name:path.basename(file),type:media?types[ext]:'text/html',bytes:new Uint8Array(bytes),id:media||['svg','ora','psd'].includes(ext)?null:rememberDesign(file,fingerprint(bytes))});
    }
    if(media)mediaFolder=path.dirname(paths[0]);else lastFolder=path.dirname(paths[0]);
    return items.length===1?items[0]:items;
@@ -280,8 +280,9 @@ function register(){
   const folder=folderId?store.get(folderId,'directory').path:lastFolder||path.join(app.getPath('documents'),'Twitch Overlay');
   if(folderId){if(!(await store.stat(folder)).isDirectory())throw Error('Choose an available project folder.')}
   else await fs.mkdir(folder,{recursive:true});
-  const existing=format==='html'&&savedSuiteFiles.get(existingId);
-  const chosen=existing?{filePath:existing}:await dialog.showSaveDialog(win,{title:raster?'Export media':'Save design',defaultPath:path.join(folder,safe),filters:[{name:format.toUpperCase(),extensions:format==='html'?['html','htm']:[format]}]});
+  const existing=format==='html'&&existingId?savedSuiteFiles.get(existingId):null;
+  if(existingId&&format==='html'&&!existing?.hash)throw Error('Saved design reference expired. Reopen the file or Save As.');
+  const chosen=existing?{filePath:existing.path}:await dialog.showSaveDialog(win,{title:raster?'Export media':'Save design',defaultPath:path.join(folder,safe),filters:[{name:format.toUpperCase(),extensions:format==='html'?['html','htm']:[format]}]});
   if(chosen.canceled||!chosen.filePath)return null;
   const ext=path.extname(chosen.filePath).toLowerCase();
   const output=(format==='html'?['.html','.htm'].includes(ext):ext==='.'+format)?chosen.filePath:chosen.filePath+'.'+format;
@@ -298,26 +299,27 @@ function register(){
   }else saved=await writeOverlay(output,html,async()=>{
    const r=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Replace visual overlay'],defaultId:0,cancelId:0,message:'Replace '+path.basename(output)+'?',detail:'This updates the existing editable HTML file with the current design and output settings. Only Overlay Studio visual exports can be replaced.'});
    return r.response===1;
-  });
+  },existing?.hash??null);
   if(!saved)return null;
   lastFolder=path.dirname(output);
-  const id=rememberDesign(output);
+  const id=rememberDesign(output,format==='html'?fingerprint(html):null,existing?existingId:undefined);
   return {id,name:path.basename(output),kind:format,...(size||{})};
  });
- handler('design-path',id=>savedSuiteFiles.get(id)||null);
- handler('reveal-overlay',id=>{const file=savedSuiteFiles.get(id);if(file)shell.showItemInFolder(file)});
+ handler('design-path',id=>savedSuiteFiles.get(id)?.path||null);
+ handler('reveal-overlay',id=>{const file=savedSuiteFiles.get(id)?.path;if(file)shell.showItemInFolder(file)});
  ipcMain.on('studio:drag-overlay',(event,id)=>{
   if(!win||event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||event.senderFrame.url!==PAGE)return;
-  const file=savedSuiteFiles.get(id);if(!file)return;
+  const file=savedSuiteFiles.get(id)?.path;if(!file)return;
   try{
    const pixels=Buffer.alloc(32*32*4);for(let y=0;y<32;y++)for(let x=0;x<32;x++){const i=(y*32+x)*4,edge=x<3||x>28||y<3||y>28;pixels[i]=edge?214:56;pixels[i+1]=edge?241:52;pixels[i+2]=edge?133:48;pixels[i+3]=255}const icon=nativeImage.createFromBitmap(pixels,{width:32,height:32});
    event.sender.startDrag({file,icon});
   }catch{}
  });
  handler('read-design',async id=>{
-  const file=await store.read(id,visualLimit);
-  if(!visual(file.text))throw Error('Select a saved visual design. Open linked messages in Settings.');
-  return file;
+  const {path:file}=store.get(id,'file');
+  const {bytes,lastModified}=await store.readPath(file,visualLimit),text=bytes.toString('utf8');
+  if(!visual(text))throw Error('Select a saved visual design. Open linked messages in Settings.');
+  return {text,lastModified,id:rememberDesign(file,fingerprint(bytes))};
  });
  handler('read',id=>store.read(id));handler('write',(id,t,expected)=>store.write(id,t,expected));
  handler('child',(id,n,c)=>store.child(id,n,c===true));handler('list',id=>store.list(id));

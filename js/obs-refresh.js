@@ -2,7 +2,15 @@
 function normalizedSourcePath(value){
  try{let p=String(value||'');if(/^file:\/\//i.test(p)){const u=new URL(p);if(u.host&&u.host!=='localhost')return '';p=decodeURIComponent(u.pathname).replace(/^\/(?=[a-z]:)/i,'')}p=p.replaceAll('\\','/');return /^[a-z]:\//i.test(p)?p.toLowerCase():p}catch{return ''}
 }
+function browserFilePath(settings={}){
+ return settings.is_local_file?settings.local_file||"":/^file:\/\//i.test(settings.url||"")?settings.url:"";
+}
+function sameSourcePath(a,b){const key=normalizedSourcePath(a);return !!key&&key===normalizedSourcePath(b)}
 function sourcePathName(p){return normalizedSourcePath(p).split('/').pop()||''}
+async function confirmInputFile(request,inputName,path){
+ const {inputSettings}=await request("GetInputSettings",{inputName});
+ if(!sameSourcePath(browserFilePath(inputSettings),path))throw Error("Source changed during refresh. List OBS sources again.");
+}
 function obsConnectionError(message){const error=Error(message);error.code='OBS_CONNECTION';return error}
 async function withOBSRequests(run){
  const host=val('host'),port=Number(val('port')),password=el('password').value,connection=obsConnectionRevision;
@@ -32,8 +40,8 @@ async function withOBSRequests(run){
 }
 async function findMarqueeInput(request,path,name,confirmMatch){
  const {inputs=[]}=await request('GetInputList',{inputKind:'browser_source'});const exact=[],named=[];
- for(const input of inputs){const {inputSettings:s={}}=await request('GetInputSettings',{inputName:input.inputName});const p=s.is_local_file?s.local_file:(/^file:\/\//i.test(s.url||'')?s.url:'');if(!p)continue;
-  const item={name:input.inputName,path:p};if(path&&normalizedSourcePath(p)===normalizedSourcePath(path))exact.push(item);else if(sourcePathName(p).toLowerCase()===name.toLowerCase())named.push(item);
+ for(const input of inputs){const {inputSettings:s={}}=await request('GetInputSettings',{inputName:input.inputName});const p=browserFilePath(s);if(!normalizedSourcePath(p))continue;
+  const item={name:input.inputName,path:p};if(sameSourcePath(p,path))exact.push(item);else if(sourcePathName(p).toLowerCase()===name.toLowerCase())named.push(item);
  }
  if(exact.length===1)return exact[0];if(exact.length>1)throw Error('More than one OBS source uses this path. Refresh the intended source manually.');
  if(named.length===1&&confirmMatch(named[0]))return named[0];
@@ -44,7 +52,21 @@ function refreshStatus(message){for(const id of ["refreshReport","refreshSourceR
 async function refreshMarquee(){
  if(refreshingMarquee)return false;if(!imported||!savedHTML){refreshStatus('Save or link your marquee first.');return false}
  refreshingMarquee=true;refreshStatus('Looking for your existing OBS browser source…');
- try{const name=await withOBSRequests(async request=>{const item=await findMarqueeInput(request,dragURL(),linkedName,item=>confirm('Refresh OBS source “'+item.name+'” at '+item.path+'? Confirm it uses the saved marquee and any OneDrive sync has finished.'));await request('PressInputPropertiesButton',{inputName:item.name,propertyName:'refreshnocache'});return item.name});refreshStatus('OBS accepted the refresh for '+name+'. Check OBS for the Twitch connection message.');return true}
+ const target=imported.id,path=dragURL(),nameAtStart=linkedName;
+ const current=()=>imported?.id===target&&dragURL()===path&&linkedName===nameAtStart;
+ try{
+  const name=await enqueueOBS(()=>{
+   if(!current())throw Error("Linked marquee changed.");
+   return withOBSRequests(async request=>{
+    const item=await findMarqueeInput(request,path,nameAtStart,item=>confirm('Refresh OBS source “'+item.name+'” at '+item.path+'? Confirm it uses the saved marquee and any OneDrive sync has finished.'));
+    await confirmInputFile(request,item.name,item.path);
+    if(!current())throw Error("Linked marquee changed.");
+    await request('PressInputPropertiesButton',{inputName:item.name,propertyName:'refreshnocache'});
+    return item.name;
+   });
+  });
+  refreshStatus('OBS accepted the refresh for '+name+'. Check OBS for the Twitch connection message.');return true
+ }
  catch(e){refreshStatus(e.message+' In OBS, right-click the existing browser source → Refresh. If not installed, use Add to OBS.');return false}
  finally{refreshingMarquee=false}
 }
@@ -52,13 +74,13 @@ async function refreshMarquee(){
 // OBS names local-file drops after the filename, ignoring URL layer-name metadata.
 // Only rename an exact-path browser input with OBS's default filename-based name.
 const MARQUEE_OBS_NAME='Twitch Ad Marquee';
-async function cleanMarqueeInputName(request,path){
+async function cleanMarqueeInputName(request,path,current=()=>true){
  const target=normalizedSourcePath(path);if(!target)throw Error('Resolve the saved marquee location first.');
  const {inputs=[]}=await request('GetInputList');const matches=[];
  for(const input of inputs){
   if(input.inputKind!=='browser_source'&&input.unversionedInputKind!=='browser_source')continue;
   const {inputSettings:s={}}=await request('GetInputSettings',{inputName:input.inputName});
-  if(s.is_local_file&&normalizedSourcePath(s.local_file)===target)matches.push(input);
+  if(s.is_local_file&&sameSourcePath(s.local_file,target))matches.push(input);
  }
  if(matches.length!==1)throw Error(matches.length?'Multiple OBS sources use this file. Rename the intended source manually.':'No matching local marquee source found.');
  const input=matches[0],name=input.inputName,filename=target.split('/').pop();
@@ -67,6 +89,8 @@ async function cleanMarqueeInputName(request,path){
  const stem=name.replace(/ \(\d+\)$/,'');
  if(stem.toLowerCase()!==filename.toLowerCase())return {name,changed:false};
  if(inputs.some(i=>i.inputName===MARQUEE_OBS_NAME))throw Error('An OBS source already uses the name '+MARQUEE_OBS_NAME+'.');
+ await confirmInputFile(request,name,path);
+ if(!current())throw Error('Linked marquee changed.');
  await request('SetInputName',{inputName:name,newInputName:MARQUEE_OBS_NAME});
  return {name:MARQUEE_OBS_NAME,changed:true};
 }
@@ -78,7 +102,8 @@ async function cleanDroppedMarquee(path=dragURL(),automatic=false){
  namingMarquee=true;
  const report=el('refreshSourceReport');
  try{
-  const result=await withOBSRequests(request=>cleanMarqueeInputName(request,path));
+  const target=imported.id,current=()=>imported?.id===target&&sameSourcePath(path,dragURL());
+  const result=await enqueueOBS(()=>{if(!current())throw Error('Linked marquee changed.');return withOBSRequests(request=>cleanMarqueeInputName(request,path,current))});
   report.textContent=result.changed?'OBS source renamed to '+result.name+'.':result.name===MARQUEE_OBS_NAME?'OBS source name is already correct.':'Existing custom source name preserved: '+result.name+'.';
   return true;
  }catch(e){if(!automatic)report.textContent=e.message+' You can also rename the source in OBS.';return false}
@@ -97,14 +122,12 @@ async function refreshExactRuntimeInputs(request,path){
  const matches=[];
  for(const input of inputs){
   const {inputSettings:s={}}=await request("GetInputSettings",{inputName:input.inputName});
-  const p=s.is_local_file?s.local_file:(/^file:\/\//i.test(s.url||"")?s.url:"");
-  if(p&&normalizedSourcePath(p)===target)matches.push(input.inputName);
+  const p=browserFilePath(s);
+  if(sameSourcePath(p,target))matches.push(input.inputName);
  }
  if(!matches.length)throw Error("No exact matching OBS source.");
  for(const inputName of matches){
-  const {inputSettings:s={}}=await request("GetInputSettings",{inputName});
-  const p=s.is_local_file?s.local_file:s.url;
-  if(normalizedSourcePath(p)!==target)throw Error("Source changed during refresh. Try again.");
+  await confirmInputFile(request,inputName,path);
   await requireIdleOBS(request);
   await request("PressInputPropertiesButton",{inputName,propertyName:"refreshnocache"});
  }
@@ -136,13 +159,12 @@ async function installVisualSource(request,file,output){
  for(const input of inputs){
   if(![input.inputKind,input.unversionedInputKind].includes("browser_source"))continue;
   const {inputSettings:s}=await request("GetInputSettings",{inputName:input.inputName});
-  const p=s.is_local_file?s.local_file:(/^file:\/\//i.test(s.url||"")?s.url:null);
-  if(p&&normalizedSourcePath(p)===normalizedSourcePath(file))matches.push(input.inputName);
+  const p=browserFilePath(s);
+  if(sameSourcePath(p,file))matches.push(input.inputName);
  }
  if(matches.length>1)throw Error("Multiple browser sources use this file. Select the intended one in OBS.");
  if(matches.length){
-  const {inputSettings:s={}}=await request("GetInputSettings",{inputName:matches[0]});
-  if(normalizedSourcePath(s.is_local_file?s.local_file:s.url)!==normalizedSourcePath(file))throw Error("Source changed during refresh. Try again.");
+  await confirmInputFile(request,matches[0],file);
   await requireIdleOBS(request);
   await request("PressInputPropertiesButton",{inputName:matches[0],propertyName:"refreshnocache"});
   return "Refreshed "+matches[0];
@@ -164,7 +186,7 @@ async function visualInputs(request){
  const rows=[];
  for(const {inputName} of inputs){
   const {inputSettings:s}=await request("GetInputSettings",{inputName});
-  const file=s.is_local_file?s.local_file:/^file:\/\//i.test(s.url||"")?s.url:"";
+  const file=browserFilePath(s);
   if(file&&/\.html?$/i.test(file))rows.push({inputName,file});
  }
  return rows;

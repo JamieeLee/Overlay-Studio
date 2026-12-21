@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Keep saved visual file identity when opening from Project folder or saving through the native menu. Refuse changes made externally since Open/Save; reopen or Save As without modifying the newer file. Fix first-use Stop OBS and reject stale marquee source refreshes; consolidate browser-file matching and remove confirmed unused code.
 - Stabilize native file reads and saves, including refusing conflicting synchronized-file changes and corrupted editable HTML. Validate imported media signatures and decoded dimensions, and keep pending save and edit gestures scoped to the current document.
 - Prevent queued OBS requests targeting changed connections, recheck stream/record state before source changes, and keep the alert queue advancing when an event is malformed or cannot render.
 - Gate Nightly packaging on a current-feature regression inventory and changed-behavior tests; add repeatable synthetic large-source QA fixtures for physical OBS tests.

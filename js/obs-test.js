@@ -119,14 +119,13 @@ async function sendOBS(seconds,fullPass=false){
  const connection=obsConnectionRevision;
  const generation=++obsGeneration;obsTestFailure="";clearOBSTest();pendingEndless=seconds==="endless";pendingTarget=target;pendingConnection=connection;
  if(!target){pendingEndless=false;pendingTarget=null;pendingConnection=null;el("liveOBSTest").checked=false;obsTestFailure="test";el("obsState").textContent="Link or create a marquee before testing in OBS.";return}
- if(seconds===0){el("liveOBSTest").checked=false;flashStop();if(previousConnection!==undefined&&previousConnection!==connection){el("obsState").textContent="OBS connection changed. Previous test will expire.";pendingTarget=null;pendingConnection=null;return}}
- const report=msg=>{if(generation!==obsGeneration)return;el("obsState").textContent=msg;if(seconds===null)el("obsConnectState").textContent=msg};
+ if(seconds===0){el("liveOBSTest").checked=false;flashStop();if(previousConnection!=null&&previousConnection!==connection){el("obsState").textContent="OBS connection changed. Previous test will expire.";pendingTarget=null;pendingConnection=null;return}}
+ const report=msg=>{if(generation!==obsGeneration)return;el("obsState").textContent=msg};
  el("obsTestConnection").textContent="Checking OBS connection…";
  try{
   await enqueueOBS(async()=>{
    if(generation!==obsGeneration)return;
    if(seconds!==0&&target!==imported?.id)throw Error("Marquee changed before the test started.");
-   if(seconds===null){await withOBSRequests(async()=>{});return}
    if(seconds===0){await obsEmit("JamieLinuxOverlayTestV1_0",{},target);return}
    const endless=seconds==="endless",duration=endless?0:Number(seconds),design=config(),startedAt=Date.now();
    if(!endless&&(!Number.isFinite(duration)||duration<2||duration>300))throw Error("Invalid test duration.");
@@ -151,7 +150,7 @@ async function sendOBS(seconds,fullPass=false){
   if(seconds===0)report("Stop request sent to OBS.");
   else if(testIndicator)paintTestIndicator();
  }catch(e){if(generation===obsGeneration){clearOBSTest();el("liveOBSTest").checked=false;recordOBSTestFailure(e)}}
- finally{if(generation===obsGeneration){pendingEndless=false;pendingTarget=null}}
+ finally{if(generation===obsGeneration){pendingEndless=false;pendingTarget=null;pendingConnection=null}}
 }
 el("liveOBSTest").onchange=()=>{
  if(el("liveOBSTest").checked){

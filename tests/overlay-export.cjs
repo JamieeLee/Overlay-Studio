@@ -1,10 +1,20 @@
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
 const {visual,writeOverlay}=require('../desktop/overlay-export.cjs');
+const hash=text=>require('node:crypto').createHash('sha256').update(text).digest('hex');
 const html=(w)=>'<script type="application/json" id="twitch-overlay-project">'+JSON.stringify({version:1,width:1920,height:1080,layers:[],output:{width:w,height:1080}})+'</script><script>function renderOverlayDocument(){}</script>';
 (async()=>{const dir=await fs.mkdtemp(path.join(os.tmpdir(),'suite-export-'));try{
  const f=path.join(dir,'overlay.html');assert(visual(html(1920)));assert(!visual('<!-- twitch-overlay-custom -->'+html(1920)));assert(!visual('const ticket=1;\n'+html(1920)));
  assert(await writeOverlay(f,html(1920),async()=>false));assert.equal(await writeOverlay(f,html(2560),async()=>false),false);assert.equal(await fs.readFile(f,'utf8'),html(1920));
  assert(await writeOverlay(f,html(2560),async()=>true));assert.equal(await fs.readFile(f,'utf8'),html(2560));
+ // A stale opened snapshot cannot overwrite a newer external edit, even if
+ // the renderer would accept the ordinary replacement confirmation.
+ let asked=0;
+ await assert.rejects(writeOverlay(f,html(1920),async()=>{asked++;return true},hash(html(1920))),/changed on disk/);
+ assert.equal(asked,0);assert.equal(await fs.readFile(f,'utf8'),html(2560));
+ const missing=path.join(dir,'missing.html');
+ await assert.rejects(writeOverlay(missing,html(1920),async()=>true,hash(html(1920))),/changed on disk/);
+ await assert.rejects(fs.stat(missing),{code:'ENOENT'});
+ assert(await writeOverlay(f,html(2560),async()=>true,hash(html(2560))));
  await assert.rejects(writeOverlay(f,'<html>unrelated</html>',async()=>true));assert.equal(await fs.readFile(f,'utf8'),html(2560));
  await fs.writeFile(f,'unrelated');await assert.rejects(writeOverlay(f,html(1920),async()=>true));assert.equal(await fs.readFile(f,'utf8'),'unrelated');
  const {MAX,checkSize}=require('../desktop/overlay-export.cjs');
@@ -18,10 +28,11 @@ const html=(w)=>'<script type="application/json" id="twitch-overlay-project">'+J
  const folder=await store.remember(dir,'directory');
  // Exercise the desktop IPC handler with the OS dialog replaced by a test double.
  const src=await fs.readFile(path.join(__dirname,'../desktop/main.cjs'),'utf8');
- const picker=src.slice(src.indexOf(' let picking=false'),src.indexOf(" handler('suite-export'"));
- const dialog={};let open,archive;
- const bind=new Function('handler','dialog','app','win','store','fs','path','randomUUID','savedSuiteFiles','isMarquee','visualLimit',picker);
- bind((name,fn)=>{if(name==='suite-open')open=fn;if(name==='workspace-archive')archive=fn},dialog,{getPath:()=>dir},{},store,fs,path,require('node:crypto').randomUUID,new Map(),require('../desktop/file-store.cjs').isMarquee,MAX);
+ const picker=src.slice(src.indexOf(' let picking=false'),src.indexOf(" handler('read',"));
+ const dialog={},handlers={};
+ const bind=new Function('handler','dialog','app','win','store','fs','path','randomUUID','savedSuiteFiles','isMarquee','visualLimit','fingerprint','checkSize','writeOverlay','visual','assertDesignName','isClip','dimensions','ipcMain','shell',picker);
+ bind((name,fn)=>handlers[name]=fn,dialog,{getPath:()=>dir},{},store,fs,path,require('node:crypto').randomUUID,new Map(),require('../desktop/file-store.cjs').isMarquee,MAX,hash,checkSize,writeOverlay,visual,require('../desktop/overlay-export.cjs').assertDesignName,require('../desktop/overlay-media.cjs').isClip,require('../desktop/overlay-raster.cjs').dimensions,{on(){}},{});
+ const open=handlers['suite-open'],archive=handlers['workspace-archive'],readDesign=handlers['read-design'],save=handlers['suite-export'],designPath=handlers['design-path'];
  const backed=path.join(dir,"portable.osproj"),project=require("../js/scene-project.js")(M);
  const visualScene=M.create("brb");
  const backup=project.projectPack([visualScene],null,["matching","receiver"]);
@@ -66,6 +77,23 @@ const html=(w)=>'<script type="application/json" id="twitch-overlay-project">'+J
  assert.equal((await store.read(entry.id,MAX)).text,large);
  await writeOverlay(design,large+' ',async()=>true);
  assert.equal((await store.read(entry.id,MAX)).text,large+' ');
+ const linked=await readDesign(entry.id);
+ assert.equal(designPath(linked.id),design);
+ dialog.showMessageBox=async()=>({response:1});
+ dialog.showSaveDialog=async()=>{throw Error('Existing design opened through folder should not ask for a new path')};
+ await fs.writeFile(design,large);
+ await assert.rejects(save('Large.html',large+' changed','html',null,folder.id,linked.id),/changed on disk/);
+ assert.equal(await fs.readFile(design,'utf8'),large);
+ const reopened=await readDesign(entry.id);
+ const saved=await save('Large.html',large+' changed','html',null,folder.id,reopened.id);
+ assert.equal(saved.id,reopened.id,'Ordinary Save should retain the same reference');
+ assert.equal(designPath(saved.id),design);
+ assert.equal(await fs.readFile(design,'utf8'),large+' changed');
+ const again=await save('Large.html',large+' again','html',null,folder.id,saved.id);
+ assert.equal(again.id,saved.id);assert.equal(designPath(again.id),design);
+ await assert.rejects(save('Large.html',large,'html',null,folder.id,linked.id),/changed on disk/);
+ await assert.rejects(save('Large.html',large,'html',null,folder.id,'expired'),/reference expired/);
+ console.log('Folder-open saved identity, repeated native save and stale external revision refusal passed.');
  assert.throws(()=>checkSize('x'.repeat(3*1024*1024)),/Custom HTML/);
  assert.throws(()=>checkSize('x'.repeat(MAX+1)),/128 MiB/);
  console.log('Large visual HTML save, project folder reopen, overwrite and separate size limits passed.');

@@ -1,6 +1,6 @@
 # Overlay Studio — stabilization manual acceptance
 
-**Use the successful build, exact commit and artifact run recorded in Issue #1.** This checklist is tied to that immutable revision; do not mix results from different Nightlies. The build version must match the installer manifest and Settings. The previous QA.md and roadmap remain authoritative for wider scope. This is a practical one-person plan: finish one session at a time, record failures once, and do not rerun automated pixel permutations by hand.
+**Do not start until Issue #1 records the final pre-QA audited build and explicit readiness for maintainer testing.** Use only the successful build, exact commit and artifact run recorded there. This checklist is tied to that immutable revision; do not mix results from different Nightlies. The build version must match the installer manifest and Settings. The previous QA.md and roadmap remain authoritative for wider scope. This is a practical one-person plan: finish one session at a time, record failures once, and do not rerun automated pixel permutations by hand.
 
 ## Start here
 
@@ -47,7 +47,7 @@ If any A01–A10 fails, halt the checklist, document it, and return to Issue #1.
 | C01 | Use streaming PC WebSocket (configured port, usually 4455), verify correct host. Use List OBS files and exact path on that PC. | Correct remote list/path, no assumption that local and remote drive letters match. | |
 | C02 | Repeat A02–A08 for layered ad and alerts, with a second unaffected target. | Actual streaming PC preview tracks edits; stop and event switching target correctly. | |
 | C03 | Save a revised test HTML on design PC, wait for OneDrive/other sync, refresh selected published source. | Correct updated file; no stale/local-only path and no collateral refresh. | |
-| C04 | Change the test copy externally after opening, attempt Save. Then reopen or Save As. | Warning/refusal for conflicting change; external file preserved. | |
+| C04 | Change the test copy externally after opening, attempt Save. Then reopen or Save As. | Refusal for conflicting visual or marquee file change; external file preserved. Reopen or Save As to a new name. | |
 | C05 | Drop network briefly during live edit, observe expiry, reconnect, Resend; restart OBS. | No frozen rehearsal after lease, correct latest draft and saved-media recovery. | |
 | C06 | Close Studio on design PC, reboot/restart streaming OBS and verify real triggers if possible. | Exported timer/graphics/notifications continue without Studio. | |
 
@@ -72,7 +72,7 @@ If a size fails, identify which phase, whether Studio/OBS crashed or timed out, 
 | ID | Do this | Expected | Result and notes |
 | --- | --- | --- | --- |
 | E01 | Upgrade from existing installation with backup; review Settings update indicator, What's New and build number. | Same installation identity, saved settings and media, correct notes. | |
-| E02 | Open via menu, Ctrl+O, toolbar; cancel 3 times, reopen, navigate Settings/What's New and repeat. | One native dialog at a time; no invisible picker. | |
+| E02 | Open via menu, Ctrl+O, toolbar; cancel 3 times, reopen, navigate Settings/What's New and repeat. | One native dialog at a time; no invisible picker. Open from Project folder and verify Save updates its existing source, not a new path. | |
 | E03 | Change inspector value then Save without losing focus. Cancel Save As; choose another file; attempt overwriting unrelated HTML. | Latest value saved, cancellation leaves work intact, unrelated file protected. | |
 | E04 | New/Open/workspace switch with dirty draft; try cancel, discard and Save separately. | Correct prompt, no stale selection or accidental lost draft. | |
 | E05 | Enable local recovery on throwaway project; forced close with unsaved work; restart and recover or decline. | Recovery separate from exported HTML, restored draft correct, decline does not overwrite published source. | |

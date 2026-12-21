@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('node:fs/promises'),path=require('node:path'),{randomUUID}=require('node:crypto');
+const fs=require('node:fs/promises'),path=require('node:path'),{randomUUID,createHash}=require('node:crypto');
 const {isClip}=require('./overlay-media.cjs');
 const MAX=128*1024*1024;
 function checkSize(html){
@@ -21,20 +21,28 @@ function visual(html){
  if(!m||!html.includes('function renderOverlayDocument('))return false;
  try{const p=JSON.parse(m[1]);return p.version===1&&Array.isArray(p.layers)&&p.layers.length<=100&&Number.isFinite(p.width)&&Number.isFinite(p.height)}catch{return false}
 }
+const fingerprint=bytes=>createHash('sha256').update(bytes).digest('hex');
 async function readExisting(output){
- return (await readBounded(output,MAX)).bytes.toString('utf8');
+ return (await readBounded(output,MAX)).bytes;
 }
-async function writeOverlay(output,html,confirmReplace){
+async function writeOverlay(output,html,confirmReplace,expected=null){
  checkSize(html);
- try{await fs.writeFile(output,html,{flag:'wx',mode:0o600});return true}catch(e){if(e.code!=='EEXIST')throw e}
- const old=await readExisting(output);
- if(!visual(old)||!visual(html))throw Error('Existing file is not a replaceable visual overlay. Export to a new filename; the original was not modified.');
+ if(expected!==null&&!/^[a-f0-9]{64}$/.test(expected))throw Error('Invalid saved design fingerprint.');
+ if(expected===null){
+  try{await fs.writeFile(output,html,{flag:'wx',mode:0o600});return true}catch(e){if(e.code!=='EEXIST')throw e}
+ }
+ const conflict=()=>Error('The overlay changed on disk. Reopen it or Save As a new file.');
+ let old;
+ try{old=await readExisting(output)}catch(e){if(expected!==null&&e.code==='ENOENT')throw conflict();throw e}
+ const before=fingerprint(old);
+ if(expected!==null&&before!==expected)throw conflict();
+ if(!visual(old.toString('utf8'))||!visual(html))throw Error('Existing file is not a replaceable visual overlay. Export to a new filename; the original was not modified.');
  if(!await confirmReplace())return false;
  const tmp=path.join(path.dirname(output),'.twitch-overlay-'+randomUUID()+'.tmp');
  try{
   await fs.writeFile(tmp,html,{flag:'wx',mode:0o600});
-  if(await readExisting(output)!==old)throw Error('The overlay changed on disk. Reopen it before replacing.');
+  if(fingerprint(await readExisting(output))!==before)throw conflict();
   await fs.rename(tmp,output);return true;
  }finally{await fs.rm(tmp,{force:true}).catch(()=>{})}
 }
-module.exports={MAX,checkSize,visual,writeOverlay,assertDesignName};
+module.exports={MAX,checkSize,visual,writeOverlay,assertDesignName,fingerprint};

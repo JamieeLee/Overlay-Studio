@@ -280,3 +280,8 @@ Next: full DEFCON audit and modernize the regression suite; keep B04 and all ori
 ### Stabilization audit continuation
 
 [Nightly 72](https://github.com/JamieeLee/Overlay-Studio/actions/runs/50862423803), a59033f0, passed Windows packaging and all P0 saved/reopened Ads/Alerts controls, published playback, seven effect surfaces and seven cold sizes. Physical acceptance is still open. [DEFCON audit](DEFCON-AUDIT.md) records the source review, high-risk corrections and remaining limitations; [coverage manifest](tests/coverage-manifest.json) maps all 43 areas to automated tests and explicit gaps. A01–A04/A08–A10/T02/T05–T07/S02/S04/F01/B01/B03/B04/R01: see tests/change-coverage.json for the new regression evidence. The full local suite passed. The next Windows candidate must pass the exact prior-commit coverage gate, Electron, packaging and QA fixture generation. [Staged manual acceptance](QA-STABILIZATION.md) is the next stop area after exact CI. Preserve all 41 original rows, B04 and B05; no feature implementation or promotion. Issue #2 P2 remains deferred until audit and maintainer QA approval.
+
+
+### Continued pre-QA audit (maintainer extension)
+
+Hold physical testing until the continued source-level cleanup is verified. Nightly 73 passed Windows and all three artifacts at ce3b5b00. New pre-QA candidate corrects stale visual save snapshots, Project folder saved identity and native Save all, first-use legacy Stop and stale marquee source refresh; removes proven unreferenced helpers and unifies OBS file matching. See DEFCON-AUDIT.md for specific red/green evidence and further audit areas; tests/change-coverage.json records affected IDs. Retain all feature, physical acceptance and promotion gates; Issue #2 remains queued.

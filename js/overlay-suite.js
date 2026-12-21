@@ -1667,10 +1667,10 @@
  async function saveAll(){
   if(busy||drag)return false;
   if(parkedDirty()&&!await archive())return false;
-  if(dirty()&&!await exportHTML())return false;
+  if(dirty()&&!await exportHTML("html",true))return false;
   if(!other?.dirty)return true;
   const home=notifications;switchDocument(!home);
-  try{return await exportHTML()}finally{switchDocument(home)}
+  try{return await exportHTML("html",true)}finally{switchDocument(home)}
  }
  function discardAll(){
   if(busy||drag)return;
@@ -2208,12 +2208,15 @@
    if(projectFolder!==folder)return;
    for(const file of files.sort((a,b)=>a.name.localeCompare(b.name))){
     folderList.append(button(file.name,"alt",async()=>{
-     if(busy)return;
+     if(busy||picking)return;
+     picking=true;const original=doc,workspace=activeWorkspace;
      try{
-      const {text}=await window.studioDesktop.readDesign(file.id);
-      if(!M.decode(text))throw Error("Choose a visual design. Open saved ad messages through Settings → Overlay file.");
-      folders.close();await importFile(new File([text],file.name,{type:"text/html"}));
+      const {text,id}=await window.studioDesktop.readDesign(file.id);
+      if(original!==doc||workspace!==activeWorkspace||!folders.open||projectFolder!==folder)return;
+      if(!M.readVisual(text))throw Error("Choose a visual design. Open saved ad messages through Settings → Overlay file.");
+      folders.close();await importFile(new File([text],file.name,{type:"text/html"}),id);
      }catch(e){el("folderLocation").textContent=e.message}
+     finally{picking=false}
     }));
    }
    if(!files.length)folderList.textContent="No HTML designs yet.";

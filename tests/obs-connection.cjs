@@ -48,5 +48,21 @@ const read=name=>fs.readFileSync(require('node:path').join(__dirname,'../js',nam
   fields.host.value=host;await assert.rejects(run('withOBSRequests(()=>{})'),/Configure OBS/);
  }
  fields.host.value='192.168.1.10';await run('withOBSRequests(r=>r("GetVersion"))');
+ // Legacy refresh: the input name may be reused with another file while
+ // discovery is running. A stale source must not be refreshed.
+ let reads=0,presses=0;
+ ctx.imported={id:"marquee"};ctx.savedHTML="fixture";ctx.linkedName="Marquee.html";
+ ctx.dragURL=()=>"C:/Stream/Marquee.html";ctx.confirm=()=>true;
+ ctx.mockRefresh=async request=>{
+  return request(async(type)=>{
+   if(type==="GetInputList")return {inputs:[{inputName:"Ad"}]};
+   if(type==="GetInputSettings")return {inputSettings:{is_local_file:true,local_file:++reads===1?"C:/Stream/Marquee.html":"C:/Stream/Other.html"}};
+   if(type==="PressInputPropertiesButton"){presses++;return {}}
+   return {outputActive:false};
+  });
+ };
+ run("withOBSRequests=mockRefresh");
+ assert.equal(await run("refreshMarquee()"),false,"Refresh incorrectly succeeded after the source changed");
+ assert.equal(presses,0);
  console.log('OBS authentication, refusal, disconnect, stale host queue cancellation and local/LAN validation passed.');
 })().catch(e=>{console.error(e);process.exitCode=1});
