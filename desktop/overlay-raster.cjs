@@ -38,7 +38,8 @@ async function renderRaster(html,output,format,electron,destination){
   const seekVideos=async ms=>{
    document.getElementById("suite-output")?.seekTimers?.(ms/1000);
    for(const svg of document.querySelectorAll("svg[data-suite-effect]")){
-    svg.pauseAnimations();svg.setCurrentTime(ms/1000);
+    if(svg.seekEffectTime)svg.seekEffectTime(ms/1000);
+    else{svg.pauseAnimations();svg.setCurrentTime(ms/1000)}
    }
    await Promise.all([...document.querySelectorAll("video")].map(async video=>{
     video.pause();

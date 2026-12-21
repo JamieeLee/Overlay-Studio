@@ -862,7 +862,6 @@ app.whenReady().then(async()=>{
   painter.clearRect(56,13,48,34);
   const alphaImage=sheet.toDataURL();
   window.proofFrame=async (red,shape,kind,area,seconds)=>{
-   stamp.style.background="rgb("+red+",0,0)";
    const model=createOverlayModel();
    const original=doc.layers[0];
    const layer=shape==="arc"?{...original,y:370}:shape==="straight"?
@@ -878,8 +877,17 @@ app.whenReady().then(async()=>{
    await Promise.all([...stage.querySelectorAll("img")].map(img=>img.decode()));
    for(const a of document.getAnimations()){a.pause();a.currentTime=0}
    for(const svg of stage.querySelectorAll("svg[data-suite-effect]")){
-    svg.pauseAnimations();svg.setCurrentTime(seconds);
+    if(!svg.seekEffectTime)throw Error("Missing deterministic effect seek");
+    svg.seekEffectTime(seconds);
+    if(kind==="shimmer"||kind==="wipe"){
+     const band=svg.querySelector('feFlood[result="band"]');
+     if(!band||band.querySelector('animate')||!Number.isFinite(Number(band.getAttribute("x"))))throw Error("Sweep did not resolve to a fixed frame");
+    }
    }
+   // Mark only after the artwork has had a rendering opportunity; do
+   // not accept a freshly painted stamp above a stale SVG filter.
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   stamp.style.background="rgb("+red+",0,0)";
    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   };
   })();

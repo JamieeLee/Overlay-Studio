@@ -21,6 +21,26 @@ function applyOverlayEffects(node,layer,effects){
  make(alpha,"feFuncA",{type:"linear",slope:2,intercept:-.6});
  const back=[],front=[];
  const sweeps=[];
+ let seekTime=null;
+ // Explicitly place sweep bands on a sampled frame. SMIL filter primitive
+ // animations may be painted a frame late when a hidden renderer is paused.
+ // Only the scrub/export instance is sampled; live instances retain SMIL.
+ function positionSweep(sweep){
+  if(seekTime===null){
+   sweep.band.setAttribute("x",sweep.from);
+   sweep.move.setAttribute("values",[sweep.from,sweep.to].join(";"));
+   return;
+  }
+  sweep.move.remove();
+  const progress=(seekTime%sweep.seconds)/sweep.seconds;
+  sweep.band.setAttribute("x",sweep.from+(sweep.to-sweep.from)*progress);
+ }
+ svg.seekEffectTime=seconds=>{
+  if(!Number.isFinite(seconds)||seconds<0)return;
+  seekTime=seconds;
+  svg.pauseAnimations();svg.setCurrentTime(seconds);
+  for(const sweep of sweeps)positionSweep(sweep);
+ };
  node.fitEffects=(width,height,b)=>{
   const x=b?b.x*width:0,y=b?b.y*height:0,w=b?b.w*width:width,h=b?b.h*height:height;
   const padX=pad+Math.max(0,(layer.border||0)*(layer.stretchX||100)/200);
@@ -34,7 +54,8 @@ function applyOverlayEffects(node,layer,effects){
    sweep.band.setAttribute("width",band);
    sweep.band.setAttribute("y",top);
    sweep.band.setAttribute("height",filter.getAttribute("height"));
-   sweep.move.setAttribute("values",(sweep.reverse?[x+w+band,x-band]:[x-band,x+w+band]).join(";"));
+   [sweep.from,sweep.to]=sweep.reverse?[x+w+band,x-band]:[x-band,x+w+band];
+   positionSweep(sweep);
    sweep.blur.setAttribute("stdDeviation",Math.min(40,band*.32));
   }
  };
@@ -59,10 +80,11 @@ function applyOverlayEffects(node,layer,effects){
   if(kind==="shimmer"||kind==="wipe"){
    // Slide a narrow band across the artwork, then cut it to the actual ink.
    const w=Math.max(6,layer.w*.12);
-   const band=op("Flood",{x:0,y:-pad,width:w,height:layer.h+2*pad,"flood-color":e.color,"flood-opacity":i,result:"band"});
-   const move=cycle(band,"x",[-w,layer.w+w].join(";"),2.5);
+   const [from,to]=e.reverse?[layer.w+w,-w]:[-w,layer.w+w];
+   const band=op("Flood",{x:from,y:-pad,width:w,height:layer.h+2*pad,"flood-color":e.color,"flood-opacity":i,result:"band"});
+   const move=cycle(band,"x",[from,to].join(";"),2.5);
    const blur=op("GaussianBlur",{in:"band",stdDeviation:w*.32,result:"shine"});
-   sweeps.push({band,move,blur,reverse:e.reverse});
+   sweeps.push({band,move,blur,from,to,reverse:e.reverse,seconds:2.5*100/e.speed});
    if(kind==="wipe"){
     // Cut the moving light down to the perimeter, including interior
     // counters in letters and holes in masks, before adding any bloom.

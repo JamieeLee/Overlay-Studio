@@ -2926,7 +2926,8 @@
   testCanvas.seekTimers?.(time);
   for(const animation of motionPreview)animation.currentTime=time*1000;
   for(const svg of testCanvas.querySelectorAll("svg[data-suite-effect]")){
-   svg.pauseAnimations();svg.setCurrentTime(time);
+   if(svg.seekEffectTime)svg.seekEffectTime(time);
+   else{svg.pauseAnimations();svg.setCurrentTime(time)}
   }
   for(const video of testCanvas.querySelectorAll("video")){
    video.pause();

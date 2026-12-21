@@ -114,6 +114,38 @@ assert.equal(M.normalizeEffects([{kind:"fire",intensity:999},{kind:"fire"},{kind
 assert.equal(M.normalizeEffects([{kind:"fire",intensity:999}])[0].intensity,100);
 assert(setup.includes('id="suiteEffectsTab"'));assert(setup.includes('id="suiteCategory"'));
 console.log("Catalog, stacked effects, shape types and output round-trip passed.");
+// Paused sweeps use the requested frame's coordinates, including after
+// font/geometry reflow. Live filters keep their independently animated band.
+{
+ const makeNode=(tag)=>({tag,children:[],attrs:{},style:{},append(n){n.parent=this;this.children.push(n)},
+  setAttribute(k,v){this.attrs[k]=String(v)},getAttribute(k){return this.attrs[k]},
+  remove(){if(this.parent){this.parent.children=this.parent.children.filter(n=>n!==this);this.parent=null}},
+  pauseAnimations(){this.paused=true},setCurrentTime(t){this.time=t}});
+ const cx=vm.createContext({document:{createElementNS:(_,tag)=>makeNode(tag)}});
+ vm.runInContext(read("js/overlay-render.js"),cx);
+ for(const kind of ["wipe","shimmer"])for(const reverse of [false,true]){
+  const layer=M.layer("image",{w:1000,h:500,effects:[{kind,area:"outline",reverse,speed:125}]});
+  const root=makeNode("div");cx.applyOverlayEffects(root,layer,layer.effects);
+  const svg=root.children[0],band=flatten(root).find(n=>n.attrs.result==="band");
+  const move=band.children[0],start=reverse?1120:-120,end=reverse?-120:1120;
+  assert.equal(move.attrs.values,start+";"+end);
+  assert.equal(Number(band.attrs.x),start);
+  assert.equal(move.attrs.dur,"2s");
+  root.fitEffects(1000,500);
+  assert.equal(band.children[0],move,"Live sweep must remain animated");
+  const verify=t=>{
+   svg.seekEffectTime(t);
+   assert(svg.paused&&svg.time===t&&!band.children.includes(move));
+   assert(Math.abs(Number(band.attrs.x)-(start+(end-start)*(t%2)/2))<1e-9);
+  };
+  for(const t of [0,.5,1.5,2,2.5,.25])verify(t);
+  root.fitEffects(1000,500,{x:.1,y:0,w:.5,h:1});
+  const resizedStart=reverse?660:40,resizedEnd=reverse?40:660;
+  assert.equal(Number(band.attrs.x),resizedStart+(resizedEnd-resizedStart)*.125);
+ }
+ console.log("Forward/reverse wipe and sweep seek, loop, backward seek and reflow passed.");
+}
+
 
 // Purpose-specific projects use their own artboard and export dimensions.
 for(const p of M.catalog){const scene=M.create(p.key);ctx.project=scene;assert.deepEqual(M.decode(vm.runInContext("exportVisualOverlay(project)",ctx)),scene)}
