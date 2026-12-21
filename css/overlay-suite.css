@@ -608,3 +608,30 @@ html body :is(button,a.action):not(.inlineLink):not(:disabled):not([aria-disable
 #groupBranches [data-edge=above]{box-shadow:0 -2px #85f1d6}
 #groupBranches [data-edge=below]{box-shadow:0 2px #85f1d6}
 #groupBranches .artTools button:first-child{flex:1;text-align:left}
+
+/* Tool mode is independent of artwork selection. Keep the persistent tool
+   controls above the library so drawing never requires scrolling for a tool. */
+#suiteActiveTools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:6px}
+#suiteActiveTools button{padding:6px 3px!important;white-space:nowrap;font-size:11px!important;min-width:0}
+#suiteActiveTools button[aria-pressed=true]{color:#10271f;background:#85f1d6;border-color:#b6ffe8}
+#strokeOptions{padding:6px;display:grid;gap:4px;border-bottom:1px solid #444559}
+#strokeOptions[hidden]{display:none}
+#strokeOptions label{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:12px}
+#strokeOptions input[type=color]{width:50px;height:26px;padding:2px}
+#strokeOptions input[type=number]{width:52px;min-width:0}
+#drawHint{color:#c5c9d6;font-size:11px;line-height:1.4}
+.suiteLibrarySection{display:flex;flex-direction:column;min-height:0;overflow:auto;flex:0 1 auto}
+.suiteLibrarySection>summary{cursor:pointer;position:sticky;top:0;z-index:1}
+#suiteCanvas[data-drawing]>.suiteSelection{display:none}
+#generalOverlayPanel #strokeOptions label{display:flex;flex-direction:row;align-items:center;justify-content:space-between;text-align:left;gap:4px;margin:0}
+#generalOverlayPanel #strokeOptions label input{margin:0;min-width:0}
+#generalOverlayPanel .suiteObjectsSection>summary{cursor:pointer}
+#generalOverlayPanel .suiteLibrarySection[hidden]{display:none}
+#generalOverlayPanel .suiteLeft>.suiteDockTitle,#generalOverlayPanel .suiteLeft>.suiteLayerActions,#generalOverlayPanel .suiteLeft>#suiteActiveTools{flex:none}
+#generalOverlayPanel .suiteLeft>#suiteLayers{flex:1 0 100px}
+#psdImportDialog{width:min(600px,90vw);max-height:85vh;overflow:auto;padding:20px;color:#f4f1fa;background:#202130;border:1px solid #5e5d76;border-radius:8px}
+#psdImportDialog::backdrop{background:#0009}
+#psdImportDialog h2{margin:0 0 12px;font-size:20px}
+#psdImportDialog ul{padding-left:20px;line-height:1.5}
+#psdImportDialog .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+#psdImportError{color:#f2b9ae;white-space:pre-wrap}

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Keep Draw armed between strokes with dedicated Select/Draw/Path controls, editable smoothed curves, dots, independent stroke color and width, and one undo per committed stroke. Cancel a pending stroke without moving existing art.
+- Open PSD through the maintained ag-psd reader. Choose separate pixel layers or the saved merged appearance; text and Photoshop layer-style limitations are explained before replacing your design. Invalid files show an actionable message.
 - Keep Nightly versions consecutive across unsuccessful build attempts. Separate the GitHub Actions run number from the displayed and installed Nightly version.
 - Refuse corrupted saved source or layer IDs that would silently change when reopening a design; preserve legacy files that lack IDs. Keep normalized color values correctly typed.
 - Protect unsaved linked marquee edits during asynchronous open, restore and folder discovery; prevent competing save and close operations. Bound downloaded Nightly manifest reads and fail incomplete asynchronous regression tests.

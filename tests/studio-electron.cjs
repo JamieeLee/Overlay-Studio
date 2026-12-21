@@ -12,6 +12,59 @@ app.whenReady().then(async()=>{
  wc.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:d.url!==renderURL&&/^https?:/.test(d.url)}));
  wc.on('console-message',event=>{if(event.level==='error')console.error(event.message);else if(event.message?.startsWith('Editor geometry'))console.log(event.message)});
  await win.loadFile(path.join(__dirname,'../Setup.html'));
+ // A complete user journey is separate from the geometry/unit cases below.
+ // Route pointer events through actual hit targets, not a direct add-layer call.
+ await wc.executeJavaScript(`(async()=>{
+  const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+  const frames=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  const wait=async test=>{for(let i=0;i<200;i++){if(test())return;await new Promise(r=>setTimeout(r,25))}throw Error("Workflow timed out")};
+  document.documentElement.classList.add("studio-desktop");el("legacyEditorNotice").hidden=true;StudioView.mount();switchWorkspace("overlays");
+  window.confirm=()=>true;
+  await frames();
+  const well=el("suiteCanvasWell"),canvas=el("suiteCanvas");
+  well.setPointerCapture=()=>{};well.hasPointerCapture=()=>false;
+  const layers=()=>[...canvas.querySelectorAll(".suite-layer")],armed=()=>el("pencil").getAttribute("aria-pressed")==="true";
+  const point=(x,y)=>{const r=well.getBoundingClientRect();return [r.left+r.width*x,r.top+r.height*y]};
+  const fire=(type,x,y)=>{const [clientX,clientY]=point(x,y);(document.elementFromPoint(clientX,clientY)||canvas).dispatchEvent(new PointerEvent(type,{pointerId:21,button:0,clientX,clientY,bubbles:true,cancelable:true}))};
+  const stroke=(pts)=>{fire("pointerdown",...pts[0]);for(const p of pts.slice(1))fire("pointermove",...p);fire("pointerup",...pts.at(-1))};
+  el("pencil").click();
+  stroke([[.3,.3],[.4,.45],[.5,.3]]);
+  const first=layers()[0]?.dataset.layerId,firstPath=layers()[0]?.querySelector("path")?.getAttribute("d");
+  check(layers().length===1&&armed()&&!canvas.querySelector(".suiteSelection")&&firstPath?.includes("C"),"First freehand stroke unarmed tool or lacked curve");
+  stroke([[.3,.45],[.5,.3]]);stroke([[.4,.35]]);
+  check(layers().length===3&&armed()&&!canvas.querySelector(".suiteSelection"),"Overlapping strokes or dot hijacked by transform");
+  check(layers()[0].dataset.layerId===first&&layers()[0].querySelector("path").getAttribute("d")===firstPath,"Existing path changed during drawing");
+  el("suiteUndo").click();check(layers().length===2&&armed(),"Idle drawing blocked undo");
+  el("suiteRedo").click();check(layers().length===3&&armed(),"Idle drawing blocked redo");
+  fire("pointerdown",.5,.5);fire("pointermove",.6,.55);fire("pointercancel",.6,.55);
+  check(layers().length===3&&armed()&&!canvas.querySelector("[data-ink-preview]"),"Pointer cancellation committed a draft");
+  let saved="";
+  window.studioDesktop={exportOverlay:async(name,html)=>{saved=html;return {name:"Drawing.html",id:"drawing",kind:"html"}}};
+  check(await window.overlaySuite.export()&&OverlayModel.readVisual(saved).layers.length===3&&armed(),"Idle Draw blocked save");
+  el("selectTool").click();check(canvas.querySelector(".suiteSelection")&&!armed(),"Select did not restore transforms");
+  const load=async (file)=>{const t=new DataTransfer();t.items.add(file);el("suiteFile").files=t.files;return el("suiteFile").onchange({target:el("suiteFile")})};
+  await load(new File([saved],"Drawing.html"));
+  check(layers().length===3&&layers()[0].querySelector("path").getAttribute("d")===firstPath,"Saved path changed on reopen");
+  switchWorkspace("notifications");el("alertType").value="cheer";el("alertType").dispatchEvent(new Event("change"));
+  const before=layers().length;el("pencil").click();stroke([[.3,.3],[.4,.45]]);stroke([[.4,.3],[.3,.45]]);
+  check(layers().length===before+2&&armed(),"Alerts do not share persistent drawing mode");
+  switchWorkspace("overlays");check(!armed()&&layers().length===3,"Tool or pending stroke leaked across workspaces");
+  // A real PSD descriptor with raster cache, text and effects. No private artwork.
+  const fixture=Uint8Array.from(atob("${require('./psd-import.cjs').styledFixture().toString('base64')}"),c=>c.charCodeAt(0));
+  const openPSD=()=>load(new File([fixture],"Styled.psd"));
+  let pending=openPSD();await wait(()=>el("psdImportDialog").open);
+  check(!el("psdOpenLayers").disabled&&el("psdImportWarnings").textContent.includes("layer styles"),"PSD compatibility warning missing");
+  el("psdOpenLayers").click();await pending;check(layers().length===2,"PSD layered Open design failed");
+  pending=openPSD();await wait(()=>el("psdImportDialog").open);el("psdOpenMerged").click();await pending;
+  check(layers().length===1,"PSD merged appearance Open design failed");
+  pending=load(new File(["bad"],"Bad.psd"));await wait(()=>el("psdImportDialog").open);
+  check(el("psdImportError").textContent.includes("PSD"),"PSD failure invisible");
+  el("psdCancel").click();await pending;check(layers().length===1,"Failed import replaced existing design");
+  localStorage.clear();
+  console.log("Editor geometry verified complete repeated drawing, cancel, undo/redo, save/reopen, Alerts and PSD layer/merged/error journeys");
+ })()`);
+ await win.loadFile(path.join(__dirname,'../Setup.html'));
+
  // Measure the composited grid, independent of its CSS values.
  const region=await wc.executeJavaScript(`(async()=>{
   document.documentElement.classList.add("studio-desktop");StudioView.mount();

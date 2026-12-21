@@ -85,6 +85,8 @@ const pointerSource=read("js/overlay-suite.js");
 const pointerBlock=pointerSource.slice(pointerSource.indexOf("function artwork("),pointerSource.indexOf(' document.addEventListener("keydown"'));
 const gesture=new Function("M","textLayer","step","targets","artFrames=new Map()",`
  const extras=new Set();
+ ${read("js/editor-tools.js").split('if(typeof module!==')[0]}
+ const toolState=StudioTools.create();
  const queueRecovery=()=>{};
  ${pointerSource.slice(pointerSource.indexOf("function pushUndo("),pointerSource.indexOf(" const drafts=createStudioDrafts"))}
  const pointLayer=null,current=()=>doc.layers[0];const selectionBox={getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})};
@@ -93,9 +95,10 @@ const gesture=new Function("M","textLayer","step","targets","artFrames=new Map()
  const partsOf=l=>M.partMap[l?.type]||[],el=()=>({checked:!!step,value:String(step)}),select=(id,p="")=>{selected=id;selectedPart=p},paint=()=>{},paintSelection=()=>{},selectionGeometry=()=>{};
  ${pointerBlock}
  const event=(x,y,part="title",pointerId=1,resize=false)=>({button:0,pointerId,clientX:x,clientY:y,preventDefault(){},target:{closest(q){return q==="[data-layer-id]"?node:q==="[data-suite-part]"&&part?{dataset:{suitePart:part}}:q==="[data-resize]"&&resize?{dataset:{resize:l.id,side:typeof resize==="string"?resize:"se"}}:null}}});
- return {stage,event,state:()=>({layer:doc.layers[0],selectedPart,undo:undo.length,dragging:stage.dataset.dragging}),lock:v=>doc.layers[0].locked=v,zoom:v=>scale};
+ return {stage,event,state:()=>({layer:doc.layers[0],selectedPart,undo:undo.length,dragging:stage.dataset.dragging}),lock:v=>doc.layers[0].locked=v,zoom:v=>scale,tool:id=>toolState.activate(id)};
 `);
 const g=gesture(M);
+g.tool("pencil");g.stage.onpointerdown(g.event(20,20));g.stage.onpointermove(g.event(60,60));g.stage.onpointerup(g.event(60,60));assert.equal(g.state().layer.x,100);g.tool("selectTool");
 g.stage.onpointerdown(g.event(20,20));g.stage.onpointermove(g.event(21,21));assert.equal(g.state().layer.x,100);g.stage.onpointermove(g.event(40,35));assert.equal(g.state().selectedPart,"");assert.equal(g.state().dragging,"move");assert.equal(g.state().layer.x,140);assert.equal(g.state().layer.y,130);g.stage.onpointerup(g.event(40,35));assert.equal(g.state().undo,1);assert.equal(g.state().dragging,undefined);
 g.stage.onpointerdown(g.event(20,20,"nameplate"));g.stage.onpointerup(g.event(20,20,"nameplate"));assert.equal(g.state().selectedPart,"nameplate");assert.equal(g.state().undo,1);
 g.lock(true);g.stage.onpointerdown(g.event(20,20));g.stage.onpointermove(g.event(40,40));g.stage.onpointerup(g.event(40,40));assert.equal(g.state().layer.x,140);

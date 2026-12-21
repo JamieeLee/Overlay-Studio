@@ -20,9 +20,9 @@ function studioLayerImport(file,M,width,height){
   if(layer.name!==name)warnings.add("Long layer names are shortened.");
   doc.layers.push(layer);
  }
- function finish(){
+ function finish({merged=false}={}){
   if(!doc.layers.length)throw Error("No supported raster layers.");
-  warnings.add("Layers remain separate. Text in pixels stays rasterized. Studio saves editable HTML without original application metadata.");
+  warnings.add(merged?"Studio saves the merged image as an editable HTML image layer.":"Layers remain separate. Text in pixels stays rasterized. Studio saves editable HTML without original application metadata.");
   return {doc,warnings:[...warnings]};
  }
  return {doc,reserve,add,warnings,finish};

@@ -129,5 +129,27 @@
       "tests/nightly-update.cjs"
     ],
     "reason": "Allocate only consecutive successful installed Nightly versions while retaining raw GitHub workflow attempt identity; validate complete paginated history, failure/cancellation/reruns, consistent marker and manifest, and refusal of stale or ambiguous version updates."
+  },
+  {
+    "id": "editor-foundation-tools-psd",
+    "kind": "behavior",
+    "areas": [
+      "A01",
+      "A02",
+      "A07",
+      "A08",
+      "A09",
+      "G04",
+      "F02",
+      "S02",
+      "R01"
+    ],
+    "tests": [
+      "tests/editor-tools.cjs",
+      "tests/studio-electron.cjs",
+      "tests/psd-import.cjs",
+      "tests/coverage-contract.cjs"
+    ],
+    "reason": "Separate tool mode from pointer transactions, restore persistent freehand and interactive stroke/style controls, test cancellation, history, save/reopen and event parity. Replace bespoke PSD pixel decoder with pinned ag-psd and explicit separate/merged/error workflow."
   }
 ]

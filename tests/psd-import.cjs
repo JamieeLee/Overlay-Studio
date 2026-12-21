@@ -1,6 +1,8 @@
 // Independent ImageMagick fixture. Green merged image, red and blue layers.
 // convert -size 640x360 xc:green -size 150x80 xc:red -page +40+30 -size 32x32 xc:blue -alpha on -depth 8 -compress RLE layers.psd
-const assert=require("node:assert/strict"),{parse,plane}=require("../js/psd-import.js");
+const assert=require("node:assert/strict"),{parse,plan,validate}=require("../js/psd-import.js");
+const decoder=require("../js/vendor/ag-psd.js");
+decoder.initializeCanvas(()=>{throw Error("Unexpected native canvas allocation")},(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}));
 const sample=require("node:zlib").gunzipSync(Buffer.from("H4sIAAAAAAAAA+3YMUoDQRQG4JdEQVCvYG1rqlQWqRQUAl7CRgVPMOQQHmAPJthY5AyL44xLIogBQUKy+s2/74UvzA5TDLuwk+nsJgbRjb2IwW3EMMVBjGI1Dl9LPee3z39iVuqpzi+zx/X+0oe151z7ZHp5fff4cJ+7pY+Wtw2vzurPSanTUuelLrpVovmY2tRVoqmrRLN+lXHZaOzvduZ5kZO2M60HJyYWkbSdaU6M9udOzNafw9qXt9Lod3mJtNHrX+wwp41ePdhhHYM4FhERERGRn2Yey7T1iwAAAAAAAAAAAMD3WKVNAAAAAAAAAAAAa7H9L1kAAAAAAAAAANAH5GXaDAAAAAAAAAAAsA7vtHHFgW5gAAA=","base64"));
 module.exports=sample;
 // Construct a small PSD stack at the record level to isolate folder
@@ -36,28 +38,47 @@ function folderFixture(problem=""){
   section(Buffer.alloc(0)),section(Buffer.alloc(0)),section(join(section(layerInfo),u(0))));
 }
 module.exports.folderFixture=folderFixture;
+// Self-generated descriptor fixture (separate from the independent pixel
+// sample above). Exercises the same text/style tags as real PSD workflows.
+function styledFixture(){
+ const pixels=(width,height,color)=>({width,height,data:new Uint8ClampedArray(Array.from({length:width*height},()=>color).flat())});
+ return Buffer.from(decoder.writePsdUint8Array({width:180,height:100,imageData:pixels(180,100,[20,40,80,255]),children:[
+  {name:"Base",imageData:pixels(160,90,[20,40,80,255]),left:10,top:5},
+  {name:"Sample text",imageData:pixels(80,20,[250,240,50,255]),left:15,top:20,text:{text:"Hello",transform:[1,0,0,1,15,20],style:{font:{name:"ArialMT"},fontSize:24}},effects:{dropShadow:[{enabled:true,opacity:.5,distance:{units:"Pixels",value:3},color:{r:0,g:0,b:0}}]}}
+ ]}));
+}
+module.exports.styledFixture=styledFixture;
 if(require.main===module){
+ const decoded=bytes=>{const {result,notes}=parse(bytes,true);return plan(result,notes)};
  const check=buffer=>{
-  const {layers}=parse(buffer);
+  const result=decoded(buffer);
+  assert.equal(result.blockers.length,0);
+  const {layers}=result;
   assert.deepEqual(layers.map(l=>[l.name,l.x,l.y,l.w,l.h]),[["L1",0,0,150,80],["L2",40,30,32,32]]);
-  for(const [i,l] of layers.entries())for(const [id,data] of l.channels)
-   assert(plane(data,l.w,l.h).every(n=>n===(id===-1||id===2*i?255:0)));
+  for(const [i,l] of layers.entries())assert(l.layer.imageData.data.every((n,j)=>n===(j%4===3||j%4===2*i?255:0)));
  };
  check(sample);
  const normal=Buffer.from(sample);normal.write("norm",normal.indexOf("mron"));check(normal);
- normal.write("xxxx",normal.indexOf("norm"));assert.throws(()=>parse(normal),/blend/);
- assert.throws(()=>parse(sample.subarray(0,200)),/truncated/);
- assert.deepEqual([...plane(Uint8Array.of(0,0,20,30),2,1)],[20,30]);
- assert.throws(()=>plane(Uint8Array.of(0,1,0,2,254,0),2,1),/run/);
- const nested=parse(folderFixture());
+ normal.write("xxxx",normal.indexOf("norm"));assert.match(decoded(normal).blockers.join(),/blend/);
+ assert.throws(()=>validate(sample.subarray(0,200)),/truncated/);
+ const nested=decoded(folderFixture());
  const [base,outer,inner]=nested.layers;
  assert.deepEqual(nested.layers.map(l=>l.name),["Base","Outside inner","Inside"]);
  assert.equal(base.groups.length,0);assert.equal(outer.groups.length,1);assert.equal(inner.groups.length,2);
- assert.equal(outer.groups[0],inner.groups[0]);assert.equal(outer.groups[0].visible,false);
- assert.equal(inner.groups[1].locked,true);assert.equal(inner.x,-12);assert.equal(inner.y,30);
+ assert.equal(outer.groups[0],inner.groups[0]);assert.equal(outer.visible,false);assert.equal(inner.visible,false);
+ assert.equal(inner.locked,true);assert.equal(inner.x,-12);assert.equal(inner.y,30);
  assert.equal(inner.opacity,110/255*100);
- assert(plane(inner.channels.get(2),8,16).every(n=>n===255));
- for(const bad of ["opacity","blend"])assert.throws(()=>parse(folderFixture(bad)),/folder compositing/);
- assert.throws(()=>parse(folderFixture("unclosed")),/incomplete/);
- console.log("PSD RGB, alpha, raw and RLE channel checks, nested folder delimiters, visibility, lock and refusal passed.");
+ assert(inner.layer.imageData.data.every((n,j)=>n===(j%4>=2?255:0)));
+ for(const bad of ["opacity","blend"])assert.match(decoded(folderFixture(bad)).blockers.join(),/Folder compositing/);
+ assert.throws(()=>validate(folderFixture("unclosed")),/incomplete/);
+ const merged=parse(sample,true,true).result.imageData;
+ assert.equal(merged.width,640);assert.equal(merged.height,360);
+ // Malicious size header must fail before allocating decoded pixels.
+ const oversized=Buffer.from(sample);oversized.writeUInt32BE(100000,18);
+ assert.throws(()=>parse(oversized,true),/dimensions/);
+ const textPlan=decoded(styledFixture());
+ assert.equal(textPlan.layers.length,2);assert.equal(textPlan.layers[1].layer.text.text,"Hello");assert.match(textPlan.warnings.join(),/text.*raster.*layer styles/i);
+ const blocked=plan({width:640,height:360,children:[{name:"Mask",top:0,left:0,bottom:40,right:60,blendMode:"normal",mask:{}}]});
+ assert.match(blocked.blockers.join(),/masks/);
+ console.log("Maintained PSD decoder: independent RGB+alpha pixel fixture, merged image, group delimiting, unsupported metadata and bounded refusal passed.");
 }

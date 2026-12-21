@@ -6,7 +6,8 @@
       "tests": [
         "tests/desktop.cjs",
         "tests/editor.cjs",
-        "tests/studio-electron.cjs"
+        "tests/studio-electron.cjs",
+        "tests/editor-tools.cjs"
       ],
       "remaining": "All native OS keyboard scopes, keyboard-only and high-DPI workflows."
     },
@@ -14,7 +15,8 @@
       "status": "partial",
       "tests": [
         "tests/overlay-suite.cjs",
-        "tests/studio-electron.cjs"
+        "tests/studio-electron.cjs",
+        "tests/editor-tools.cjs"
       ],
       "remaining": "Long multi-input transactions, 25 edits with measured native memory."
     },
@@ -55,7 +57,8 @@
       "status": "partial",
       "tests": [
         "tests/overlay-suite.cjs",
-        "tests/studio-electron.cjs"
+        "tests/studio-electron.cjs",
+        "tests/editor-tools.cjs"
       ],
       "remaining": "Thin-path hit testing, arbitrary pivots and precision geometry sweep."
     },
@@ -115,9 +118,10 @@
       "status": "partial",
       "tests": [
         "tests/overlay-suite.cjs",
-        "tests/studio-electron.cjs"
+        "tests/studio-electron.cjs",
+        "tests/editor-tools.cjs"
       ],
-      "remaining": "Compound paths, booleans, offset/trim and advanced vector operations remain deferred."
+      "remaining": "Repeated freehand, cancellation, cubic geometry and cross-workspace save/reopen covered; physical pen input, hit testing, compound paths, booleans and advanced vectors remain."
     },
     "G05": {
       "status": "partial",
@@ -301,7 +305,7 @@
         "tests/open-raster.cjs",
         "tests/studio-electron.cjs"
       ],
-      "remaining": "External real PSD/ORA set; PSD text/masks/plugins and unsupported group compositing not implemented; KRA/XCF deferred."
+      "remaining": "Maintained PSD decoder with explicit separated/merged choices; actual maintainer file passed local browser conversion, import tests include independent pixel and styled descriptor fixtures. Editable PSD text, styles, masks, broader SVG fidelity and physical Windows acceptance remain."
     },
     "F03": {
       "status": "partial",
@@ -1052,6 +1056,16 @@
     ],
     "tools/package.py": [
       "R01"
+    ],
+    "js/editor-tools.js": [
+      "A01",
+      "A02",
+      "A07",
+      "G04"
+    ],
+    "js/vendor/ag-psd.js": [
+      "F02",
+      "S02"
     ]
   }
 }

@@ -7,9 +7,12 @@ const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p
 const generated=new Set(['js/source-bundle.js','js/release-notes-data.js']);
 const manifest=json('tests/coverage-manifest.json'),ledger=json('tests/change-coverage.json'),pkg=json('package.json');
 const entries=(dir,filter)=>fs.readdirSync(path.join(root,dir)).filter(filter).map(f=>dir+'/'+f);
+// Exact offline upstream browser distribution; upgrades must update pin and regression evidence.
+assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,'js/vendor/ag-psd.js'))).digest('hex'),'c9faa0df30ee75fad48054bbf494db9ce495a965caa396429c0bcd88434abaac','Unexpected PSD decoder bundle');
 const sourceFiles=[
  'Setup.html','package.json','VERSION',
  ...entries('js',f=>f.endsWith('.js')),
+ ...entries('js/vendor',f=>f.endsWith('.js')),
  ...entries('src',f=>/\.(js|html)$/.test(f)),
  ...entries('desktop',f=>/\.(cjs|js|nsh)$/.test(f)),
  ...entries('css',f=>f.endsWith('.css')),
