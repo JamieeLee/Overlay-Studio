@@ -422,6 +422,36 @@ console.log("120 shared preview bounds covering timed layers and linked messages
  console.log("Scene chains, overrides, independent copies, ambiguous IDs and cycles passed.");
 }
 {
+ const p=require("../js/scene-project.js")(M),main=M.create("blank");
+ const source=M.component("camera",{parts:{border:{style:"gold",border:12},title:{font:"Georgia",ink:"#115599",opacity:60}}});
+ main.layers.push(source);const linked=p.duplicate(main,true),third=p.duplicate(linked,true);
+ const dest=linked.layers[0],last=third.layers[0],docs=[main,linked,third];
+ assert(M.normalize(linked).layers[0].inherit.keys.includes("part:border"));
+ assert(!p.canShare(M.layer("text"),source,"part:title"));
+ assert(!p.canShare(M.component("screen"),source,"part:title"));
+ p.resolve(linked,docs);
+ source.parts.border.style="carbon";source.parts.title.font="Verdana";source.parts.title.opacity=25;
+ p.resolve(linked,docs);
+ assert.equal(dest.parts.border.style,"carbon");assert.equal(dest.parts.title.font,"Verdana");
+ assert.equal(dest.parts.title.opacity,60,"Part opacity is local");
+ dest.parts.title.font="Local";dest.parts.border.visible=false;
+ p.resolve(linked,docs);assert(!dest.inherit.keys.includes("part:title"));assert(dest.inherit.keys.includes("part:border"));
+ source.parts.border.style="ice";source.parts.title.font="Arial";
+ assert.deepEqual(p.resolve(third,docs),[]);
+ assert.equal(last.parts.border.style,"ice");assert.equal(last.parts.title.font,"Local");
+ assert.equal(dest.parts.border.visible,false);assert.notEqual(last.parts.border.visible,false);
+ delete source.parts.border;
+ p.resolve(linked,docs);assert.deepEqual(dest.parts.border,{visible:false});
+ p.resolve(third,docs);assert.equal(last.parts.border,undefined);
+ const restored=p.projectRead(p.projectPack(docs,null));
+ assert.equal(restored.scenes[2].layers[0].parts.title.font,"Local");
+ assert.deepEqual(restored.scenes[1].layers[0].parts.border,{visible:false});
+ const hostile=M.normalizeLayer({...dest,inherit:{...dest.inherit,keys:["part:__proto__","part:value","part:title"]}});
+ assert.deepEqual(hostile.inherit.keys,["part:title"]);
+ console.log("Component appearance links, per-part overrides, chained resolution, local visibility, opacity and backup passed.");
+}
+
+{
  const project=require("../js/scene-project.js")(M),scene=M.create("blank");
  const shelf=[{name:"Banner",layers:[M.layer("text",{text:"Channel"})],secret:"omit me"}];
  const packed=project.projectPack([scene],null,[],shelf);

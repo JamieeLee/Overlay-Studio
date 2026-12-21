@@ -1,13 +1,26 @@
 // Editor-only project service. No storage, pairing, DOM, or OBS transport.
 // Published HTML retains resolved values and never needs this module.
 function createSceneProject(M){
- const {normalize,projectBytes,families}=M;
+ const {normalize,projectBytes,families,partFields,linkKeys}=M;
  const lastResolved=new WeakMap();
+ const partOf=key=>key.startsWith("part:")?key.slice(5):null;
+ const requiresType=key=>key==="content"||!!partOf(key);
+ const canShare=(target,origin,key)=>linkKeys(target.type).includes(key)&&(!requiresType(key)||target.type===origin.type);
  function follow(target,origin,keys){
-  for(const key of keys)for(const prop of families[key]){
-   if(key==="content"&&target.type!==origin.type)continue;
-   if(prop in origin)target[prop]=structuredClone(origin[prop]);
-   else if(key==="content")delete target[prop];
+  for(const key of keys){
+   if(!canShare(target,origin,key))continue;
+   const part=partOf(key);
+   if(part){
+    const next={...target.parts[part]},source=origin.parts[part]||{};
+    for(const prop of partFields){
+     if(Object.hasOwn(source,prop))next[prop]=structuredClone(source[prop]);
+     else delete next[prop];
+    }
+    if(Object.keys(next).length)target.parts[part]=next;else delete target.parts[part];
+   }else for(const prop of families[key]){
+    if(prop in origin)target[prop]=structuredClone(origin[prop]);
+    else if(key==="content")delete target[prop];
+   }
   }
  }
  // Index by document, event and layer. A legacy unqualified reference may
@@ -62,9 +75,10 @@ function createSceneProject(M){
   const seen=new Set([l]);
   let origin=find(l.inherit);
   while(origin&&!seen.has(origin)&&origin.inherit?.keys.includes(family)){
+   if(!canShare(l,origin,family))return null;
    seen.add(origin);origin=find(origin.inherit);
   }
-  if(!origin||seen.has(origin)||family==="content"&&origin.type!==l.type)return null;
+  if(!origin||seen.has(origin)||!canShare(l,origin,family))return null;
   return origin;
  }
  function brokenLinks(graph,active){
@@ -98,7 +112,7 @@ function createSceneProject(M){
  function duplicate(scene,linked){
   const copy=M.normalize({...scene,sourceId:null,name:scene.name.slice(0,100)+(linked?" linked":" copy")});
   for(const l of copy.layers){
-   if(linked)l.inherit={scene:scene.sourceId,layer:l.id,keys:Object.keys(families)};
+   if(linked)l.inherit={scene:scene.sourceId,layer:l.id,keys:linkKeys(l.type)};
    else delete l.inherit;
   }
   return copy;
@@ -195,7 +209,7 @@ function createSceneProject(M){
   const links=doc.layers.filter(l=>l.inherit);
   if(!links.length)return [];
   // A direct edit makes only that property family local.
-  const value=(l,k)=>JSON.stringify(families[k].map(p=>l[p]));
+  const value=(l,k)=>{const part=partOf(k);return JSON.stringify(part?partFields.map(p=>l.parts[part]?.[p]):families[k].map(p=>l[p]))};
   for(const l of links){
    const old=lastResolved.get(l);
    if(!old)continue;
@@ -206,6 +220,6 @@ function createSceneProject(M){
   for(const l of links)if(l.inherit)lastResolved.set(l,new Map(l.inherit.keys.map(k=>[k,value(l,k)])));
   return missing;
  }
- return {projectPack,projectRead,cleanShelf,layerKey:key,index,tree,relocate,brokenLinks,canLink,duplicate,synchronize,resolve,relink:layer=>lastResolved.delete(layer)};
+ return {projectPack,projectRead,cleanShelf,layerKey:key,canShare,index,tree,relocate,brokenLinks,canLink,duplicate,synchronize,resolve,relink:layer=>lastResolved.delete(layer)};
 }
 if(typeof module!=="undefined"&&module.exports)module.exports=createSceneProject;

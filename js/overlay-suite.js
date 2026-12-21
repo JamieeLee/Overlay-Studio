@@ -2137,25 +2137,33 @@
   if(repair){
    linksMenu.prepend(new Option("Choose replacement…",""));linksMenu.selectedIndex=0;
   }else if(match>=0)linksMenu.selectedIndex=match;
-  families.replaceChildren();
-  for(const k of Object.keys(M.families)){
-   const label=document.createElement("label"),box=document.createElement("input");
-   box.type="checkbox";box.value=k;box.checked=link?link.keys.includes(k):!["content","motion"].includes(k);
-   label.append(box,k);families.append(label);
+  const selectedKeys=link?link.keys:Object.keys(M.families).filter(k=>!["content","motion"].includes(k));
+  function paintSharedFields(keys){
+   const source=linksMenu.value===""?null:available[Number(linksMenu.value)]?.l;
+   const options=new Set([...M.linkKeys(target?.type),...M.linkKeys(source?.type)]);
+   families.replaceChildren();
+   for(const k of options){
+    const label=document.createElement("label"),box=document.createElement("input");
+    box.type="checkbox";box.value=k;box.checked=keys.includes(k);
+    label.append(box,k.startsWith("part:")?(partNames[k.slice(5)]||k.slice(5))+" appearance":k);
+    families.append(label);
+   }
   }
+  paintSharedFields(selectedKeys);
+  linksMenu.onchange=()=>paintSharedFields([...families.querySelectorAll("input:checked")].map(b=>b.value));
   el("linkApply").disabled=!target||!available.length;
   el("linkRemove").disabled=!link;
   el("linkCopy").disabled=!available.length||doc.layers.length>=100;
   el("linkApply").textContent=repair?"Repair link":"Link selected";
-  el("linkHint").textContent=repair?"Source unavailable. Keeping the last appearance.":"Edit a linked property to make that category local. Position and size stay local.";
+  el("linkHint").textContent=repair?"Source unavailable. Keeping the last appearance.":"Edit a linked property to make its category local. Each part’s appearance is independent; position, size, part visibility and opacity stay local.";
  }
  function connectLayer(copy){
   const source=linksMenu.value===""?null:available[Number(linksMenu.value)],keys=[...families.querySelectorAll("input:checked")].map(b=>b.value);
   if(!source||!keys.length){assetNote.textContent="Select a source and properties to share.";return}
   const {d,l}=source;
-  if(!copy&&keys.includes("content")&&current()?.type!==l.type){assetNote.textContent="Content needs matching layer types.";return}
   const target=copy?M.layer(l.type,{...l,id:undefined,group:undefined,parents:undefined,locked:false,x:l.x+24,y:l.y+24}):current();
   if(!target)return;
+  if(keys.some(key=>!project.canShare(target,l,key))){assetNote.textContent="Content and component appearance need matching layer types and parts.";return}
   if(!project.canLink(documents(),target,l)){
    assetNote.textContent="Choose a different source to avoid a circular link.";return;
   }

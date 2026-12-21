@@ -294,14 +294,16 @@ app.whenReady().then(async()=>{
   el("suiteMotionStop").click();
   check(el("suiteCanvasSpace").children.length===1,"Preview was not removed");
   {
-   const lane=el("layerTimeline").querySelector(".animationLane"),rect=lane.getBoundingClientRect();
+   const active=el("layerTimeline").querySelector('.animationRow [aria-pressed="true"]')?.parentElement;
+   check(active,"Selected animated layer has no track");
+   const lane=active.querySelector(".animationLane"),rect=lane.getBoundingClientRect();
    check(rect.width>0,"Timeline lane not visible");
    const click=new MouseEvent("click",{bubbles:true,clientX:rect.left+rect.width*.64});
    const expected=OverlayModel.timelineTime(+time.max*(click.clientX-rect.left)/rect.width,60,+time.max);
    lane.dispatchEvent(click);
-   check(+time.value===expected&&Math.abs(expected*60-Math.round(expected*60))<.000001,"Timeline lane did not seek to selected frame rate");
+   check(Math.abs(+time.value-expected)<.000001&&Math.abs(expected*60-Math.round(expected*60))<.000001,"Timeline lane did not seek to selected frame rate: "+JSON.stringify({actual:+time.value,expected,fps:el("previewRate").value,duration:+time.max,hidden:el("motionScrub").hidden,width:rect.width}));
    el("suiteMotionStop").click();
-   const mark=el("layerTimeline").querySelector(".poseMark"),left=mark.style.left;
+   const mark=el("layerTimeline").querySelector('.animationRow [aria-pressed="true"]').parentElement.querySelector(".poseMark"),left=mark.style.left;
    mark.setPointerCapture=()=>{};
    for(const [type,clientX] of [["pointerdown",rect.left],["pointermove",rect.left+rect.width/2],["pointercancel",rect.left+rect.width/2]])mark.dispatchEvent(new PointerEvent(type,{pointerId:4,button:0,clientX,bubbles:true}));
    check(mark.style.left===left&&el("frameTrack").children.length===1,"Cancelled timeline drag moved a pose");
@@ -797,6 +799,31 @@ app.whenReady().then(async()=>{
    el("linkScene").click();await frame();
    check(canvas.querySelector(".suiteArc"),"Linked scene copy lost artwork");
    console.log("Editor geometry verified scene switching, linking, selective import and project restore");
+   // Explicit linked component part through My assets. The source and copy
+   // can occupy independent scenes without inheriting part visibility.
+   el("suiteLibraryAction").value="insert";
+   [...el("suiteComponents").children].find(b=>b.title==="Add Webcam frame").click();
+   pick("suitePart","border");
+   const accent=document.querySelector('[data-suite-part-prop="accent"]');
+   const setAccent=value=>{accent.value=value;accent.dispatchEvent(new Event("input"));accent.dispatchEvent(new Event("change"))};
+   setAccent("#224466");
+   await el("folderOpen").onclick();pick("sceneName","Part source");
+   el("sceneTemplate").value="blank";el("addScene").click();
+   await el("folderOpen").onclick();pick("sceneName","Part receiver");el("folderClose").click();
+   el("myAssets").click();
+   menu.selectedIndex=[...menu.options].findIndex(o=>o.textContent==="Part source / Webcam frame");
+   check(menu.selectedIndex>=0,"Component source absent");menu.dispatchEvent(new Event("change"));
+   const sharedBorder=el("sharedFields").querySelector('input[value="part:border"]');
+   check(sharedBorder,"Component border link option absent");sharedBorder.checked=true;
+   el("linkCopy").click();
+   const border=()=>canvas.querySelector('[data-suite-part="border"]');
+   check(border()?.style.borderColor==="rgb(34, 68, 102)","Linked component border not rendered");
+   await el("folderOpen").onclick();[...el("sceneList").children].find(b=>b.textContent.startsWith("Part source")).click();
+   pick("suitePart","border");setAccent("#557799");
+   await el("folderOpen").onclick();[...el("sceneList").children].find(b=>b.textContent.startsWith("Part receiver")).click();
+   check(border()?.style.borderColor==="rgb(85, 119, 153)","Component border edit not inherited");
+   console.log("Editor geometry verified linked component part appearance");
+
   }
 
   {
