@@ -89,6 +89,8 @@ app.whenReady().then(async()=>{
   const savedPose=OverlayModel.readVisual(saved).layers.find(l=>l.id===id);
   check(savedPose?.motion.frames.length===2&&savedPose.motion.frames.at(-1).time===after,"Retime did not serialize");
   await load(new File([saved],"Motion.html"));
+  check(!el("keyframeEditor").open,"Opening another design retained the previous timeline layout");
+  el("animateLayer").click();await frames();
   check(timeline.querySelectorAll(".poseMark").length===2&&timeline.querySelectorAll(".animationRow").length===2,"Timeline did not round-trip");
   // Record a new pose from an already scrubbed preview, without silently
   // resetting its chosen time or segment easing when switching preview surfaces.
@@ -102,6 +104,10 @@ app.whenReady().then(async()=>{
   check(timeline.querySelector('.poseMark[data-time="1.5"]'),"Capture did not create pose at requested time");
   el("suiteUndo").click();check(!timeline.querySelector('.poseMark[data-time="1.5"]'),"Capture undo failed");
   el("keyframeEditor").open=false;
+  switchWorkspace("notifications");el("animateLayer").click();check(el("keyframeEditor").open,"Alerts timeline unavailable");
+  switchWorkspace("overlays");check(!el("keyframeEditor").open,"Alert timeline leaked into the design");
+  switchWorkspace("notifications");check(el("keyframeEditor").open,"Alerts timeline view lost on return");
+  switchWorkspace("overlays");
   console.log("Editor geometry verified animation dock, static tracks, eased pose sample, retime, history and saved HTML");
   localStorage.clear();
   console.log("Editor geometry verified complete repeated drawing, cancel, undo/redo, save/reopen, Alerts and PSD layer/merged/error journeys");
@@ -418,7 +424,10 @@ app.whenReady().then(async()=>{
   check(files.length===2&&!window.overlaySuite.dirty(),"Exit save missed an inactive draft");
   check(OverlayModel.decode(files[1]).layers[0].id===first,"Inactive draft saved incorrectly");
   switchWorkspace("overlays");
+  check(!el("keyframeEditor").open,"Alert timeline stayed open in the other workspace");
+  el("animateLayer").click();check(el("keyframeEditor").open&&el("suiteCanvasWell").clientHeight>0,"Opening timeline exhausted the artwork viewport");
   el("startThumbnail").click();
+  check(!el("keyframeEditor").open&&el("suiteCanvasWell").clientHeight>0,"New thumbnail inherited animation dock or lost viewport");
   check(el("suiteCanvasSize").textContent.includes("1280"),"Thumbnail shortcut");
   el("suiteCanvasSize").click();el("artWidth").value="1440";el("canvasApply").click();
   check(el("suiteCanvasSize").textContent.includes("1440"),"Canvas resize");

@@ -660,7 +660,7 @@
  function restoreSnapshot(s){cancelDrawing();const v=M.restore(s);mode=v.mode;doc=v.doc;field.value=v.raw||"";extras.clear();pointLayer=null;selected=null;selectedPart="";undo=[];redo=[];if(notifications&&doc.alert)focusEvent()}
  function discard(){if(busy)return;restoreSnapshot(baseline);newDraft=false;paint("Edits discarded. Original files were not modified.")}
  function newOverlay(kind=el("suiteTemplate").value){
-  if(typeof kind!=="string")kind=el("suiteTemplate").value;if(!replaceAllowed())return;cancelDrawing();
+  if(typeof kind!=="string")kind=el("suiteTemplate").value;if(!replaceAllowed())return;cancelDrawing();el("keyframeEditor").open=false;
   savedFile=null;extras.clear();pointLayer=null;selectedPart="";layerView=freshView();mode="visual";doc=M.create(kind);el("suiteTemplate").value=kind;selected=[...doc.layers].reverse().find(l=>!l.locked)?.id||null;undo=[];redo=[];name=(doc.name==="Untitled overlay"?"Overlay Studio":doc.name)+".html";baseline=snap();newDraft=true;paint("New design · Save when ready.");
  }
  function add(type,extra={},ink=false){
@@ -729,7 +729,7 @@
    const target=!!(project?.alert||project?.collection);
    if((target===notifications?dirty():other?.dirty)&&!confirm("Replace the unsaved "+(target?"alert collection":"design")+"?"))return;
    stopDesign();cancelDrawing();busy=false;switchWorkspace(target?"notifications":"overlays");busy=true;
-   layerView=freshView();extras.clear();selectedPart="";pointLayer=null;
+   layerView=freshView();extras.clear();selectedPart="";pointLayer=null;el("keyframeEditor").open=false;
    if(project){waitingForViewer=false;mode="visual";doc=project;field.value="";selected=null;if(target)focusEvent();note("Visual overlay opened. All editable layers restored.")}
    else{mode="custom";doc=M.create();field.value=html;selected=null;note("Custom HTML opened. Export a new copy to preserve the original.")}
    savedFile=project&&openedId?{id:openedId,name:file.name,kind:"html",purpose:doc.purpose}:null;baseline=snap();newDraft=false;undo=[];redo=[];name=project?file.name:file.name.replace(/\.html?$/i,"-edited.html");
@@ -1681,7 +1681,7 @@
  function capture(){
   drafts.flush();
   return {doc,mode,selected,name,newDraft,undo,redo,baseline,savedFile,selectedPart,inspectorTab,layerView,multi:[...extras],
-   raw:field.value,group:el("suitePropertyPage").value,status:status.textContent,dirty:dirty()};
+   raw:field.value,group:el("suitePropertyPage").value,timelineOpen:el("keyframeEditor").open,status:status.textContent,dirty:dirty()};
  }
  function switchDocument(on){
   if(busy||drag||pan)return false;
@@ -1700,6 +1700,7 @@
     newDraft=false;undo=[];redo=[];savedFile=null;selectedPart="";inspectorTab="properties";layerView=freshView();
     field.value="";el("suitePropertyPage").value="overview";baseline=snap();
    }
+   el("keyframeEditor").open=!!next?.timelineOpen;
    other=previous;paint(next?.status||"Select an event to begin.");
   }
   syncNav();return true;
@@ -2028,13 +2029,13 @@
  function stateFor(d){
   return {doc:d,mode:"visual",selected:null,name:d.name+".html",newDraft:true,undo:[],redo:[],
    baseline:M.snapshot({doc:d,mode:"visual",raw:""}),savedFile:null,selectedPart:"",inspectorTab:"properties",
-   layerView:freshView(),raw:"",group:"overview",status:"Unpublished scene.",dirty:true};
+   layerView:freshView(),raw:"",group:"overview",timelineOpen:false,status:"Unpublished scene.",dirty:true};
  }
  function loadState(state){
   stopDesign();stopMotion();cancelDrawing();extras.clear();pointLayer=null;waitingForViewer=false;
   ({doc,mode,selected,name,newDraft,undo,redo,baseline,savedFile,selectedPart,inspectorTab,layerView}=state);
   extras=new Set(state.multi||[]);
-  field.value=state.raw;el("suitePropertyPage").value=state.group;
+  field.value=state.raw;el("suitePropertyPage").value=state.group;el("keyframeEditor").open=!!state.timelineOpen;
   paint(state.status);syncNav();
  }
  function sceneControls(){

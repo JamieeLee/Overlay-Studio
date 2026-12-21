@@ -696,3 +696,6 @@ html body :is(button,a.action):not(.inlineLink):not(:disabled):not([aria-disable
  #generalOverlayPanel #keyframeEditor #layerTimeline{max-height:170px}
 }
 #generalOverlayPanel #layerTimeline .poseMark[data-locked=true]{cursor:pointer;opacity:.75}
+
+/* Reserve workspace height for the artwork, even in a compact Windows window. */
+#generalOverlayPanel #keyframeEditor[open]{max-height:45%;overflow:auto}

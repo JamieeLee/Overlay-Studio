@@ -167,5 +167,19 @@
       "tests/coverage-contract.cjs"
     ],
     "reason": "Consolidate existing poses into full layer tracks with ruler and shared playhead, exact renderer-matched easing samples, retime beyond previous end, meaningful lock state, history and saved project verification. Keep view padding separate from published runtime."
+  },
+  {
+    "id": "animation-dock-document-scope",
+    "kind": "behavior",
+    "areas": [
+      "A05",
+      "A08",
+      "T01",
+      "T02"
+    ],
+    "tests": [
+      "tests/studio-electron.cjs"
+    ],
+    "reason": "Windows Electron in logical Nightly 80 passed the new animation workflow but failed thumbnail wheel zoom after an Alerts timeline remained open. Capture the open state with each working document or scene, start newly opened and new designs collapsed, and bound the dock height to preserve the artwork viewport. Exercise switching, opening and creating thumbnail with previous open timeline."
   }
 ]
