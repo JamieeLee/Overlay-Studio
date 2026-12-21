@@ -42,6 +42,13 @@ const StudioTools=(()=>{
   const normalized=Object.fromEntries(Object.entries(handles).map(([i,c])=>[i,[...local(c.slice(0,2)),...local(c.slice(2))]]));
   return {name:gesture.tool==="pencil"?"Freehand":"Path",x,y,w,h,border:gesture.width,stroke:gesture.color,points:points.map(local),handles:normalized};
  }
+ // Native SVG hit testing uses the actual curve and a screen-pixel allowance.
+ // The tolerance changes only the editor hit target, never the saved stroke.
+ function selectionStrokeWidth(stroke,zoom){
+  const width=Number.isFinite(stroke)?Math.max(0,stroke):0;
+  const scale=Number.isFinite(zoom)&&zoom>0?Math.max(.0001,zoom):1;
+  return width+10/scale;
+ }
  function create(){
   let tool="selectTool",gesture=null;
   function cancel(){const old=gesture;gesture=null;return old}
@@ -64,6 +71,6 @@ const StudioTools=(()=>{
   return {get tool(){return tool},get drawing(){return tool!=="selectTool"},get gesture(){return gesture},activate,begin,point,
    pop(){return gesture?.points.pop()},cancel,finish(scope){const old=cancel();return old?.scope===scope?geometry(old):null}};
  }
- return {create,curve,geometry};
+ return {create,curve,geometry,selectionStrokeWidth};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=StudioTools;

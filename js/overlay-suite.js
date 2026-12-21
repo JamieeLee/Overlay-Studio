@@ -140,7 +140,7 @@
   space.style.setProperty("--origin-y",originY+"px");
   el("suiteZoomOutput").setAttribute("aria-pressed",String(exactFrame));
   well.dataset.output=String(exactFrame);
-  scale=g.scale;paintGrid();canvasLabel();
+  scale=g.scale;paintGrid();canvasLabel();if(!ad)sizePathHits();
   el("suiteZoomReadout").textContent=zoomChoice?"":exactFrame?"Output":"Fit";
   const percent=Math.max(1,Math.round(scale*100));
   for(const control of [el("sharedZoomSlider"),el("suiteZoomValue")]){
@@ -384,12 +384,38 @@
   stage.append(selectionBox);selectionGeometry();
  }
  const artFrames=new Map();
+ // Use native SVG curve picking with a fixed 5-screen-pixel margin, like the
+ // distinction between painted outline and pointer tolerance in mature editors.
+ // Install only after the editor has rendered/measured the canonical artwork.
+ // Transparent hit paths never enter model snapshots, previews or OBS exports.
+ function sizePathHits(){
+  for(const hit of stage.querySelectorAll("[data-editor-hit]")){
+   const width=String(StudioTools.selectionStrokeWidth(+hit.dataset.stroke,scale));
+   if(hit.getAttribute("stroke-width")!==width)hit.setAttribute("stroke-width",width);
+  }
+ }
+ function installPathHit(node,l){
+  // Group effect wrappers can make the layer box pointer-active. For paths,
+  // keep picking on actual curve/fill geometry, not the transparent rectangle.
+  node.style.pointerEvents="none";
+  const path=node.querySelector("svg:not([data-suite-effect]) > path:not([data-editor-hit])");
+  if(!path||!l.visible||!l.opacity||!(l.border||l.closed))return;
+  let hit=path.parentElement.querySelector("[data-editor-hit]");
+  if(!hit){
+   hit=path.cloneNode(false);hit.dataset.editorHit="true";
+   hit.setAttribute("aria-hidden","true");hit.setAttribute("fill","none");
+   hit.setAttribute("stroke","transparent");hit.setAttribute("stroke-opacity","0");
+   hit.style.pointerEvents="stroke";path.after(hit);
+  }
+  hit.dataset.stroke=String(l.border);
+  hit.setAttribute("d",path.getAttribute("d")||"");
+  hit.setAttribute("stroke-width",StudioTools.selectionStrokeWidth(l.border,scale));
+ }
  function collectBounds(){
-
   artFrames.clear();
   for(const node of stage.querySelectorAll(".suite-layer")){
    const l=doc.layers.find(a=>a.id===node.dataset.layerId);
-   if(l)node.dataset.locked=String(l.locked);
+   if(l){node.dataset.locked=String(l.locked);if(l.type==="path")installPathHit(node,l)}
    if(node.artBounds&&(l?.type==="text"||node.artBounds.x||node.artBounds.y||node.artBounds.w!==1||node.artBounds.h!==1))artFrames.set(node.dataset.layerId,node.artBounds);
   }
  }

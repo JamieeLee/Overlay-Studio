@@ -27,6 +27,8 @@ app.whenReady().then(async()=>{
   const point=(x,y)=>{const r=well.getBoundingClientRect();return [r.left+r.width*x,r.top+r.height*y]};
   const fire=(type,x,y)=>{const [clientX,clientY]=point(x,y);(document.elementFromPoint(clientX,clientY)||canvas).dispatchEvent(new PointerEvent(type,{pointerId:21,button:0,clientX,clientY,bubbles:true,cancelable:true}))};
   const stroke=(pts)=>{fire("pointerdown",...pts[0]);for(const p of pts.slice(1))fire("pointermove",...p);fire("pointerup",...pts.at(-1))};
+  // LEGACY schema preservation checks only: Issue #6 MUST replace the
+  // per-stroke top-level layer count with real multi-stroke drawing layers.
   el("pencil").click();
   stroke([[.3,.3],[.4,.45],[.5,.3]]);
   const first=layers()[0]?.dataset.layerId,firstPath=layers()[0]?.querySelector("path")?.getAttribute("d");
@@ -109,8 +111,53 @@ app.whenReady().then(async()=>{
   switchWorkspace("notifications");check(el("keyframeEditor").open,"Alerts timeline view lost on return");
   switchWorkspace("overlays");
   console.log("Editor geometry verified animation dock, static tracks, eased pose sample, retime, history and saved HTML");
+  {
+   // Thin-path selection is native SVG picking near the actual painted curve,
+   // not a rectangular selection hitbox that obscures artwork underneath.
+   const M=OverlayModel,d=M.create("blank");
+   d.layers=[M.layer("rectangle",{id:"hit-plate",name:"Plate",x:700,y:430,w:520,h:220,fill:"#444466"}),
+    M.layer("path",{id:"hit-hair",name:"Hairline",x:750,y:440,w:420,h:180,border:1,stroke:"#85f1d6",closed:false,points:[[0,5000],[10000,5000]]})];
+   await load(new File([exportVisualOverlay(d)],"Hairline.html"));await frames();
+   const stroke=()=>canvas.querySelector('[data-layer-id="hit-hair"] path:not([data-editor-hit])');
+   const near=delta=>{const p=stroke(),len=p.getTotalLength(),m=p.getScreenCTM(),r=p.getPointAtLength(len/2).matrixTransform(m),a=p.getPointAtLength(len*.49).matrixTransform(m),b=p.getPointAtLength(len*.51).matrixTransform(m),n=Math.hypot(b.x-a.x,b.y-a.y);return [r.x-(b.y-a.y)/n*delta,r.y+(b.x-a.x)/n*delta]};
+   const picked=delta=>document.elementFromPoint(...near(delta))?.closest("[data-layer-id]")?.dataset.layerId;
+   const choose=()=>el("suiteLayers").querySelector('.suiteLayerRow[data-selected="true"] .suiteLayerName')?.textContent||"";
+   const fireAt=(type,x,y,target)=>{(target||document.elementFromPoint(x,y)||canvas).dispatchEvent(new PointerEvent(type,{pointerId:71,button:0,clientX:x,clientY:y,bubbles:true,cancelable:true}))};
+   canvas.setPointerCapture=()=>{};
+   for(const zoom of [0,100,150,0]){
+    if(zoom){el("suiteZoomValue").value=String(zoom);el("suiteZoomValue").dispatchEvent(new Event("change"))}else el("suiteZoomFit").click();
+    await frames();
+    check(picked(3.5)==="hit-hair"&&picked(13)==="hit-plate","Thin path pick tolerance or transparent rectangle at zoom "+zoom);
+    const [x,y]=near(3.5);fireAt("pointerdown",x,y);fireAt("pointerup",x,y,canvas);
+    check(choose().includes("Hairline"),"Click near hairline failed to select");
+    el("layersNone").click();
+   }
+   el("suiteLayers").querySelector(".suiteLayerName").click();
+   const angle=document.querySelector("[data-suite-prop=rotation]");angle.value="27";angle.dispatchEvent(new Event("input"));angle.dispatchEvent(new Event("change"));
+   el("layersNone").click();await frames();
+   check(picked(3.5)==="hit-hair","Rotated curve lost pick tolerance");
+   const [x,y]=near(3.5);fireAt("pointerdown",x,y);fireAt("pointermove",x+35,y+18,canvas);fireAt("pointerup",x+35,y+18,canvas);
+   const xf=document.querySelector("[data-suite-prop=x]");
+   check(choose().includes("Hairline")&&+xf.value>750,"Rotated near-stroke drag failed");
+   el("suiteUndo").click();check(+xf.value===750,"Undo near-stroke move failed");
+   const row=()=>el("suiteLayers").querySelector('.suiteLayerRow[data-selected="true"]');
+   row().querySelector(".suiteLayerToggle:last-child").click();await frames();
+   const [lx,ly]=near(3.5);fireAt("pointerdown",lx,ly);fireAt("pointermove",lx+35,ly+18,canvas);fireAt("pointerup",lx+35,ly+18,canvas);
+   check(+xf.value===750,"Locked hairline moved through hit target");
+   row().querySelector(".suiteLayerToggle:last-child").click();
+   row().querySelector('[title="Hide layer"]').click();
+   check(!canvas.querySelector('[data-layer-id="hit-hair"] [data-editor-hit]'),"Hidden path retained pick target");
+   row().querySelector('[title="Show layer"]').click();await frames();
+   saved="";window.studioDesktop.exportOverlay=async(name,html)=>{if(OverlayModel.readVisual(html).layers.some(l=>l.id==="hit-hair"))saved=html;return {name,id:name,kind:"html"}};
+   check(await window.overlaySuite.export()&&saved&&!saved.includes("data-editor-hit"),"Editor hit target leaked to published source");
+   const data=OverlayModel.readVisual(saved).layers.find(l=>l.id==="hit-hair");
+   check(data.border===1&&data.x===750&&data.rotation===27,"Hit tolerance changed saved artwork");
+   await load(new File([saved],"Hairline.html"));await frames();
+   check(picked(3.5)==="hit-hair","Reopened path lost picking");
+   console.log("Editor geometry verified thin path near hit, transparent overlap, zoom, rotation, drag, undo, lock, visibility and source isolation");
+  }
   localStorage.clear();
-  console.log("Editor geometry verified complete repeated drawing, cancel, undo/redo, save/reopen, Alerts and PSD layer/merged/error journeys");
+  console.log("Editor geometry verified persistent Draw with legacy path schema (Issue #6 open), cancel, undo/redo, save/reopen, Alerts and PSD layer/merged/error journeys");
  })()`);
  await win.loadFile(path.join(__dirname,'../Setup.html'));
 

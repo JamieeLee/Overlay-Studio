@@ -60,7 +60,7 @@
         "tests/studio-electron.cjs",
         "tests/editor-tools.cjs"
       ],
-      "remaining": "Thin-path hit testing, arbitrary pivots and precision geometry sweep."
+      "remaining": "Thin stroke tolerance and transparent overlap regression covered; marquee selection, precise arbitrary pivots, group transform lifecycle and native pressure/DPI remain."
     },
     "A08": {
       "status": "partial",
@@ -122,7 +122,7 @@
         "tests/studio-electron.cjs",
         "tests/editor-tools.cjs"
       ],
-      "remaining": "Repeated freehand, cancellation, cubic geometry and cross-workspace save/reopen covered; physical pen input, hit testing, compound paths, booleans and advanced vectors remain."
+      "remaining": "Issue #6: genuine multi-stroke drawing layers, stroke-local editing with layer-scoped transforms and animation, model migration, compound paths and pixel parity."
     },
     "G05": {
       "status": "partial",

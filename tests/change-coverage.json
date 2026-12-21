@@ -181,5 +181,19 @@
       "tests/studio-electron.cjs"
     ],
     "reason": "Windows Electron in logical Nightly 80 passed the new animation workflow but failed thumbnail wheel zoom after an Alerts timeline remained open. Capture the open state with each working document or scene, start newly opened and new designs collapsed, and bound the dock height to preserve the artwork viewport. Exercise switching, opening and creating thumbnail with previous open timeline."
+  },
+  {
+    "id": "editor-path-picking-tolerance",
+    "kind": "behavior",
+    "areas": [
+      "A07",
+      "A02",
+      "G04"
+    ],
+    "tests": [
+      "tests/editor-tools.cjs",
+      "tests/studio-electron.cjs"
+    ],
+    "reason": "Native SVG painted-path selection was subpixel-strict at Fit and grouped effect wrappers could accept empty path rectangle hits. Add a transparent editor-only curve target with a constant screen-pixel allowance, preserve underlying layer picking outside the curve, and test actual hit routing, zoom, rotated move, undo, lock, hidden layers, saved source and reopen."
   }
 ]
