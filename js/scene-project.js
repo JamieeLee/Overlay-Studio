@@ -12,9 +12,9 @@ function createSceneProject(M){
  }
  // Index by document, event and layer. A legacy unqualified reference may
  // resolve only when it identifies one layer across all event variants.
+ const key=(scene,id,event)=>JSON.stringify([scene,id,event||""]);
  function index(docs){
   const map=new Map(),items=[];
-  const key=(scene,id,event)=>JSON.stringify([scene,id,event||""]);
   function put(k,l){map.set(k,map.has(k)?null:l)}
   for(const d of docs)for(const scene of [d,...d.variants]){
    for(const l of scene.layers){
@@ -206,6 +206,6 @@ function createSceneProject(M){
   for(const l of links)if(l.inherit)lastResolved.set(l,new Map(l.inherit.keys.map(k=>[k,value(l,k)])));
   return missing;
  }
- return {projectPack,projectRead,cleanShelf,index,tree,relocate,brokenLinks,canLink,duplicate,synchronize,resolve,relink:layer=>lastResolved.delete(layer)};
+ return {projectPack,projectRead,cleanShelf,layerKey:key,index,tree,relocate,brokenLinks,canLink,duplicate,synchronize,resolve,relink:layer=>lastResolved.delete(layer)};
 }
 if(typeof module!=="undefined"&&module.exports)module.exports=createSceneProject;

@@ -293,6 +293,20 @@ app.whenReady().then(async()=>{
   check(el("workTime").textContent==="Full"&&el("posePlay").textContent==="Play","Reset preview range");
   el("suiteMotionStop").click();
   check(el("suiteCanvasSpace").children.length===1,"Preview was not removed");
+  {
+   const lane=el("layerTimeline").querySelector(".animationLane"),rect=lane.getBoundingClientRect();
+   check(rect.width>0,"Timeline lane not visible");
+   const click=new MouseEvent("click",{bubbles:true,clientX:rect.left+rect.width*.64});
+   const expected=OverlayModel.timelineTime(+time.max*(click.clientX-rect.left)/rect.width,60,+time.max);
+   lane.dispatchEvent(click);
+   check(+time.value===expected&&Math.abs(expected*60-Math.round(expected*60))<.000001,"Timeline lane did not seek to selected frame rate");
+   el("suiteMotionStop").click();
+   const mark=el("layerTimeline").querySelector(".poseMark"),left=mark.style.left;
+   mark.setPointerCapture=()=>{};
+   for(const [type,clientX] of [["pointerdown",rect.left],["pointermove",rect.left+rect.width/2],["pointercancel",rect.left+rect.width/2]])mark.dispatchEvent(new PointerEvent(type,{pointerId:4,button:0,clientX,bubbles:true}));
+   check(mark.style.left===left&&el("frameTrack").children.length===1,"Cancelled timeline drag moved a pose");
+   console.log("Editor geometry verified frame-aligned timeline seek and cancelled retime");
+  }
   el("suiteMotionPreview").click();
   check(el("suiteCanvasSpace").querySelector(".suiteArtboard:last-child .suite-layer"),"Local test missing");
   el("suiteMotionStop").click();
@@ -829,6 +843,12 @@ app.whenReady().then(async()=>{
    const verify=document.createElement("canvas").getContext("2d");verify.drawImage(img,0,0);
    check(verify.getImageData(0,0,1,1).data.join(",")==="0,0,255,255","PSD channel order");
    console.log("Editor geometry verified PSD layer positions and blue pixel after reopen");
+   const folderPSD=new File([Uint8Array.from(atob("${require('./psd-import.cjs').folderFixture().toString('base64')}"),c=>c.charCodeAt(0))],"Folders.psd");
+   const folderStack=OverlayModel.decode(exportVisualOverlay((await StudioPSD.read(folderPSD,OverlayModel)).doc));
+   const [psBase,psOuter,psInner]=folderStack.layers;
+   check(psBase.visible&&!psOuter.visible&&!psInner.visible&&!psOuter.locked&&psInner.locked,"PSD folder visibility or lock");
+   check(psInner.group===psOuter.group&&psInner.parents.length===1&&psInner.x===-12&&psInner.y===30,"PSD nested folder or placement");
+   console.log("Editor geometry verified synthetic nested PSD folders after reopen");
    console.log("Editor geometry verified OpenRaster editable groups and HTML round trip");
    console.log("Editor geometry verified editable SVG import, conversion refusal, save and scoped commands");
   }

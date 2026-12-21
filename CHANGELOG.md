@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Click animation lanes or drag a keyframe to the selected preview frame rate. Cancel a drag without changing the pose; named event variants keep their own timeline selection.
 - Keep Neon wipe and Light sweep aligned to the selected frame when scrubbing or exporting stills and clips. Live playback remains continuous.
 - Move layers and nested groups in Group tree. Use My assets to find and repair missing links in the active design or event.
 - Open supported RGB PSD artwork as separate pixel layers. In Layer keyframes, set an in point and an out point to rehearse a section on repeat without changing published playback.

@@ -443,6 +443,12 @@ for(const rate of [24,25,30,50,60]){
  }
  for(let i=rate*60-1;i>=0;i--)t=M.stepFrame(t,rate,-1,60);
  assert.equal(t,0);
+ for(let f=0;f<rate;f++){
+  assert.equal(M.timelineTime((f+.2)/rate,rate,1),f/rate);
+  assert.equal(M.timelineTime((f+.8)/rate,rate,1),(f+1)/rate);
+ }
+ assert.equal(M.timelineTime(-1,rate,1),0);
+ assert.equal(M.timelineTime(3,rate,1.011),1.011);
  const pose=M.normalizeMotion({frames:[{time:1/rate},{time:2/rate}]}).frames;
  assert.equal(pose[0].time,1/rate);
 }
@@ -452,6 +458,9 @@ assert.deepEqual(M.previewRange({start:2,end:3},1),{start:0,end:1});
 assert.deepEqual(M.previewRange(null,0),{start:0,end:0});
 {
  const p=require("../js/scene-project.js")(M);
+ assert.notEqual(p.layerKey("project","same","follow"),p.layerKey("project","same","raid"));
+ assert.notEqual(p.layerKey("project","same","follow"),p.layerKey("other-project","same","follow"));
+ assert.equal(p.layerKey("project","same",null),p.layerKey("project","same",""));
  const layers=["a","b","c","d"].map((name,i)=>M.layer("text",{name,group:i<3?"A":"B",parents:i<2?["inner"]:[],visible:i!==1}));
  const [a,b,c,d]=layers;
  const inner=p.tree(layers).branches.get("A").branches.get("inner");

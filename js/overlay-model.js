@@ -172,8 +172,15 @@ function createOverlayModel(){
   const total=poseTime(duration),start=poseTime(range?.start),end=Math.min(total,poseTime(range?.end??total));
   return start<end?{start,end}:{start:0,end:total};
  }
+ const frameRate=rate=>[24,25,30,50,60].includes(rate)?rate:30;
+ function timelineTime(time,rate,duration){
+  const end=poseTime(duration),t=Math.min(end,poseTime(time));
+  if(t===end)return end;
+  const fps=frameRate(rate);
+  return poseTime(Math.min(end,Math.round(t*fps)/fps));
+ }
  function stepFrame(time,rate,delta,end){
-  const period=ticks/([24,25,30,50,60].includes(rate)?rate:30);
+  const period=ticks/frameRate(rate);
   const position=Math.round(poseTime(time)*ticks)/period;
   const frame=delta>0?Math.floor(position)+1:Math.ceil(position)-1;
   return poseTime(Math.min(end,frame*period/ticks));
@@ -385,7 +392,7 @@ function createOverlayModel(){
  function move(doc,id,delta){const i=doc.layers.findIndex(l=>l.id===id),j=i+delta;if(i<0||j<0||j>=doc.layers.length)return false;const [l]=doc.layers.splice(i,1);doc.layers.splice(j,0,l);return true}
  function encode(doc){return JSON.stringify(normalize(doc)).replace(/</g,"\\u003c")}
  function decode(html){const m=html.match(/<script type="application\/json" id="twitch-overlay-project">([\s\S]*?)<\/script>/);if(!m)return null;try{return normalize(JSON.parse(m[1]))}catch{return null}}
- return {poseTime,previewRange,stepFrame,families,titleStack,imageBytes,videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
+ return {poseTime,previewRange,stepFrame,timelineTime,families,titleStack,imageBytes,videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
 }
 const OverlayModel=createOverlayModel();
 if(typeof module!=="undefined"&&module.exports)module.exports=OverlayModel;

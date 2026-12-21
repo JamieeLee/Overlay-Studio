@@ -2240,7 +2240,8 @@
  };
  // Rehearsal ranges belong to a view, never the published animation.
  const workRanges=new Map();
- const workKey=()=>doc.sourceId+"/"+(doc.alert?.type||"design");
+ const workKey=()=>project.layerKey(doc.sourceId,"",doc.alert?.type);
+ const timelineKey=l=>project.layerKey(doc.sourceId,l?.id||"",doc.alert?.type);
  function updateWorkRange(){
   const slider=el("motionTime"),key=workKey(),duration=+slider.max;
   const {start,end}=M.previewRange(workRanges.get(key),duration);
@@ -2292,8 +2293,11 @@
    lane.onclick=e=>{
     if(e.target!==lane||l.locked||busy)return;
     const r=lane.getBoundingClientRect();
-    const time=Math.max(0,Math.min(duration,Math.round(100*duration*(e.clientX-r.left)/r.width)/100));
-    pauseTrack();select(l.id);frameInputs[0].value=time;seekMotion(time);
+    if(!r.width)return;
+    const time=M.timelineTime(duration*(e.clientX-r.left)/r.width,+previewRate.value,duration);
+    pauseTrack();select(l.id);const pose=l.motion.frames.find(f=>f.time===time);
+    if(pose)loadFrame(pose);else frameInputs[0].value=time;
+    seekMotion(time);
    };
    for(const f of l.motion.frames){
     const mark=button("","poseMark",e=>{if(!e.detail)selectPose(l,f)},l.name+" · "+f.time+"s · Drag to change time");
@@ -2304,17 +2308,24 @@
     mark.onpointerdown=e=>{
      if(e.button!==0)return;
      const start=e.clientX,w=lane.getBoundingClientRect().width;
+     if(!w)return;
+     const identity=timelineKey(l);
      let time=f.time;
      mark.setPointerCapture(e.pointerId);
      mark.onpointermove=ev=>{
-      time=Math.min(end,Math.max(0,M.poseTime(f.time+(ev.clientX-start)*end/w)));
+      const delta=(ev.clientX-start)*end/w;
+      time=delta===0?f.time:M.timelineTime(f.time+delta,+previewRate.value,end);
       mark.style.left=time/end*100+"%";mark.title=time+"s";el("motionReadout").textContent=time.toFixed(2)+" s";
      };
-     mark.onlostpointercapture=()=>{
-      mark.onpointermove=mark.onpointerup=null;
-      mark.style.left=f.time/end*100+"%";
+     const cancel=()=>{
+      mark.onpointermove=mark.onpointerup=mark.onpointercancel=mark.onlostpointercapture=null;
+      mark.style.left=f.time/end*100+"%";mark.title=l.name+" · "+f.time+"s · Drag to change time";
+      el("motionReadout").textContent=Number(el("motionTime").value).toFixed(2)+" s";
      };
+     mark.onpointercancel=mark.onlostpointercapture=cancel;
      mark.onpointerup=()=>{
+      cancel();
+      if(identity!==timelineKey(l)||!doc.layers.includes(l)||busy||l.locked)return;
       if(l.motion.frames.some(k=>k!==f&&k.time===time)){note("That time already has a keyframe.");paintFrames(current());return}
       if(time!==f.time)change(()=>{f.time=time;l.motion.frames.sort((a,b)=>a.time-b.time)},"Keyframe moved.");
       selectPose(l,f);
@@ -2384,7 +2395,8 @@
  };
  function paintFrames(l){
   const locked=busy||!l||l.locked||!!selectedPart;
-  if(l?.id!==frameLayer){frameLayer=l?.id;loadFrame(null)}
+  const identity=timelineKey(l);
+  if(identity!==frameLayer){frameLayer=identity;loadFrame(null)}
   // Without keyframes, make the time ruler available for standalone
   // countdowns, entrance/exit timing and one cycle of ambient motion.
   const framesEnd=Math.max(0,...doc.layers.map(layer=>layer.motion.frames.at(-1)?.time||0));
