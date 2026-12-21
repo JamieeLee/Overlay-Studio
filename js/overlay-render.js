@@ -659,11 +659,36 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
   fit(design);
   renderOverlayDocument(stage,eventDesign(design,event),false,origins);
  }
- // A continuous design preview owns only a non-alert source. A short lease
- // returns it to disk content if Studio closes or the connection disappears.
- let session=null,expiry,cancelTest,revision,repeat;
+ // Rehearsal is a leased, independent visual state. The published event
+ // queue always has priority and never receives synthetic endless events.
+ let session=null,expiry,revision,rehearsal,cancelRepeat;
+ function clearRehearsal(){cancelRepeat?.();cancelRepeat=null}
+ function clearFrame(){stage.stopTickers?.();stage.replaceChildren()}
+ function paintRehearsal(){
+  clearRehearsal();
+  if(playing||!session||!rehearsal)return;
+  const design=rehearsal;
+  render(design,design.alert?alertSample(design.alert.type):null,liveOrigins);
+  if(design.alert){
+   cancelRepeat=afterAlert(stage,design,()=>{
+    if(!playing&&rehearsal===design){liveOrigins.clear();paintRehearsal()}
+   });
+  }else{
+   const end=Math.max(0,...(stage.getAnimations?.({subtree:true})||[]).map(a=>a.effect?.getComputedTiming().endTime).filter(Number.isFinite));
+   if(end&&design.layers.some(l=>l.motion.frames.length||l.motion.exit!=="none"&&l.motion.hold>0)){
+    const timer=setInterval(()=>render(design,null,liveOrigins),Math.max(500,end));
+    cancelRepeat=()=>clearInterval(timer);
+   }
+  }
+ }
+ function idle(){
+  if(session&&rehearsal)paintRehearsal();
+  else if(!project.alert)render(project,null,savedOrigins);
+  else clearFrame();
+ }
  function stopSession(){
-  clearTimeout(expiry);clearInterval(repeat);session=null;media.clear();clearParts();liveOrigins.clear();render(project,null,savedOrigins);
+  clearTimeout(expiry);clearRehearsal();session=null;rehearsal=null;media.clear();clearParts();liveOrigins.clear();
+  if(!playing)idle();
  }
  // One staging buffer per receiver. No URLs, files or scripts are loaded
  // from transport packets. Incomplete transfers never replace the live frame.
@@ -713,29 +738,25 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
   };
   return model.normalize({...restore(draft),variants:(draft.variants||[]).map(restore)});
  }
- if(!project.alert&&!still)addEventListener("OverlayStudioLive",e=>{
+ if(!still)addEventListener("OverlayStudioLive",e=>{
   try{
    const d=typeof e.detail==="string"?JSON.parse(e.detail):e.detail;
-   if(d?.target!==project.sourceId||!d.session)return;
+   if(d?.target!==project.sourceId||typeof d.session!=="string"||!d.session)return;
    if(d.stop){if(session===d.session)stopSession();return}
    if(d.design&&(session!==d.session||revision!==d.revision)){
-    if(d.design.alert||d.design.sourceId!==project.sourceId&&project.layers.length)return;
+    if(d.design.sourceId!==project.sourceId&&project.layers.length)return;
     const design=restoreMedia(d.design);
-    if(design.alert)return;
-    cancelTest?.();queue.length=0;playing=false;
-    if(session!==d.session)liveOrigins.clear();
+    if(session!==d.session||rehearsal?.alert?.type!==design.alert?.type)liveOrigins.clear();
     for(const id of liveOrigins.keys())if(!design.layers.some(l=>l.id===id&&l.timer))liveOrigins.delete(id);
-    clearInterval(repeat);render(design,null,liveOrigins);session=d.session;revision=d.revision;
-    const end=Math.max(0,...(stage.getAnimations?.({subtree:true})||[]).map(a=>a.effect?.getComputedTiming().endTime).filter(Number.isFinite));
-    if(end&&design.layers.some(l=>l.motion.frames.length||l.motion.exit!=="none"&&l.motion.hold>0))
-     repeat=setInterval(()=>render(design,null,liveOrigins),Math.max(500,end));
+    session=d.session;revision=d.revision;rehearsal=design;
+    if(!playing)paintRehearsal();
    }
    if(session!==d.session)return;
    clearTimeout(expiry);expiry=setTimeout(stopSession,20000);
   }catch{console.warn("Invalid Studio live preview")}
  });
  function next(){
-  playing=false;stage.stopTickers?.();stage.replaceChildren();
+  playing=false;clearRehearsal();clearFrame();
   if(queue.length){
    const {design,event,expires,length}=queue.shift();
    if(expires){
@@ -745,8 +766,8 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
     setTimeout(next,remaining*1000);return;
    }
    playing=true;render(design,event);
-   cancelTest=afterAlert(stage,design,next);
-  }else if(!project.alert)render(project,null,savedOrigins);
+   afterAlert(stage,design,next);
+  }else if(!project.alert||session)idle();
  }
  function enqueue(design,event,live=false){
   if(!design||queue.length>=50)return;

@@ -8,7 +8,7 @@
   "main": "desktop/main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node tests/editor.cjs && node tests/runtime.cjs && node tests/desktop.cjs && node tests/update-channel.cjs && node tests/update-install.cjs && node tests/install-integrity.cjs && node tests/nightly-update.cjs && node tests/molten.cjs && node tests/display-motion.cjs && node tests/update-poll.cjs && node tests/obs-live.cjs && node tests/overlay-suite.cjs && node tests/suite-isolation.cjs && node tests/overlay-export.cjs && node tests/alerts.cjs && node tests/psd-import.cjs && node tests/open-raster.cjs && node tests/obs-size.cjs",
+    "test": "node tests/editor.cjs && node tests/runtime.cjs && node tests/desktop.cjs && node tests/update-channel.cjs && node tests/update-install.cjs && node tests/install-integrity.cjs && node tests/nightly-update.cjs && node tests/molten.cjs && node tests/display-motion.cjs && node tests/update-poll.cjs && node tests/obs-live.cjs && node tests/overlay-suite.cjs && node tests/suite-isolation.cjs && node tests/overlay-export.cjs && node tests/alerts.cjs && node tests/psd-import.cjs && node tests/open-raster.cjs && node tests/obs-size.cjs && node tests/obs-rehearsal.cjs",
     "test:studio": "electron tests/studio-electron.cjs",
     "predist": "npm run test:studio",
     "dist": "python tools/icon.py && electron-builder --win nsis --x64 --publish never"

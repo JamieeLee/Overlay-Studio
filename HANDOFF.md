@@ -33,3 +33,7 @@ The 1.3.0 release candidate carries the application code from Nightly 48. The ma
 Nightly 58 passed Windows packaging and Electron checks. Subsequent work extracts inspector draft transactions and project serialization into separate editor-only modules. Verify the newest SHA before distributing. Use the matrix in EDITOR-ROADMAP.md for all 41 acceptance areas. Keep the proposed layout under review. Unverified items remain open even after a green build.
 
 Nightly 59 (5d32409) passed Windows packaging and the linked project restoration fixture. The next candidate introduces command definitions and editable SVG conversion. See the further source trace, UX audit and test boundaries in EDITOR-ROADMAP.md.
+
+
+## Stabilization checkpoint (Issue #1)
+Nightly 71 passed CI, but maintainer-reported layered Ads/Alerts preview failure supersedes the green automation. P0 candidate restores the missing modes and renderer handler, keeps real notifications independent, fixes layered ticker position/padding and adds regression tests (see EDITOR-ROADMAP). Full local suite passed; exact Windows CI and physical OBS remain outstanding. Resume with the full DEFCON audit, current-feature-driven automated coverage, then deliver the single-tester checklist. Freeze all feature additions until audit and QA signoff. Issue #2 public Nightly and feedback are deferred.

@@ -21,9 +21,10 @@
  const current=()=>doc.layers.find(l=>l.id===selected);
  const note=t=>{status.textContent=t};
  function actions(){
-  el("suiteProjectOBS").disabled=busy||!doc.layers.length;
+  el("suiteProjectOBS").disabled=busy||!previewAvailable();
+  el("designSettings").disabled=!!liveDesign||busy||!previewAvailable();
   for(const id of ["designSyncToggle","designEndless"]){
-   el(id).hidden=notifications||!!doc.alert;el(id).disabled=busy||!doc.layers.length;
+   el(id).hidden=mode!=="visual";el(id).disabled=busy||!previewAvailable();
   }
   el("folderOpen").disabled=busy;
   el("suiteTestAll").hidden=!doc.variants.length;el("suiteTestAll").disabled=busy;
@@ -606,6 +607,8 @@
  }
  function paint(msg){
   if(doc.alert?.type!=="ad")waitingForViewer=false;
+  if(liveDesign&&!previewScope(liveDesign))stopDesign();
+  if(notifications&&doc.alert&&doc.layers.length&&selected&&!current())focusEvent();
   setTab(inspectorTab);
   el("suiteTypeToolbar").hidden=mode!=="visual";el("suiteVisual").hidden=mode!=="visual";el("suiteCustom").hidden=mode!=="custom";el("suiteMode").textContent=mode==="visual"?"Custom HTML":"Visual editor";
   if(mode==="visual"){paintCanvas();paintLayers();paintInspector()}
@@ -648,7 +651,7 @@
   }
   return button.click();
  }
- function restoreSnapshot(s){const v=M.restore(s);mode=v.mode;doc=v.doc;field.value=v.raw||"";selected=null;selectedPart="";undo=[];redo=[]}
+ function restoreSnapshot(s){const v=M.restore(s);mode=v.mode;doc=v.doc;field.value=v.raw||"";selected=null;selectedPart="";undo=[];redo=[];if(notifications&&doc.alert)focusEvent()}
  function discard(){if(busy)return;restoreSnapshot(baseline);newDraft=false;paint("Edits discarded. Original files were not modified.")}
  function newOverlay(kind=el("suiteTemplate").value){
   if(typeof kind!=="string")kind=el("suiteTemplate").value;if(!replaceAllowed())return;
@@ -2446,6 +2449,21 @@
  // during drags and a missed connection never backlogs stale canvas states.
  let liveDesign=null;
  const syncButton=el("designSyncToggle"),syncStop=el("designSyncStop"),choice=el("obsDesignMode");
+ function previewAvailable(){return mode==="visual"&&!!doc.layers.length&&(!notifications||!!doc.alert&&!waitingForViewer)}
+ function previewScope(s){return previewAvailable()&&doc.sourceId===s.source&&(doc.alert?.type||"")===s.event&&activeWorkspace==="overlays"}
+ function rehearsalDoc(){
+  const draft=previewDoc();
+  return {...draft,variants:[],alert:draft.alert?{...draft.alert,client:""}:null};
+ }
+ function rehearsalMode(){
+  const continuous=choice.value!=="once";
+  el("batchLabel").hidden=continuous||!doc.variants.length;
+  if(continuous)el("testBatch").value="one";
+  const label=continuous?"Start preview":"Test in OBS";
+  el("testMatching").textContent=label+" · Saved design";
+  el("testReceiver").textContent=label+" · Preview source";
+ }
+ choice.onchange=rehearsalMode;
  function stopDesign(){
   const s=liveDesign;if(!s)return;
   s.cancelled=true;liveDesign=null;clearInterval(s.timer);
@@ -2457,7 +2475,7 @@
   el("designSettings").disabled=false;
   el("suiteProjectOBS").hidden=false;
   note("OBS preview stopped.");
-  enqueueOBS(()=>obsEmit("OverlayStudioLive",{session:s.id,stop:true},s.target))
+  enqueueOBS(()=>{if(s.connection!==obsConnectionRevision)throw Error("OBS connection changed");return obsEmit("OverlayStudioLive",{session:s.id,stop:true},s.target)})
    .catch(()=>{if(!liveDesign)note("Stop could not reach OBS. Preview expires within 20 seconds of the last update.")});
  }
  function syncLabel(s){
@@ -2506,7 +2524,7 @@
   if(!liveDesign)return quickTest("sync");
   const s=liveDesign;
   s.sync=!s.sync;
-  if(!s.sync)s.held=M.snapshot(previewDoc());
+  if(!s.sync)s.held=M.snapshot(rehearsalDoc());
   syncLabel(s);tickDesign(s);
  };
  el("designEndless").onclick=()=>liveDesign?stopDesign():quickTest("hold");
@@ -2516,8 +2534,8 @@
  }
  async function tickDesign(s){
   if(s!==liveDesign||s.pending||Date.now()<s.retry)return;
-  if(mode!=="visual"||notifications||doc.sourceId!==s.source||activeWorkspace!=="overlays"){stopDesign();return}
-  const state=s.sync?M.snapshot(previewDoc()):s.held;
+  if(!previewScope(s)||s.connection!==obsConnectionRevision){stopDesign();return}
+  const state=s.sync?M.snapshot(rehearsalDoc()):s.held;
   const resend=s.resend;
   const changed=resend||!s.sent||!M.sameSnapshot(s.sent,state);
   // Measure recovery from the last complete asset transmission, not the
@@ -2540,7 +2558,7 @@
     packet.design=draft;
     packet.revision=changed?s.revision+1:s.revision;
    }
-   await enqueueOBS(()=>s===liveDesign&&obsEmit("OverlayStudioLive",packet,s.target,s));
+   await enqueueOBS(()=>s===liveDesign&&s.connection===obsConnectionRevision&&obsEmit("OverlayStudioLive",packet,s.target,s));
    if(s!==liveDesign)return;
    if(!s.sent)localStorage.setItem(targetKey(),s.target===s.source?"matching":"receiver");
    if(packet.design){if(full)s.full=Date.now();s.revision=packet.revision}
@@ -2556,9 +2574,10 @@
   const saved=new Map();
   if(target===doc.sourceId){
    const original=M.restore(baseline).doc;
-   if(original.sourceId===target)for(const l of original.layers)if(l.source)saved.set(l.id,l.source);
+   const event=M.alertDesigns(original).find(d=>d.alert?.type===doc.alert?.type);
+   if(original.sourceId===target)for(const l of event?.layers||[])if(l.source)saved.set(l.id,l.source);
   }
-  const s=liveDesign={target,source:doc.sourceId,id:crypto.randomUUID(),saved,sync:choice.value==="sync",held:M.snapshot(doc),retry:0,revision:0};
+  const s=liveDesign={target,source:doc.sourceId,id:crypto.randomUUID(),event:doc.alert?.type||"",connection:obsConnectionRevision,saved,sync:choice.value==="sync",held:M.snapshot(rehearsalDoc()),retry:0,revision:0};
   if(testSheet.open)testSheet.close();el("designSettings").disabled=true;syncButton.hidden=el("designResend").hidden=syncStop.hidden=false;el("suiteProjectOBS").hidden=true;
   syncLabel(s);s.timer=setInterval(()=>tickDesign(s),160);tickDesign(s);
  }
@@ -2571,6 +2590,7 @@
  }
  const targetKey=()=>"studio.obs.target."+(notifications?"alerts":"design");
  function quickTest(play){
+  if(!previewAvailable()||busy)return;
   const target=localStorage.getItem(targetKey());
   if(!target||target==="receiver"&&!localStorage.getItem(receiverKey))return settings(play);
   if(liveDesign)return;
@@ -2580,9 +2600,10 @@
  el("suiteProjectOBS").onclick=()=>quickTest("once");
  el("designSettings").onclick=()=>settings("once");
  function settings(play){
-  el("obsDesignModes").hidden=notifications||!!doc.alert;
+  if(!previewAvailable()||busy)return;
+  el("obsDesignModes").hidden=false;
   choice.value=play;
-  el("batchLabel").hidden=!doc.variants.length;el("testBatch").value="one";
+  el("testBatch").value="one";rehearsalMode();
   result.textContent="";el("testReceiver").disabled=!localStorage.getItem(receiverKey);
   testSheet.showModal();
  };
@@ -2600,10 +2621,10 @@
  el("testReceiver").onclick=()=>sendDraft(receiverId());
  el("testMatching").onclick=()=>sendDraft(doc.sourceId);
  async function sendDraft(target){
-  if(busy||mode!=="visual"||liveDesign)return;
+  if(busy||!previewAvailable()||liveDesign)return;
   try{
    const key=targetKey(),preference=target===doc.sourceId?"matching":"receiver";
-   if(!notifications&&!doc.alert&&choice.value!=="once")return startDesign(target);
+   if(choice.value!=="once")return startDesign(target);
    const draft=M.normalize(doc);
    const all=el("testBatch").value==="all"&&draft.variants.length>0;
    if(!all)draft.variants=[];
@@ -3001,6 +3022,8 @@
   el("suiteMotionStop").disabled=!motionPreview.length;
  };
  el("suiteMotionStop").onclick=stopMotion;
+ let objectPadding=0;
+ const tickerAnchor=anchor=>{const [x,y]=anchor.split("-");return y==="middle"?x:y+(x==="center"?"":"-"+x)};
  const topFields=[...document.querySelectorAll("[data-suite-type]")],motionFields=[...document.querySelectorAll("[data-suite-motion]")],anchorButtons=[...document.querySelectorAll("[data-suite-anchor]")];
  function paintContext(){
   el("animateLayer").disabled=busy||!current()||current().locked;
@@ -3012,10 +3035,12 @@
   for(const p of motionFields){p.disabled=busy||!l||l.locked||!!selectedPart;if(p.dataset.suiteMotion==="repeat")p.closest("label").hidden=!!doc.alert;if(l)p.value=String(l.motion[p.dataset.suiteMotion]??"")}
   const items=selection(),bounds=items.length?selectionBounds(items):null;
   const disabled=busy||!bounds||items.some(a=>a.locked)||!!selectedPart;
+  const ticker=items.length===1&&l?.marquee;
+  el("suiteEdgePadding").max=ticker?500:1000;el("suiteEdgePadding").value=ticker?placement(ticker).padding:objectPadding;
   for(const b of anchorButtons){
    b.disabled=disabled;
    const target=bounds&&anchorTarget(bounds,b.dataset.suiteAnchor);
-   b.setAttribute("aria-pressed",String(!!target&&Math.abs(target.x-bounds.x)<.5&&Math.abs(target.y-bounds.y)<.5));
+   b.setAttribute("aria-pressed",String(ticker?placement(ticker).position===tickerAnchor(b.dataset.suiteAnchor):!!target&&Math.abs(target.x-bounds.x)<.5&&Math.abs(target.y-bounds.y)<.5));
   }
   el("suiteEdgePadding").disabled=disabled;
  }
@@ -3028,12 +3053,20 @@
  for(const b of anchorButtons)b.onclick=()=>{
   const items=selection();
   if(b.disabled||!items.length||items.some(l=>l.locked))return;
+  if(items.length===1&&items[0].marquee)return change(()=>{items[0].marquee.position=tickerAnchor(b.dataset.suiteAnchor)},"Message position updated.");
+  objectPadding=Math.max(0,Math.min(1000,Number(el("suiteEdgePadding").value)||0));
   const bounds=selectionBounds(items),target=anchorTarget(bounds,b.dataset.suiteAnchor);
   const dx=target.x-bounds.x,dy=target.y-bounds.y;
   if(items.some(l=>Math.abs(l.x+dx)>7680||Math.abs(l.y+dy)>7680))return note("This position exceeds the layer coordinate range.");
   change(()=>{for(const l of items){l.x+=dx;l.y+=dy}},"Position updated.");
  };
- el("suiteEdgePadding").onchange=paintContext;
+ el("suiteEdgePadding").onchange=()=>{
+  const input=el("suiteEdgePadding"),items=selection();
+  if(input.disabled)return;
+  const value=Math.max(0,Math.min(Number(input.max),Number(input.value)||0));
+  if(items.length===1&&items[0].marquee)return change(()=>{items[0].marquee.padding=value},"Message padding updated.");
+  objectPadding=value;paintContext();
+ };
  function paintPropertyGroup(){const p=el("suitePropertyPage").value;if(scrubbing&&!["overview","motion"].includes(p))stopMotion();el("suiteTransformGroup").hidden=p!=="overview"&&p!=="transform";el("suiteMotionGroup").hidden=p!=="overview"&&p!=="motion";el("suiteContentGroup").hidden=p!=="overview"&&p!=="content"}el("suitePropertyPage").onchange=paintPropertyGroup;
  function paintQuickMaterials(){const l=current(),g=el("suiteQuickGallery"),q=el("suiteQuickMaterials");g.replaceChildren();const source=[...el("suiteComponentMaterials").children,...el("suiteMaterials").children].filter(b=>!b.parentElement.hidden&&!b.disabled);q.hidden=!l||!source.length;for(const card of source.slice(0,16)){const b=button(card.lastElementChild?.textContent||card.title,"alt",()=>card.click());b.dataset.selected=card.dataset.selected;const chip=document.createElement("i");const sample=card.querySelector(".suiteMaterialSample");chip.style.background=sample?.style.background||card.firstElementChild?.style.color||"#bbb";b.prepend(chip);g.append(b)}}
  el("suiteAllMaterials").onclick=()=>setTab("materials");

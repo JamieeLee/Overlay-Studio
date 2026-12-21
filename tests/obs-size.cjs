@@ -72,11 +72,11 @@ async function run(size,dir){
   // its cache. Edits continue every five seconds; they may not reset the
   // periodic full-snapshot clock or prevent resynchronization.
   const source=read("overlay-suite"),tick=source.slice(source.indexOf(" async function tickDesign("),source.indexOf(" function startDesign("));
-  const session={id:"periodic",target:saved.sourceId,source:design.sourceId,saved:new Map(),retry:0,revision:0,sync:true};
+  const session={id:"periodic",target:saved.sourceId,source:design.sourceId,connection:0,saved:new Map(),retry:0,revision:0,sync:true};
   let now=1000,full;
   const clock=vm.createContext({
    M,Date:{now:()=>now},liveDesign:session,doc:design,mode:"visual",notifications:false,activeWorkspace:"overlays",
-   previewDoc:()=>design,enqueueOBS:fn=>fn(),obsEmit:(name,packet,target,live)=>ctx.sendStudioEvent(deliver,name,packet,target,live),
+   previewScope:()=>true,obsConnectionRevision:0,rehearsalDoc:()=>({...design,variants:[],alert:null}),enqueueOBS:fn=>fn(),obsEmit:(name,packet,target,live)=>ctx.sendStudioEvent(deliver,name,packet,target,live),
    localStorage:{setItem(){}},targetKey:()=>"target",syncLabel(){},note(){},stopDesign(){throw Error("Unexpected stop")}
   });
   vm.runInContext(tick,clock);

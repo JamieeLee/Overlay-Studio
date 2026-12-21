@@ -1049,6 +1049,77 @@ app.whenReady().then(async()=>{
  assert.equal(image.readUInt32BE(16),1280);assert.equal(image.readUInt32BE(20),720);
  console.log("Curved thumbnail text, stretch, undo, HTML playback and 1280x720 PNG passed.");
  await wc.loadURL('about:blank');console.log('Workspace switching, chat, presets, removal, save-all, sequential local playback, test event, export and native PNG capture passed.');
+ // Fresh profile reproduces the maintainer's reported save -> Endless ->
+ // live sync -> position editor sequence, independently of earlier fixtures.
+ await wc.loadFile(path.join(__dirname,'../Setup.html'));
+ const proof=await wc.executeJavaScript(`(async()=>{
+  const check=(ok,msg)=>{if(!ok)throw Error(msg)},packets=[],files=[];
+  document.documentElement.classList.add("studio-desktop");StudioView.mount();
+  window.confirm=()=>true;
+  window.studioDesktop={exportOverlay:async(name,html)=>{files.push(html);return {name,kind:"html"}}};
+  window.obsEmit=async(event,data,target)=>packets.push({event,data,target});
+  const pick=(id,value)=>{el(id).value=value;el(id).dispatchEvent(new Event("change"))};
+  const settle=()=>new Promise(r=>setTimeout(r,450));
+  const available=()=>["designEndless","designSyncToggle"].every(id=>!el(id).hidden&&!el(id).disabled&&el(id).getClientRects().length&&!el(id).closest("[inert]"));
+  const anchor=(key)=>document.querySelector('[data-suite-anchor="'+key+'"]');
+  const field=key=>document.querySelector('[data-suite-prop="'+key+'"]');
+  switchWorkspace("notifications");pick("alertType","cheer");
+  // Use the same editor Save path as the existing save-all fixture.
+  await window.overlaySuite.export();
+  const saved=files.at(-1);check(saved&&OverlayModel.decode(saved).alert.type==="cheer","Alert save failed");
+  check(available(),"Saved alert lost continuous test controls");
+  localStorage.removeItem("studio.obs.target.alerts");
+  el("designEndless").click();
+  check(el("projectTestDialog").open&&!el("obsDesignModes").hidden&&el("obsDesignMode").value==="hold","Endless target picker failed");
+  el("testMatching").click();await settle();
+  check(packets.at(-1).data.design.alert.type==="cheer"&&packets.at(-1).data.design.alert.client==="","Alert rehearsal missing or contains pairing data");
+  const first=packets.at(-1),x=field("x"),start=Number(x.value);
+  check(!x.disabled&&!anchor("right-bottom").disabled,"Playing alert locked position controls");
+  x.value=String(start+35);x.dispatchEvent(new Event("change"));await settle();
+  check(packets.at(-1)===first&&Number(x.value)===start+35,"Hold should freeze OBS, not editing");
+  el("designSyncToggle").click();await settle();
+  const moved=packets.at(-1);
+  check(moved.data.design.layers.some(l=>l.x===start+35),"Live sync did not transmit alert movement");
+  await window.overlaySuite.export();check(!field("x").disabled&&available(),"Save while live locked controls");
+  anchor("right-bottom").click();await settle();
+  check(packets.at(-1)!==moved,"Alert anchor movement not transmitted");
+  const rehearsal=packets.at(-1);
+  el("designSyncStop").click();await settle();
+  check(packets.at(-1).data.stop===true&&available(),"Stop did not restore controls");
+  pick("notificationEditor","ads");pick("adTemplate","static");
+  check(available()&&el("suiteCanvas").querySelector(".studioTicker"),"Layered ad not editable");
+  await window.overlaySuite.export();check(available(),"Saved ad lost continuous controls");
+  el("designSyncToggle").click();await settle();
+  const initial=packets.at(-1);
+  check(initial.data.design.alert.type==="ad"&&!anchor("left-top").disabled,"Ad preview or position controls missing");
+  anchor("left-top").click();await settle();
+  const ticker=packets.at(-1).data.design.layers.find(l=>l.marquee);
+  check(ticker.marquee.position==="top-left"&&anchor("left-top").getAttribute("aria-pressed")==="true","Ticker position did not change");
+  const pad=el("suiteEdgePadding");pad.value="48";pad.dispatchEvent(new Event("change"));await settle();
+  check(packets.at(-1).data.design.layers.find(l=>l.marquee).marquee.padding===48,"Ticker padding did not sync");
+  await window.overlaySuite.export();check(available()&&!anchor("left-top").disabled,"Ad save disabled position");
+  const adSaved=files.at(-1),adPacket=packets.at(-1);
+  pick("notificationEditor","alerts");await settle();
+  check(packets.at(-1).data.stop===true&&el("alertType").value==="cheer","Event switch did not stop ad rehearsal");
+  await el("suiteFile").onchange({target:{files:[new File([adSaved],"ad.html",{type:"text/html"})]}});
+  check(available()&&el("suiteCanvas").querySelector(".studioTicker")&&!anchor("left-top").disabled,"Reopened ad lost transport/movement");
+  return {saved,rehearsal,adSaved,adPacket};
+ })()`);
+ for(const [source,packet] of [[proof.saved,proof.rehearsal],[proof.adSaved,proof.adPacket]]){
+  await wc.loadURL('data:text/html;base64,'+Buffer.from(source).toString('base64'));
+  const shown=await wc.executeJavaScript(`(()=>{
+   const p=${JSON.stringify(packet)},stage=document.getElementById("suite-output");
+   if(stage.children.length)throw Error("Unexpected alert before rehearsal");
+   dispatchEvent(new CustomEvent(p.event,{detail:{...p.data,target:p.target}}));
+   const painted=stage.querySelectorAll(".suite-layer").length===p.data.design.layers.length;
+   const ticker=p.data.design.layers.find(l=>l.marquee);
+   if(ticker&&!stage.querySelector(".studioTicker"))throw Error("Ad ticker did not render");
+   dispatchEvent(new CustomEvent("OverlayStudioLive",{detail:{target:p.target,session:p.data.session,stop:true}}));
+   return painted&&!stage.children.length;
+  })()`);
+  assert(shown,"Published alert/ad rehearsal did not render and restore transparency");
+ }
+ console.log("Editor geometry verified saved/reopened Ads and Alerts Live sync, Endless, numeric movement, anchor, padding, event switching and published playback");
  // Load actual files in a new renderer without a Studio window or WebSocket.
  const fs=require("node:fs/promises"),{sizes,publish}=require("./obs-size.cjs");
  const dir=await fs.mkdtemp(path.join(require("node:os").tmpdir(),"cold-output-"));
