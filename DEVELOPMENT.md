@@ -83,7 +83,7 @@ Twitch EventSub uses a single session per loaded collection. The browser source 
 
 ## OBS preview verification
 
-Design Studio sends targeted continuous previews separately from the alert queue. Use a freshly exported browser source. Automated tests cover target filtering, hold, resume, saved media reuse, expiry and Stop. Before promotion, check real OBS with rapid drags, strokes, idle playback, large saved media, source refresh and WebSocket loss. Confirm saved artwork returns on Stop and alerts remain independent.
+Design Studio and layered Ads/Alerts send targeted continuous rehearsals separately from the real alert queue. Use a freshly exported browser source. Automated tests cover target filtering, hold, resume, saved media reuse, expiry and Stop. Before promotion, check real OBS with rapid drags, strokes, idle playback, large saved media, source refresh and WebSocket loss. Confirm saved artwork returns on Stop and alerts remain independent.
 
 ## Nightly editor checklist
 
@@ -99,4 +99,9 @@ Read [handoff](HANDOFF.md), [QA](QA.md) and [architecture](ARCHITECTURE.md) befo
 | OBS | Quick test, Live sync, Endless hold, Stop, settings and remembered target type | Real OBS session, scene changes, connection loss and large saved clips |
 | Existing workflows | Thumbnail, visual overlays, alerts, linked ads, updater, pairing and quick drag | Recheck after every cross-editor change |
 
-Run the repository checks on the exact Nightly commit. Record follow-ups before the next cycle. The maintainer approved 1.3.0 promotion. The separate DEFCON audit remains pending manual review.
+Run the repository checks on the exact Nightly commit. Record follow-ups before the next cycle. The maintainer approved 1.3.0 promotion. The new DEFCON source audit and regression inventory are recorded in DEFCON-AUDIT.md; physical review remains pending.
+
+
+### Stabilization regression contract
+
+For new or updated behavior, map every affected production module and acceptance area in tests/coverage-manifest.json; amend the corresponding regression tests, then append a uniquely identified record in tests/change-coverage.json. A maintenance-only record requires a factual rationale. Run `node tests/coverage-contract.cjs --base <prior-commit-sha>` on the committed candidate; Nightly checks this against the actual push base. A passed inventory is not proof of coverage quality. Review failure-path assertions, verify regressions red on old code when feasible, and retain independent Windows Electron and physical QA. Issue #1 currently freezes functionality and promotion. Issue #2 is deferred.

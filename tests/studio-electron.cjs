@@ -1080,7 +1080,13 @@ app.whenReady().then(async()=>{
   el("designSyncToggle").click();await settle();
   const moved=packets.at(-1);
   check(moved.data.design.layers.some(l=>l.x===start+35),"Live sync did not transmit alert movement");
-  await window.overlaySuite.export();check(!field("x").disabled&&available(),"Save while live locked controls");
+  const exportFn=window.studioDesktop.exportOverlay;
+  let release;
+  window.studioDesktop.exportOverlay=(...args)=>new Promise(resolve=>{release=()=>resolve(exportFn(...args))});
+  const saving=window.overlaySuite.export();
+  check(field("x").disabled&&release,"Inspector editable while native save was in flight");
+  release();await saving;window.studioDesktop.exportOverlay=exportFn;
+  check(!field("x").disabled&&available(),"Save while live locked controls");
   anchor("right-bottom").click();await settle();
   check(packets.at(-1)!==moved,"Alert anchor movement not transmitted");
   const rehearsal=packets.at(-1);
@@ -1103,6 +1109,12 @@ app.whenReady().then(async()=>{
   check(packets.at(-1).data.stop===true&&el("alertType").value==="cheer","Event switch did not stop ad rehearsal");
   await el("suiteFile").onchange({target:{files:[new File([adSaved],"ad.html",{type:"text/html"})]}});
   check(available()&&el("suiteCanvas").querySelector(".studioTicker")&&!anchor("left-top").disabled,"Reopened ad lost transport/movement");
+  const before=el("suiteCanvas").querySelectorAll(".suite-layer").length;
+  await el("suiteFile").onchange({target:{files:[new File(['<script type="application/json" id="twitch-overlay-project">{"version":9}</scr'+'ipt>'],"broken.html",{type:"text/html"})]}});
+  check(el("suiteStatus").textContent.includes("Import failed")&&available()&&el("suiteCanvas").querySelectorAll(".suite-layer").length===before,"Corrupt visual HTML replaced editor");
+  await el("suiteImageFile").onchange({target:{files:[new File(["GIF89a0000000"],"wrong.png",{type:"image/png"})]}});
+  check(el("suiteStatus").textContent.includes("signature")&&el("suiteCanvas").querySelectorAll(".suite-layer").length===before,"Mismatched media altered project");
+  console.log("Editor geometry verified corrupt source and mismatched media rejection without replacing current artwork");
   return {saved,rehearsal,adSaved,adPacket};
  })()`);
  for(const [source,packet] of [[proof.saved,proof.rehearsal],[proof.adSaved,proof.adPacket]]){

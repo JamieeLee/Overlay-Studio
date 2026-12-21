@@ -18,7 +18,22 @@ const {FileStore,isMarquee,assertName}=require('../desktop/file-store.cjs');
   assert(isMarquee(fontSource));await store.write(f.id,fontSource);assert.equal((await store.read(f.id)).text,fontSource);
   const oversized=src+'\n<!--'+ 'x'.repeat(2*1024*1024) +'-->';
   assert(!isMarquee(oversized));await assert.rejects(store.write(f.id,oversized));
-  await store.write(f.id,src);
+  // Another PC may replace a marquee between the editor check and native write.
+  const newer=src.replace("ADS IN PROGRESS","NEWER ON DISK");
+  await store.write(f.id,newer,fontSource);
+  await assert.rejects(store.write(f.id,src,fontSource),/changed on disk/);
+  assert.equal((await store.read(f.id)).text,newer);
+  // Even after native approval, refuse a file changed while writing the temp.
+  const originalRead=store.read.bind(store);let reads=0;
+  store.read=async(...args)=>{
+   if(++reads===2)await fs.writeFile(path.join(tmp,f.name),fontSource);
+   return originalRead(...args);
+  };
+  await assert.rejects(store.write(f.id,src,newer),/changed on disk/);
+  store.read=originalRead;
+  assert.equal((await store.read(f.id)).text,fontSource);
+  await assert.rejects(store.readPath(path.join(tmp,f.name),10),/oversized/);
+  await store.write(f.id,src,fontSource);
   await assert.rejects(store.write(f.id,'unrelated'));await assert.rejects(store.read('unknown'));
   await fs.writeFile(path.join(tmp,'unrelated.html'),'keep me');const unrelated=await store.child(folder.id,'unrelated.html');await assert.rejects(store.write(unrelated.id,src));assert.equal(await fs.readFile(path.join(tmp,'unrelated.html'),'utf8'),'keep me');
   const reopened=new FileStore(path.join(tmp,'state'));await reopened.init();assert.equal((await reopened.read(f.id)).text,src);assert.equal((await reopened.list(folder.id)).length,2);

@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Stabilize native file reads and saves, including refusing conflicting synchronized-file changes and corrupted editable HTML. Validate imported media signatures and decoded dimensions, and keep pending save and edit gestures scoped to the current document.
+- Prevent queued OBS requests targeting changed connections, recheck stream/record state before source changes, and keep the alert queue advancing when an event is malformed or cannot render.
+- Gate Nightly packaging on a current-feature regression inventory and changed-behavior tests; add repeatable synthetic large-source QA fixtures for physical OBS tests.
 - Restore Endless and Live sync in layered Ads and Alerts, including after saving. Real events retain priority; stopping rehearsal returns the source to its normal output. The position grid and padding now edit layered marquee placement. Save and refresh existing layered browser sources with the updated runtime.
 - Live sync refreshes the complete transmitted media cache on schedule, even while edits continue, to recover from a silently reloaded source. Resend remains available for immediate recovery.
 - Share individual component-part appearances in My assets and linked scene copies. Customize one part locally without detaching other parts; visibility and opacity remain independent.

@@ -1,6 +1,7 @@
 'use strict';
 // Only the two profile-owned generations are writable. No user file path crosses IPC.
 const fs=require('node:fs/promises'),path=require('node:path'),{randomUUID}=require('node:crypto');
+const {readBounded}=require('./file-store.cjs');
 function recoveryStore(dir,limit){
  const files=['studio-draft.osproj','studio-previous.osproj'].map(n=>path.join(dir,n));
  let queue=Promise.resolve();
@@ -8,10 +9,7 @@ function recoveryStore(dir,limit){
   if(op==='clear'){for(const p of files)await fs.rm(p,{force:true});return true}
   if(op==='latest'||op==='previous'){
    const p=files[Number(op==='previous')];
-   const stat=await fs.lstat(p).catch(e=>{if(e.code!=='ENOENT')throw e});
-   if(!stat)return null;
-   if(!stat.isFile()||stat.size>limit)throw Error('Invalid recovery file.');
-   return fs.readFile(p,'utf8');
+   try{return (await readBounded(p,limit)).bytes.toString('utf8')}catch(e){if(e.code!=='ENOENT')throw e;return null}
   }
   if(op!=='store'||typeof text!=='string'||!text.length||Buffer.byteLength(text)>limit)throw Error('Invalid recovery snapshot.');
   const temp=files[0]+'.'+randomUUID()+'.tmp';

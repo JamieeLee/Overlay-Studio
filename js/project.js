@@ -147,14 +147,15 @@ async function saveLinked(test=false,interactive=true,newPair=false){
   }
   const permission=await h.queryPermission({mode:"readwrite"});
   if(permission!=="granted"&&(!interactive||await h.requestPermission({mode:"readwrite"})!=="granted")){projectStatus("Write access needed. Click Save changes to grant permission.");return false}
-  if(!chosen&&savedHTML!==null){const currentHTML=await (await h.getFile()).text();if(currentHTML!==savedHTML){
+  const currentHTML=await (await h.getFile()).text();
+  if(!chosen&&savedHTML!==null){if(currentHTML!==savedHTML){
    let currentTicket;try{currentTicket=parseSource(currentHTML).t}catch{}if(!currentTicket||currentTicket.id!==(imported||t).id)throw Error("Source on disk is no longer the linked pairing. Reconnect before saving.");
    if(!interactive||!confirm("The source changed on disk (possibly synced from another PC). Overwrite it with these edits?")){projectStatus("Source changed on disk. Reconnect before saving or approve an overwrite.");return false}
   }}
-  if(chosen){const existing=await (await h.getFile()).text();if(existing&&existing!==savedHTML){let other;try{other=parseSource(existing).t}catch{}if(!other||other.id!==(imported||t).id)throw Error("Choose the original source or a new empty file; refusing to overwrite another file or pairing.")}}
+  if(chosen){const existing=currentHTML;if(existing&&existing!==savedHTML){let other;try{other=parseSource(existing).t}catch{}if(!other||other.id!==(imported||t).id)throw Error("Choose the original source or a new empty file; refusing to overwrite another file or pairing.")}}
   const runtimeChanged=!!savedHTML&&!savedHTML.includes(RENDERER_MARKER);
   const design=config(),ticket=test?{...t,once:{id:crypto.randomUUID(),expires:Date.now()+900000}}:t;
-  const html=render(ticket,design);stream=await h.createWritable();await stream.write(html);await stream.close();stream=null;
+  const html=render(ticket,design);stream=await h.createWritable(window.desktopHandles?{expectedHTML:currentHTML}:undefined);await stream.write(html);await stream.close();stream=null;
   imported=t;linkedHandle=h;rememberedHandle=h;linkedName=h.name;baseline=design;savedHTML=html;needsUpgrade=false;
   if(chosen)setKnownPath("");await inferLinkedPath(h);
   el("upgradeLink").hidden=false;el("offline").hidden=false;prepareSave(false);

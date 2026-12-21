@@ -1,0 +1,36 @@
+[
+  {
+    "id": "nightly-72-stabilization-audit",
+    "kind": "behavior",
+    "areas": [
+      "A01",
+      "A02",
+      "A03",
+      "A04",
+      "A09",
+      "T02",
+      "T05",
+      "T06",
+      "T07",
+      "A08",
+      "A10",
+      "S02",
+      "S04",
+      "F01",
+      "B01",
+      "B03",
+      "B04",
+      "R01"
+    ],
+    "tests": [
+      "tests/desktop.cjs",
+      "tests/media-probe.cjs",
+      "tests/obs-connection.cjs",
+      "tests/obs-rehearsal.cjs",
+      "tests/studio-electron.cjs",
+      "tests/coverage-contract.cjs",
+      "tests/obs-size.cjs"
+    ],
+    "reason": "Reject stale synchronized writes, bound reads and decoded media, refuse damaged editable projects, keep accepted gestures scoped, prevent stale OBS connection jobs, and preserve event queue progression. Windows saved/reopened rehearsal remains mandatory. Add a current-feature coverage contract, not a claim of complete coverage."
+  }
+]

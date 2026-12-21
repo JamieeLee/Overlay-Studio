@@ -8,7 +8,7 @@ function checkSize(html){
  if(bytes>MAX)throw Error("Visual projects are limited to 128 MiB.");
  if(bytes>2*1024*1024&&!visual(html))throw Error("Custom HTML is limited to 2 MiB.");
 }
-const {assertName}=require('./file-store.cjs');
+const {assertName,readBounded}=require('./file-store.cjs');
 function assertDesignName(name,format){
  if((!isClip(format)&&!['html','png','webp','jpg'].includes(format))||typeof name!=='string')throw Error('Choose a valid design filename.');
  const extension=path.extname(name).toLowerCase();
@@ -22,8 +22,7 @@ function visual(html){
  try{const p=JSON.parse(m[1]);return p.version===1&&Array.isArray(p.layers)&&p.layers.length<=100&&Number.isFinite(p.width)&&Number.isFinite(p.height)}catch{return false}
 }
 async function readExisting(output){
- const st=await fs.lstat(output);if(!st.isFile()||st.isSymbolicLink()||st.size>MAX)throw Error('Choose a regular Overlay Studio visual HTML file.');
- return fs.readFile(output,'utf8');
+ return (await readBounded(output,MAX)).bytes.toString('utf8');
 }
 async function writeOverlay(output,html,confirmReplace){
  checkSize(html);

@@ -20,8 +20,10 @@
  const dirty=()=>newDraft||!M.sameSnapshot(snap(),baseline);
  const current=()=>doc.layers.find(l=>l.id===selected);
  const note=t=>{status.textContent=t};
+ let inspectorBusy=false;
  function actions(){
-  el("suiteProjectOBS").disabled=busy||!previewAvailable();
+  if(inspectorBusy!==busy){inspectorBusy=busy;if(mode==="visual"){paintLayers();paintInspector()}}
+  el("suiteProjectOBS").disabled=busy||onceInFlight||!previewAvailable();
   el("designSettings").disabled=!!liveDesign||busy||!previewAvailable();
   for(const id of ["designSyncToggle","designEndless"]){
    el(id).hidden=mode!=="visual";el(id).disabled=busy||!previewAvailable();
@@ -624,10 +626,12 @@
   if(!window.studioDesktop?.openArtwork){
    replacement=replace;el("suiteImageFile").multiple=media&&!replace;el(media?"suiteImageFile":"suiteFile").click();return;
   }
+  const original=doc,workspace=activeWorkspace;
   picking=true;
   try{
    const item=await window.studioDesktop.openArtwork(media,projectFolder?.id,media&&!replace);
    if(!item)return;
+   if(original!==doc||workspace!==activeWorkspace)return note("Workspace changed while opening a file. Open it again in the intended editor.");
    const files=[item].flat().map(a=>new File([a.bytes],a.name,{type:a.type}));
    if(media)await importMedia(files,null,replace);
    else await importFile(files[0],item.id);
@@ -651,11 +655,11 @@
   }
   return button.click();
  }
- function restoreSnapshot(s){const v=M.restore(s);mode=v.mode;doc=v.doc;field.value=v.raw||"";selected=null;selectedPart="";undo=[];redo=[];if(notifications&&doc.alert)focusEvent()}
+ function restoreSnapshot(s){const v=M.restore(s);mode=v.mode;doc=v.doc;field.value=v.raw||"";extras.clear();pointLayer=null;selected=null;selectedPart="";undo=[];redo=[];if(notifications&&doc.alert)focusEvent()}
  function discard(){if(busy)return;restoreSnapshot(baseline);newDraft=false;paint("Edits discarded. Original files were not modified.")}
  function newOverlay(kind=el("suiteTemplate").value){
   if(typeof kind!=="string")kind=el("suiteTemplate").value;if(!replaceAllowed())return;
-  savedFile=null;selectedPart="";layerView=freshView();mode="visual";doc=M.create(kind);el("suiteTemplate").value=kind;selected=[...doc.layers].reverse().find(l=>!l.locked)?.id||null;undo=[];redo=[];name=(doc.name==="Untitled overlay"?"Overlay Studio":doc.name)+".html";baseline=snap();newDraft=true;paint("New design · Save when ready.");
+  savedFile=null;extras.clear();pointLayer=null;selectedPart="";layerView=freshView();mode="visual";doc=M.create(kind);el("suiteTemplate").value=kind;selected=[...doc.layers].reverse().find(l=>!l.locked)?.id||null;undo=[];redo=[];name=(doc.name==="Untitled overlay"?"Overlay Studio":doc.name)+".html";baseline=snap();newDraft=true;paint("New design · Save when ready.");
  }
  function add(type,extra={}){
   if(busy||(notifications&&!doc.alert)||doc.layers.length>=100)return;
@@ -682,7 +686,7 @@
   try{
    const html=await file.text();if(!html.trim())throw Error("File is empty.");
    if(/^const ticket=/m.test(html)&&/^const CONFIG=/m.test(html))throw Error("Open linked marquees from Ads to preserve pairing.");
-   const project=html.includes("<!-- twitch-overlay-custom -->")?null:M.decode(html);
+   const project=html.includes("<!-- twitch-overlay-custom -->")?null:M.readVisual(html);
    if(!project&&file.size>smallLimit)throw Error("Custom HTML is limited to 2 MiB.");
    const target=!!(project?.alert||project?.collection);
    if((target===notifications?dirty():other?.dirty)&&!confirm("Replace the unsaved "+(target?"alert collection":"design")+"?"))return;
@@ -696,7 +700,8 @@
  }
  function source(){return mode==="visual"?exportVisualOverlay(doc):field.value}
  async function exportHTML(format="html",update=false){
-  if(busy)return false;
+  if(busy||drag||pan||pointDrag||drawing)return false;
+  drafts.flush();
   let html;try{html=source()}catch(e){note("Export failed: "+e.message);return false}
   if(!html.trim()||new Blob([html]).size>(mode==="visual"?limit:smallLimit)){
    note(mode==="visual"?"This project exceeds 128 MiB. Remove media or choose a smaller clip.":"Choose nonempty custom HTML up to 2 MiB.");return false
@@ -1001,7 +1006,7 @@
  el("suiteImport").onclick=el("suiteAddImage").onclick=()=>chooseArtwork(true);
  el("replaceMedia").onclick=()=>chooseArtwork(true,current());
  async function importMedia(input,point,replace){
-  if(!input||busy||mode!=="visual"||(notifications&&!doc.alert))return;
+  if(!input||busy||mode!=="visual"||(notifications&&(!doc.alert||waitingForViewer)))return;
   if(replace&&(replace.locked||!doc.layers.includes(replace)))return;
   const files=[input].flat();
   if(!files.length)return;
@@ -1037,6 +1042,13 @@
   if((!video&&!still&&f.type!=="image/gif")||f.size>(video?M.videoBytes:still?32000000:M.imageBytes)){
    throw Error(f.name+" — use WebM or MP4 up to 16 MiB, GIF up to 8 MiB or a still image up to 32 MB.");
   }
+  if(!video&&f.type!=="image/svg+xml")StudioMedia.inspect(new Uint8Array(await f.arrayBuffer()),f.type);
+  if(f.type==="image/svg+xml"){
+   const xml=await f.text();
+   if(/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(xml))throw Error("SVG contains unsupported external declarations.");
+   const root=new DOMParser().parseFromString(xml,"image/svg+xml").documentElement;
+   if(root.localName!=="svg"||root.namespaceURI!=="http://www.w3.org/2000/svg"||root.querySelector("parsererror"))throw Error("Invalid SVG.");
+  }
   const optimize=still&&(f.size>M.imageBytes||["image/avif","image/bmp","image/svg+xml"].includes(f.type));
   if(optimize&&!confirm("Create an optimized still copy for this project? Large images will be resized and animations will be flattened. Your original file stays unchanged."))return;
   let source=await new Promise((resolve,reject)=>{
@@ -1045,16 +1057,20 @@
   let width,height;
   if(video){
    const v=document.createElement("video");v.muted=true;v.preload="auto";
-   await new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>reject(Error("Video load timed out.")),10000);
-    v.onloadeddata=()=>{clearTimeout(timer);resolve()};
-    v.onerror=()=>{clearTimeout(timer);reject(Error("Cannot decode this clip. Try VP9 WebM."))};
-    v.src=source;
-   });
-   width=v.videoWidth;height=v.videoHeight;
-   if(!width||!height)throw Error("Choose a clip with a video track.");
+   let timer;
+   try{
+    await new Promise((resolve,reject)=>{
+     timer=setTimeout(()=>reject(Error("Video load timed out.")),10000);
+     v.onloadeddata=resolve;v.onerror=()=>reject(Error("Cannot decode this clip. Try VP9 WebM."));
+     v.src=source;
+    });
+    width=v.videoWidth;height=v.videoHeight;
+    if(!width||!height)throw Error("Choose a clip with a video track.");
+    StudioMedia.dimensions(width,height);
+   }finally{clearTimeout(timer);v.onloadeddata=v.onerror=null;v.pause();v.removeAttribute("src");v.load()}
   }else{
    const img=new Image();img.src=source;await img.decode();width=img.naturalWidth;height=img.naturalHeight;
+   StudioMedia.dimensions(width,height);
    if(optimize){
     const temp=document.createElement("canvas");
     let factor=Math.min(1,3840/width,3840/height);
@@ -2324,6 +2340,7 @@
      let time=f.time;
      mark.setPointerCapture(e.pointerId);
      mark.onpointermove=ev=>{
+      if(ev.pointerId!==e.pointerId)return;
       const delta=(ev.clientX-start)*end/w;
       time=delta===0?f.time:M.timelineTime(f.time+delta,+previewRate.value,end);
       mark.style.left=time/end*100+"%";mark.title=time+"s";el("motionReadout").textContent=time.toFixed(2)+" s";
@@ -2333,8 +2350,9 @@
       mark.style.left=f.time/end*100+"%";mark.title=l.name+" · "+f.time+"s · Drag to change time";
       el("motionReadout").textContent=Number(el("motionTime").value).toFixed(2)+" s";
      };
-     mark.onpointercancel=mark.onlostpointercapture=cancel;
-     mark.onpointerup=()=>{
+     mark.onpointercancel=mark.onlostpointercapture=ev=>{if(ev.pointerId===e.pointerId)cancel()};
+     mark.onpointerup=ev=>{
+      if(ev.pointerId!==e.pointerId)return;
       cancel();
       if(identity!==timelineKey(l)||!doc.layers.includes(l)||busy||l.locked)return;
       if(l.motion.frames.some(k=>k!==f&&k.time===time)){note("That time already has a keyframe.");paintFrames(current());return}
@@ -2394,13 +2412,15 @@
    const surface=testCanvas;
    surface.setPointerCapture(e.pointerId);
    const move=ev=>{
+    if(ev.pointerId!==e.pointerId)return;
     const dx=Math.round((ev.clientX-e.clientX)/scale),dy=Math.round((ev.clientY-e.clientY)/scale);
     const x=Math.max(-7680,Math.min(7680,pose.x+dx)),y=Math.max(-4320,Math.min(4320,pose.y+dy));
     node.style.left=l.x+x+"px";node.style.top=l.y+y+"px";loadFrame({...pose,x,y});
    };
    surface.onpointermove=move;
-   surface.onpointercancel=()=>{loadFrame(pose);stopMotion()};
-   surface.onpointerup=ev=>{move(ev);stopMotion();editFrame(false)};
+   const end=()=>{surface.onpointermove=surface.onpointercancel=surface.onlostpointercapture=surface.onpointerup=null};
+   surface.onpointercancel=surface.onlostpointercapture=ev=>{if(ev.pointerId===e.pointerId){end();loadFrame(pose);stopMotion()}};
+   surface.onpointerup=ev=>{if(ev.pointerId!==e.pointerId)return;move(ev);end();stopMotion();editFrame(false)};
   };
   well.focus({preventScroll:true});note("Drag anywhere on the canvas to record the selected layer at "+time+"s. Esc cancels.");
  };
@@ -2447,7 +2467,7 @@
  const testSheet=el("projectTestDialog"),result=el("testResult");
  // Sample only while explicitly enabled. One in-flight request bounds the queue
  // during drags and a missed connection never backlogs stale canvas states.
- let liveDesign=null;
+ let liveDesign=null,onceInFlight=false;
  const syncButton=el("designSyncToggle"),syncStop=el("designSyncStop"),choice=el("obsDesignMode");
  function previewAvailable(){return mode==="visual"&&!!doc.layers.length&&(!notifications||!!doc.alert&&!waitingForViewer)}
  function previewScope(s){return previewAvailable()&&doc.sourceId===s.source&&(doc.alert?.type||"")===s.event&&activeWorkspace==="overlays"}
@@ -2590,7 +2610,7 @@
  }
  const targetKey=()=>"studio.obs.target."+(notifications?"alerts":"design");
  function quickTest(play){
-  if(!previewAvailable()||busy)return;
+  if(!previewAvailable()||busy||onceInFlight)return;
   const target=localStorage.getItem(targetKey());
   if(!target||target==="receiver"&&!localStorage.getItem(receiverKey))return settings(play);
   if(liveDesign)return;
@@ -2600,7 +2620,7 @@
  el("suiteProjectOBS").onclick=()=>quickTest("once");
  el("designSettings").onclick=()=>settings("once");
  function settings(play){
-  if(!previewAvailable()||busy)return;
+  if(!previewAvailable()||busy||onceInFlight)return;
   el("obsDesignModes").hidden=false;
   choice.value=play;
   el("testBatch").value="one";rehearsalMode();
@@ -2621,10 +2641,13 @@
  el("testReceiver").onclick=()=>sendDraft(receiverId());
  el("testMatching").onclick=()=>sendDraft(doc.sourceId);
  async function sendDraft(target){
-  if(busy||!previewAvailable()||liveDesign)return;
+  if(busy||!previewAvailable()||liveDesign||onceInFlight)return;
   try{
    const key=targetKey(),preference=target===doc.sourceId?"matching":"receiver";
    if(choice.value!=="once")return startDesign(target);
+   onceInFlight=true;
+   const scope={source:doc.sourceId,event:doc.alert?.type||""};
+   el("suiteProjectOBS").disabled=el("testMatching").disabled=el("testReceiver").disabled=true;
    const draft=M.normalize(doc);
    const all=el("testBatch").value==="all"&&draft.variants.length>0;
    if(!all)draft.variants=[];
@@ -2650,14 +2673,22 @@
    }
    result.textContent="Sending…";
    // Reuse media in the saved browser source without transmitting it again.
-   await enqueueOBS(()=>savedTrigger
-    ?obsEmit("OverlayStudioTrigger",{type:all?"all":draft.alert?.type||"replay"},target)
-    :obsEmit("OverlayStudioPreview",{design:draft,all},target));
+   await enqueueOBS(()=>{
+    if(!previewScope(scope))throw Error("Design or event changed before the test started.");
+    return savedTrigger
+     ?obsEmit("OverlayStudioTrigger",{type:all?"all":draft.alert?.type||"replay"},target)
+     :obsEmit("OverlayStudioPreview",{design:draft,all},target);
+   });
    localStorage.setItem(key,preference);
    result.textContent=(all?"Sequence sent.":"Test sent.")+" OBS does not confirm visibility.";
    if(testSheet.open)testSheet.close();
    note(result.textContent);
   }catch(e){result.textContent="OBS test failed: "+e.message;note(result.textContent)}
+  finally{
+   onceInFlight=false;el("testMatching").disabled=false;
+   el("testReceiver").disabled=!localStorage.getItem(receiverKey);
+   el("suiteProjectOBS").disabled=busy||!previewAvailable();
+  }
  }
  const isClip=format=>["webm","mov","gif","mp4","mkv","avi","flv","ts"].includes(format);
  function formatChanged(){
@@ -2727,9 +2758,11 @@
   if(dirty())return note("Save changes before adding the design. Test in OBS previews unsaved edits.");
   adding=true;
   try{
-   const output=doc.output,file=await window.studioDesktop.designPath(savedFile.id);
+   const output=doc.output,id=savedFile.id,source=doc.sourceId,connection=obsConnectionRevision,file=await window.studioDesktop.designPath(id);
+   if(savedFile?.id!==id||doc.sourceId!==source||dirty()||connection!==obsConnectionRevision)throw Error("Source or OBS connection changed. Try again.");
    note(await enqueueOBS(()=>withOBSRequests(request=>{
     if(val("host")!=="127.0.0.1")throw Error("Local OBS required.");
+    if(savedFile?.id!==id||doc.sourceId!==source||dirty())throw Error("Source changed before Add to OBS. Try again.");
     return installVisualSource(request,file,output);
    })));
   }catch(e){note("OBS source: "+e.message)}finally{adding=false}
@@ -3070,5 +3103,5 @@
  function paintPropertyGroup(){const p=el("suitePropertyPage").value;if(scrubbing&&!["overview","motion"].includes(p))stopMotion();el("suiteTransformGroup").hidden=p!=="overview"&&p!=="transform";el("suiteMotionGroup").hidden=p!=="overview"&&p!=="motion";el("suiteContentGroup").hidden=p!=="overview"&&p!=="content"}el("suitePropertyPage").onchange=paintPropertyGroup;
  function paintQuickMaterials(){const l=current(),g=el("suiteQuickGallery"),q=el("suiteQuickMaterials");g.replaceChildren();const source=[...el("suiteComponentMaterials").children,...el("suiteMaterials").children].filter(b=>!b.parentElement.hidden&&!b.disabled);q.hidden=!l||!source.length;for(const card of source.slice(0,16)){const b=button(card.lastElementChild?.textContent||card.title,"alt",()=>card.click());b.dataset.selected=card.dataset.selected;const chip=document.createElement("i");const sample=card.querySelector(".suiteMaterialSample");chip.style.background=sample?.style.background||card.firstElementChild?.style.color||"#bbb";b.prepend(chip);g.append(b)}}
  el("suiteAllMaterials").onclick=()=>setTab("materials");
- window.overlaySuite={layerCommand,fileCommand,recordMessage,resetMessages,cancelDrawing,stopMotion,historyCommand,syncNav,workspace:switchDocument,dirty:()=>dirty()||!!other?.dirty||parkedDirty(),busy:()=>busy||!!drag,open,discard:discardAll,export:saveAll,fit,zoom,showTab:tab=>{dockHidden=false;paintDock();saveDock();setTab(tab)},toggleDock:()=>{dockHidden=!dockHidden;paintDock();saveDock()},showSaved:()=>{if(savedFile?.purpose==="stream")window.studioWorkspace?.openSettings("Source");else if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id);else note("Save a design first.")}};paint("Ready · Create or open an overlay.");
+ window.overlaySuite={layerCommand,fileCommand,recordMessage,resetMessages,cancelDrawing,stopMotion,historyCommand,syncNav,workspace:switchDocument,dirty:()=>dirty()||!!other?.dirty||parkedDirty(),busy:()=>busy||picking||!!drag||!!pan||!!pointDrag||!!drawing,open,discard:discardAll,export:saveAll,fit,zoom,showTab:tab=>{dockHidden=false;paintDock();saveDock();setTab(tab)},toggleDock:()=>{dockHidden=!dockHidden;paintDock();saveDock()},showSaved:()=>{if(savedFile?.purpose==="stream")window.studioWorkspace?.openSettings("Source");else if(savedFile)void window.studioDesktop?.revealOverlay(savedFile.id);else note("Save a design first.")}};paint("Ready · Create or open an overlay.");
 })();

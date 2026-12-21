@@ -6,7 +6,7 @@ let obsConnectionChecking=false,obsTestFailure="";
 function markOBSDisconnected(error){el("obsTestConnection").textContent="OBS disconnected.";el("obsConnectState").textContent=error.message;}
 function recordOBSTestFailure(error){obsTestFailure=error.code==="OBS_CONNECTION"?"connection":"test";if(obsTestFailure==="connection")markOBSDisconnected(error);else el("obsTestConnection").textContent="OBS authenticated at "+val("host")+":"+val("port")+".";el("obsState").textContent=error.message;}
 let activeOBSTest=null,liveTimer,liveHeartbeat,obsQueue=Promise.resolve(),obsGeneration=0,lastLiveDesign="";
-let testIndicator=null,testIndicatorClock,stopFlashTimer,pendingEndless=false,pendingTarget=null;
+let testIndicator=null,testIndicatorClock,stopFlashTimer,pendingEndless=false,pendingTarget=null,pendingConnection=null;
 const testButtons=["10","60","full","showcase","endless"];
 function clearTestIndicator(){
  clearInterval(testIndicatorClock);testIndicatorClock=null;testIndicator=null;
@@ -69,7 +69,11 @@ function obsEmit(name,data,target=imported?.id,live){
  if(!target)return Promise.reject(Error('Link or create a marquee before testing in OBS.'));
  return withOBSRequests(request=>sendStudioEvent(request,name,data,target,live));
 }
-function enqueueOBS(fn){const job=obsQueue.then(fn,fn);obsQueue=job.catch(()=>{});return job}
+function enqueueOBS(fn){
+ const connection=obsConnectionRevision;
+ const run=()=>{if(connection!==obsConnectionRevision)throw obsConnectionError("OBS settings changed. Retry on the selected connection.");return fn()};
+ const job=obsQueue.then(run,run);obsQueue=job.catch(()=>{});return job;
+}
 function queueLiveOBS(force=false){
  if(!activeOBSTest||loading||!el("liveOBSTest").checked&&!force)return;
  clearTimeout(liveTimer);
@@ -78,13 +82,14 @@ function queueLiveOBS(force=false){
 async function updateLiveOBS(force=false){
  const test=activeOBSTest;if(!test)return;
  if(test.updating){test.pending=true;test.pendingForce=!!test.pendingForce||force;return}
+ if(test.connection!==obsConnectionRevision){clearOBSTest();el("liveOBSTest").checked=false;el("obsState").textContent="OBS connection changed. Previous test will expire.";return}
  if(test.target!==imported?.id){clearOBSTest();el("liveOBSTest").checked=false;el("obsState").textContent="Marquee changed. Previous endless test will expire automatically.";return}
  if(!test.endless&&Date.now()>=test.startedAt+test.duration*1000){clearOBSTest();el("liveOBSTest").checked=false;el("obsState").textContent="Test duration complete.";return}
  const live=el("liveOBSTest").checked,design=live?config():test.design;
  const serialized=JSON.stringify(design);if(!force&&serialized===lastLiveDesign)return;
  test.updating=true;
  try{await enqueueOBS(async()=>{
-  if(activeOBSTest!==test)return;
+  if(activeOBSTest!==test||test.connection!==obsConnectionRevision)return;
   await obsEmit("JamieLinuxOverlayTestV3_Live",{id:test.id,startedAt:test.startedAt,duration:test.duration,endless:test.endless,design},test.target);
   lastLiveDesign=serialized;
  })}catch(e){if(activeOBSTest===test){clearOBSTest();el("liveOBSTest").checked=false;recordOBSTestFailure(e)}}finally{
@@ -109,10 +114,12 @@ async function sendOBS(seconds,fullPass=false){
   finally{obsConnectionChecking=false}
   return;
  }
+ const previousConnection=activeOBSTest?.connection??testIndicator?.connection??pendingConnection;
  const target=seconds===0?(activeOBSTest?.target||testIndicator?.target||pendingTarget||imported?.id):imported?.id;
- const generation=++obsGeneration;obsTestFailure="";clearOBSTest();pendingEndless=seconds==="endless";pendingTarget=target;
- if(!target){pendingEndless=false;pendingTarget=null;el("liveOBSTest").checked=false;obsTestFailure="test";el("obsState").textContent="Link or create a marquee before testing in OBS.";return}
- if(seconds===0){el("liveOBSTest").checked=false;flashStop()}
+ const connection=obsConnectionRevision;
+ const generation=++obsGeneration;obsTestFailure="";clearOBSTest();pendingEndless=seconds==="endless";pendingTarget=target;pendingConnection=connection;
+ if(!target){pendingEndless=false;pendingTarget=null;pendingConnection=null;el("liveOBSTest").checked=false;obsTestFailure="test";el("obsState").textContent="Link or create a marquee before testing in OBS.";return}
+ if(seconds===0){el("liveOBSTest").checked=false;flashStop();if(previousConnection!==undefined&&previousConnection!==connection){el("obsState").textContent="OBS connection changed. Previous test will expire.";pendingTarget=null;pendingConnection=null;return}}
  const report=msg=>{if(generation!==obsGeneration)return;el("obsState").textContent=msg;if(seconds===null)el("obsConnectState").textContent=msg};
  el("obsTestConnection").textContent="Checking OBS connection…";
  try{
@@ -126,12 +133,13 @@ async function sendOBS(seconds,fullPass=false){
    if(seconds===96&&!fullPass){
     el("liveOBSTest").checked=false;
     await obsEmit("JamieLinuxOverlayTestV1_96",{design},target);
-    if(generation===obsGeneration){startTestIndicator("showcase",startedAt,names.length*6);if(testIndicator)testIndicator.target=target;if(typeof startInlineShowcase==="function")startInlineShowcase(design,startedAt)}
+    if(generation===obsGeneration){startTestIndicator("showcase",startedAt,names.length*6);if(testIndicator){testIndicator.target=target;testIndicator.connection=connection}if(typeof startInlineShowcase==="function")startInlineShowcase(design,startedAt)}
     return;
    }
-   const test={id:crypto.randomUUID(),startedAt,duration,endless,design,target};
+   const test={id:crypto.randomUUID(),startedAt,duration,endless,design,target,connection};
    await obsEmit("JamieLinuxOverlayTestV3_Start",test,test.target);
    if(generation!==obsGeneration)return;
+   if(connection!==obsConnectionRevision)throw obsConnectionError("OBS settings changed.");
    activeOBSTest=test;lastLiveDesign=JSON.stringify(design);
    startTestIndicator(endless?"endless":fullPass?"full":String(seconds),startedAt,duration,endless);
    // Edits during the initial OBS request must not be lost.

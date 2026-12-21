@@ -107,12 +107,21 @@ async function run(size,dir){
 }
 module.exports={sizes,publish};
 if(require.main===module)(async()=>{
+ if(process.argv[2]==="--fixtures"){
+  const dir=process.argv[3];if(!dir)throw Error("Choose a QA fixture directory");
+  fs.mkdirSync(dir,{recursive:true});
+  for(const size of sizes){
+   const file=await publish(dir,size);
+   console.log("QA fixture",path.basename(file),fs.statSync(file).size,"bytes");
+  }
+  return;
+ }
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'studio-size-'));
  try{for(const size of sizes)await run(size,dir)}
  finally{fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});
 (async()=>{
- if(require.main!==module)return;
+ if(require.main!==module||process.argv[2]==="--fixtures")return;
  const choice={inputName:"Stream",file:"D:\\Shared\\Studio.html"};
  let presses=0,active=false;
  const remote=async(op,data)=>{
@@ -126,4 +135,12 @@ if(require.main===module)(async()=>{
  await assert.rejects(ctx.refreshVisualInput(remote,{...choice,file:"C:\\Studio.html"}),/changed/);
  active=true;await assert.rejects(ctx.refreshVisualInput(remote,choice),/unavailable/);
  assert.equal(presses,1);
+ // The stream can start after the initial check while inputs are enumerated.
+ active=false;let checks=0;
+ const changing=async(op,data)=>{
+  if(op==="GetStreamStatus"&&++checks===2)return {outputActive:true};
+  return remote(op,data);
+ };
+ await assert.rejects(ctx.refreshVisualInput(changing,choice),/Stop streaming/);
+ assert.equal(presses,1,"Refresh ran after stream started");
 })().catch(e=>{console.error(e);process.exitCode=1});

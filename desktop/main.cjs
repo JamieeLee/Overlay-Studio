@@ -230,9 +230,9 @@ function register(){
    if(text===undefined){
     const result=await dialog.showOpenDialog(win,{title:'Restore visual project',filters,properties:['openFile']});
     if(result.canceled)return null;
-    const file=result.filePaths[0],stat=await fs.stat(file);
-    if(!file.toLowerCase().endsWith('.osproj')||!stat.isFile()||stat.size>max)throw Error('Choose a project up to 128 MiB.');
-    return await fs.readFile(file,'utf8');
+    const file=result.filePaths[0];
+    if(!file.toLowerCase().endsWith('.osproj'))throw Error('Choose a project up to 128 MiB.');
+    return (await store.readPath(file,max)).bytes.toString('utf8');
    }
    if(typeof text!=='string'||Buffer.byteLength(text)>max)throw Error('Invalid project size.');
    const result=await dialog.showSaveDialog(win,{title:'Back up visual project',filters,defaultPath:'Overlay Studio.osproj'});
@@ -260,9 +260,8 @@ function register(){
    for(const file of paths){
     const ext=path.extname(file).slice(1).toLowerCase();
     if(media?!Object.hasOwn(types,ext):!['html','htm','svg','ora','psd'].includes(ext))throw Error('Unsupported file type.');
-    const stat=await store.stat(file);
-    if(!stat.isFile()||(total+=stat.size)>visualLimit)throw Error('Choose up to 128 MiB at a time.');
-    const bytes=await fs.readFile(file);
+    const {bytes}=await store.readPath(file,visualLimit-total);
+    total+=bytes.length;
     if(!media&&!['ora','psd'].includes(ext)&&isMarquee(bytes.toString('utf8')))throw Error('Open linked marquees from Ads to preserve pairing.');
     items.push({name:path.basename(file),type:media?types[ext]:'text/html',bytes:new Uint8Array(bytes),id:media||['svg','ora','psd'].includes(ext)?null:rememberDesign(file)});
    }
@@ -308,7 +307,7 @@ function register(){
  handler('design-path',id=>savedSuiteFiles.get(id)||null);
  handler('reveal-overlay',id=>{const file=savedSuiteFiles.get(id);if(file)shell.showItemInFolder(file)});
  ipcMain.on('studio:drag-overlay',(event,id)=>{
-  if(!win||event.sender!==win.webContents)return;
+  if(!win||event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame||event.senderFrame.url!==PAGE)return;
   const file=savedSuiteFiles.get(id);if(!file)return;
   try{
    const pixels=Buffer.alloc(32*32*4);for(let y=0;y<32;y++)for(let x=0;x<32;x++){const i=(y*32+x)*4,edge=x<3||x>28||y<3||y>28;pixels[i]=edge?214:56;pixels[i+1]=edge?241:52;pixels[i+2]=edge?133:48;pixels[i+3]=255}const icon=nativeImage.createFromBitmap(pixels,{width:32,height:32});
@@ -320,7 +319,7 @@ function register(){
   if(!visual(file.text))throw Error('Select a saved visual design. Open linked messages in Settings.');
   return file;
  });
- handler('read',id=>store.read(id));handler('write',(id,t)=>store.write(id,t));
+ handler('read',id=>store.read(id));handler('write',(id,t,expected)=>store.write(id,t,expected));
  handler('child',(id,n,c)=>store.child(id,n,c===true));handler('list',id=>store.list(id));
  handler('same',(a,b)=>store.same(a,b));handler('relative',(a,b)=>store.relative(a,b));
  handler('verify-installation',async()=>{

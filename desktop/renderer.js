@@ -9,7 +9,7 @@
    isSameEntry:other=>other?.desktopRef?native.same(d.id,other.desktopRef.id):false};
   if(d.kind==='file'){
    h.getFile=async()=>{try{const r=await native.read(d.id);return new File([r.text],d.name,{type:'text/html',lastModified:r.lastModified})}catch(e){return fail(e)}};
-   h.createWritable=async()=>{let value,closed=false;return {write:async t=>{if(closed||typeof t!=='string')throw Error('Invalid write');value=t},close:async()=>{if(closed)throw Error('Already closed');closed=true;await native.write(d.id,value)},abort:async()=>{closed=true;value=null}}};
+   h.createWritable=async(options={})=>{let value,closed=false;return {write:async t=>{if(closed||typeof t!=='string')throw Error('Invalid write');value=t},close:async()=>{if(closed)throw Error('Already closed');closed=true;await native.write(d.id,value,options.expectedHTML)},abort:async()=>{closed=true;value=null}}};
   }else{
    h.resolve=other=>other?.desktopRef?native.relative(d.id,other.desktopRef.id):null;
    h.getFileHandle=async(name,options={})=>{try{return wrap(await native.child(d.id,name,options.create===true))}catch(e){return fail(e)}};

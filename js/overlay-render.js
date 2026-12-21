@@ -581,7 +581,7 @@ function renderOverlayDocument(stage,doc,editing=false,origins=new Map()){
    timer=setInterval(()=>sample((Date.now()-started)/1000),200);
  }
  if(layouts.length)stage.reflowTickers=()=>layouts.forEach(fn=>fn());
- stage.stopTickers=()=>{disposed=true;stage.seekTimers=null;if(clockInterval)clearInterval(clockInterval);stage.reflowTickers=null;if(timer)clearInterval(timer);for(const g of groups)g.dispose();stage.stopTickers=null};
+ stage.stopTickers=()=>{disposed=true;for(const video of stage.querySelectorAll?.("video")||[])video.pause();stage.seekTimers=null;if(clockInterval)clearInterval(clockInterval);stage.reflowTickers=null;if(timer)clearInterval(timer);for(const g of groups)g.dispose();stage.stopTickers=null};
  if(!editing&&document.documentElement?.dataset.suiteStill!=="true")nodes.forEach((node,i)=>applyOverlayMotion(node,doc.layers[i],doc));
 }
 function exportVisualOverlay(doc){
@@ -615,11 +615,15 @@ function alertSample(type){
 }
 function eventDesign(project,event){
  if(!project.alert)return project;
+ event=event&&typeof event==="object"&&!Array.isArray(event)?event:{};
+ // A malformed EventSub value may not be a string; coercing an arbitrary
+ // object (including one with a shadowed toString) must not stall playback.
+ const scalar=(...values)=>values.find(v=>typeof v==="number"&&Number.isFinite(v)||typeof v==="string"&&v!=="");
  const fields={
-  user:event.is_anonymous?"Anonymous":event.from_broadcaster_user_name||event.user_name||"Anonymous",
-  channel:event.to_broadcaster_user_name||event.broadcaster_user_name||"",
-  amount:event.bits??event.total??event.cumulative_months??event.viewers??event.duration_seconds??1,
-  message:event.message?.text||event.message||""
+  user:event.is_anonymous===true?"Anonymous":scalar(event.from_broadcaster_user_name,event.user_name,"Anonymous"),
+  channel:scalar(event.to_broadcaster_user_name,event.broadcaster_user_name)||"",
+  amount:scalar(event.bits,event.total,event.cumulative_months,event.viewers,event.duration_seconds,1),
+  message:scalar(event.message?.text,event.message)||""
  };
  const layers=project.layers.map(layer=>{
   const copy={...layer};
@@ -668,7 +672,7 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
   clearRehearsal();
   if(playing||!session||!rehearsal)return;
   const design=rehearsal;
-  render(design,design.alert?alertSample(design.alert.type):null,liveOrigins);
+  try{render(design,design.alert?alertSample(design.alert.type):null,liveOrigins)}catch{console.warn("Could not render Studio rehearsal");stopSession();return}
   if(design.alert){
    cancelRepeat=afterAlert(stage,design,()=>{
     if(!playing&&rehearsal===design){liveOrigins.clear();paintRehearsal()}
@@ -676,8 +680,8 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
   }else{
    const end=Math.max(0,...(stage.getAnimations?.({subtree:true})||[]).map(a=>a.effect?.getComputedTiming().endTime).filter(Number.isFinite));
    if(end&&design.layers.some(l=>l.motion.frames.length||l.motion.exit!=="none"&&l.motion.hold>0)){
-    const timer=setInterval(()=>render(design,null,liveOrigins),Math.max(500,end));
-    cancelRepeat=()=>clearInterval(timer);
+    const timer=setTimeout(paintRehearsal,Math.max(500,end));
+    cancelRepeat=()=>clearTimeout(timer);
    }
   }
  }
@@ -762,17 +766,22 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
    if(expires){
     const remaining=Math.min(length,(expires-Date.now())/1000);
     if(remaining<=0)return next();
-    playing=true;render({...design,breakLength:length,breakElapsed:length-remaining},event);
-    setTimeout(next,remaining*1000);return;
+    playing=true;
+    try{render({...design,breakLength:length,breakElapsed:length-remaining},event);setTimeout(next,remaining*1000)}
+    catch{console.warn("Could not render Studio ad event");next()}
+    return;
    }
-   playing=true;render(design,event);
-   afterAlert(stage,design,next);
+   playing=true;
+   try{render(design,event);afterAlert(stage,design,next)}
+   catch{console.warn("Could not render Studio alert event");next()}
   }else if(!project.alert||session)idle();
  }
  function enqueue(design,event,live=false){
-  if(!design||queue.length>=50)return;
+  if(!design||queue.length>=50||!event||typeof event!=="object"||Array.isArray(event))return;
   const timed=live&&design.alert?.type==="ad";
-  const length=timed?Math.max(0,Math.min(3600,Number(event.duration_seconds)||0)):0;
+  const duration=event.duration_seconds;
+  if(timed&&(!Number.isFinite(duration)||duration<=0))return;
+  const length=timed?Math.min(3600,duration):0;
   const start=length?Date.parse(event.started_at):NaN;
   const expires=length?(Number.isFinite(start)?Math.min(Date.now(),start):Date.now())+length*1000:0;
   queue.push({design,event,expires,length});

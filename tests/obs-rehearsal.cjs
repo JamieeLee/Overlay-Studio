@@ -50,4 +50,18 @@ assert.equal(name(),'RealChannel');
 live({design:changed,revision:2});assert.equal(name(),'RealChannel');
 live({stop:true});assert.equal(name(),'RealChannel');
 assert([...timers.values()].some(t=>t.ms>=29000&&t.ms<=30000),'Real ad timing changed');
+// A malformed real notification must not crash or stall the FIFO.
+timers.clear();frames.length=0;
+context.runStudioOutput(stage,project,M,(_p,_t,fn)=>real=fn);
+real(null,'cheer');real({duration_seconds:'bad'},'ad');assert.equal(frames.length,0);
+real({user_name:{toString:null},message:{text:{toString:null}},bits:0},'cheer');
+assert.equal(name(),'Anonymous');
+real({user_name:'ValidAfterMalformed',bits:5},'cheer');tick(6000);assert.equal(name(),'ValidAfterMalformed');tick(6000);assert.equal(last(),null);
+// Simulate one rendering failure; the following real notification must still play.
+const render=context.renderOverlayDocument;
+context.renderOverlayDocument=()=>{throw Error('Synthetic render error')};
+real({user_name:'Broken'},'cheer');
+context.renderOverlayDocument=render;
+real({user_name:'AfterFailure'},'cheer');assert.equal(name(),'AfterFailure');tick(6000);
+assert.equal(last(),null);
 console.log('OBS continuous alert and ad rehearsal: matching/receiver targeting, repeat, priority FIFO, live edits, stop and lease expiration passed.');

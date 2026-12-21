@@ -1,5 +1,7 @@
 # Nightly handoff
 
+**Current stop area — Issue #1 stabilization.** Nightly 72 passed the P0 Windows tests and packaging at a59033f0. See [DEFCON-AUDIT.md](DEFCON-AUDIT.md) for the subsequent audit candidate and remaining gates, and [QA-STABILIZATION.md](QA-STABILIZATION.md) for the one-person physical checklist. Confirm the exact successful candidate in Issue #1 before testing. No feature work or promotion until maintainer approval. Issue #2 public Nightly and account-free feedback follow audit/QA. Historical checkpoints below are not the current priority.
+
 Nightly 70 (72b673e) passed Windows packaging and both artifacts, frame-aligned timeline lane seek and cancelled retime, linked component border appearance, nested PSD folder reopen, seven effects × four placements on seven surfaces and seven cold sizes. Nightly 69 failed the first lane fixture. Next verify the B04 periodic full-asset recovery candidate on Windows. Continue T02 markers, S01 part unlink/undo and source replacement, external F02 folder fixtures, B04 two-PC and physical gates, and queued B05 bug-report design. Keep the full execution index in EDITOR-ROADMAP.md active. Nightly only.
 Start with [the authoritative implementation matrix](EDITOR-ROADMAP.md#authoritative-implementation-matrix). Retain open criteria through every handoff and update evidence by ID.
 
@@ -36,4 +38,4 @@ Nightly 59 (5d32409) passed Windows packaging and the linked project restoration
 
 
 ## Stabilization checkpoint (Issue #1)
-Nightly 71 passed CI, but maintainer-reported layered Ads/Alerts preview failure supersedes the green automation. P0 candidate restores the missing modes and renderer handler, keeps real notifications independent, fixes layered ticker position/padding and adds regression tests (see EDITOR-ROADMAP). Full local suite passed; exact Windows CI and physical OBS remain outstanding. Resume with the full DEFCON audit, current-feature-driven automated coverage, then deliver the single-tester checklist. Freeze all feature additions until audit and QA signoff. Issue #2 public Nightly and feedback are deferred.
+Nightly 71 passed CI, but maintainer-reported layered Ads/Alerts preview failure supersedes the green automation. Nightly 72 restores the missing modes and renderer handler, keeps real notifications independent, fixes layered ticker position/padding and adds regression tests (see EDITOR-ROADMAP). Full local suite and exact Nightly 72 Windows CI passed; physical OBS remains outstanding. The subsequent audit candidate adds regression coverage gates, file/IPC and OBS hardening; follow the current stop area above. Freeze all feature additions until audit and QA signoff. Issue #2 public Nightly and feedback are deferred.

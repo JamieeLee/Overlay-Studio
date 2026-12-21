@@ -200,6 +200,9 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
    if(!window.overlaySuite?.historyCommand(cmd))document.execCommand(cmd);
    return;
   }
+  // Native menu accelerators can fire behind an HTML modal. Do not mutate
+  // its underlying document; text clipboard/history commands above keep their own scope.
+  if(document.querySelector("dialog[open]"))return;
   if(cmd.startsWith("canvas-")){window.overlaySuite?.zoom(cmd);return}
   switch(cmd){
    case "linked-open":

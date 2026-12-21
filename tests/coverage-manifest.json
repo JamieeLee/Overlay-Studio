@@ -1,0 +1,1054 @@
+{
+  "schema": 1,
+  "areas": {
+    "A01": {
+      "status": "partial",
+      "tests": [
+        "tests/desktop.cjs",
+        "tests/editor.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "All native OS keyboard scopes, keyboard-only and high-DPI workflows."
+    },
+    "A02": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Long multi-input transactions, 25 edits with measured native memory."
+    },
+    "A03": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Complex imported nested-group ordering and selected-subpart continuity."
+    },
+    "A04": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Real native rename/blur/lock across all editor surfaces."
+    },
+    "A05": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs",
+        "tests/desktop.cjs"
+      ],
+      "remaining": "Actual multi-monitor, portrait/4K/fullscreen and DPI transitions."
+    },
+    "A06": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Rulers/draggable and percentage guides remain deferred; native input/device verification."
+    },
+    "A07": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Thin-path hit testing, arbitrary pivots and precision geometry sweep."
+    },
+    "A08": {
+      "status": "partial",
+      "tests": [
+        "tests/desktop.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Reviewed layout redesign and native restart/offscreen multi-monitor."
+    },
+    "A09": {
+      "status": "partial",
+      "tests": [
+        "tests/obs-live.cjs",
+        "tests/obs-connection.cjs",
+        "tests/obs-rehearsal.cjs",
+        "tests/obs-size.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Physical OBS local and dual-PC; linked marquee shares helpers but remains a separate compatibility runtime."
+    },
+    "A10": {
+      "status": "partial",
+      "tests": [
+        "tests/desktop.cjs",
+        "tests/studio-electron.cjs",
+        "tests/suite-isolation.cjs"
+      ],
+      "remaining": "Keyboard, screen reader, contrast, focus rings and 100\u2013150% DPI acceptance."
+    },
+    "G01": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Native fonts, RTL, combining marks, ligatures, inline selections and mixed runs."
+    },
+    "G02": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Native font substitution, complex warp fidelity and direct OBS visual comparison."
+    },
+    "G03": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Named reusable styles, local override and cross-PC font substitution."
+    },
+    "G04": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Compound paths, booleans, offset/trim and advanced vector operations remain deferred."
+    },
+    "G05": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Physical pen pressure, retouch large alpha PNG, memory and performance."
+    },
+    "G06": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Feather/matte/isolated clipping groups not implemented; OBS mask check."
+    },
+    "G07": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Complex blend stacks, isolated group blends and OBS color/transparency."
+    },
+    "G08": {
+      "status": "partial",
+      "tests": [
+        "tests/molten.cjs",
+        "tests/display-motion.cjs",
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Stacked effects and physical OBS GPU/backend parity."
+    },
+    "G09": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Full component variants/custom layouts and visual design acceptance."
+    },
+    "G10": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Palette workflows, named swatches and independent stop editing remain partial."
+    },
+    "T01": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/alerts.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Separate property channels, curve editor and all easing at native export boundaries."
+    },
+    "T02": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Frame stepping and ranges automated; actual FFmpeg clip timing and video seek parity."
+    },
+    "T03": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Advanced composition nesting, remapping/stagger deferred."
+    },
+    "T04": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/display-motion.cjs",
+        "tests/studio-electron.cjs",
+        "tests/runtime.cjs"
+      ],
+      "remaining": "Physical source hide/show, OBS restart, duration/deadline and real clock."
+    },
+    "T05": {
+      "status": "partial",
+      "tests": [
+        "tests/editor.cjs",
+        "tests/runtime.cjs",
+        "tests/obs-live.cjs",
+        "tests/display-motion.cjs",
+        "tests/studio-electron.cjs",
+        "tests/obs-rehearsal.cjs"
+      ],
+      "remaining": "Physical directions, stationary, mirror, transitions and real ads on both runtime paths."
+    },
+    "T06": {
+      "status": "partial",
+      "tests": [
+        "tests/alerts.cjs",
+        "tests/obs-rehearsal.cjs",
+        "tests/obs-connection.cjs",
+        "tests/studio-electron.cjs",
+        "tests/runtime.cjs"
+      ],
+      "remaining": "Real Twitch auth/subscription/renewal, disconnect and notification sequence."
+    },
+    "T07": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/obs-size.cjs",
+        "tests/obs-connection.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "100-layer physical responsiveness/memory, stale receiver recovery and renderer lifecycle soak."
+    },
+    "T08": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs",
+        "tests/molten.cjs"
+      ],
+      "remaining": "7 surfaces \u00d7 7 effects \u00d7 4 placements pixel checks; native FFmpeg/OBS GPU and complex combinations."
+    },
+    "S01": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Fresh profile, actual scene links after cross-PC backups, all override/missing-source combinations."
+    },
+    "S02": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/overlay-export.cjs",
+        "tests/studio-electron.cjs",
+        "tests/desktop.cjs",
+        "tests/media-probe.cjs"
+      ],
+      "remaining": "Native backup recovery/clean profile upgrade and republish; malformed formats rejected."
+    },
+    "S03": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/studio-electron.cjs",
+        "tests/media-probe.cjs"
+      ],
+      "remaining": "Asset relocation/usage/proxies and all media types on clean second PC."
+    },
+    "S04": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-export.cjs",
+        "tests/desktop.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Actual interrupted disk write/recovery, Tiny window and user-chosen folder permissions."
+    },
+    "F01": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-export.cjs",
+        "tests/media-probe.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "AVIF/SVG/video dimensions checked after decoder; physical decode of actual external formats and animated GIF."
+    },
+    "F02": {
+      "status": "partial",
+      "tests": [
+        "tests/psd-import.cjs",
+        "tests/open-raster.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "External real PSD/ORA set; PSD text/masks/plugins and unsupported group compositing not implemented; KRA/XCF deferred."
+    },
+    "F03": {
+      "status": "partial",
+      "tests": [
+        "tests/studio-electron.cjs",
+        "tests/media-probe.cjs"
+      ],
+      "remaining": "Editable SVG supported subset; gradients/transforms and broader interchange deferred."
+    },
+    "F04": {
+      "status": "deferred",
+      "tests": [],
+      "remaining": "Lottie, dotLottie and expression/format interoperability unimplemented; feature freeze."
+    },
+    "F05": {
+      "status": "partial",
+      "tests": [
+        "tests/alerts.cjs",
+        "tests/overlay-export.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Real FFmpeg encode, transparency, exact frame count, clip cancellation, codec/player compatibility."
+    },
+    "B01": {
+      "status": "partial",
+      "tests": [
+        "tests/editor.cjs",
+        "tests/obs-live.cjs",
+        "tests/obs-connection.cjs",
+        "tests/obs-size.cjs",
+        "tests/obs-rehearsal.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Real OBS local and LAN; target visibility, reload, source duplicates, credential changes and stopped stream."
+    },
+    "B02": {
+      "status": "partial",
+      "tests": [
+        "tests/overlay-suite.cjs",
+        "tests/overlay-export.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Clean-machine explicit remap, file synchronization, no secret leakage; portable OBS scene collection mapping not implemented."
+    },
+    "B03": {
+      "status": "partial",
+      "tests": [
+        "tests/runtime.cjs",
+        "tests/alerts.cjs",
+        "tests/obs-rehearsal.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Physical independently running OBS browser, real Twitch refresh and scene transitions with Studio closed."
+    },
+    "B04": {
+      "status": "partial",
+      "tests": [
+        "tests/obs-size.cjs",
+        "tests/obs-connection.cjs",
+        "tests/obs-rehearsal.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Seven simulated transfers and seven Windows cold renders; physical 1/2/5/10/25/50/100 MiB local+two-PC and silent receiver cache recovery."
+    },
+    "B05": {
+      "status": "deferred",
+      "tests": [],
+      "remaining": "Feedback/error report and no-account public Nightly workflow deferred by Issue #2; no implementation or automated acceptance yet."
+    },
+    "R01": {
+      "status": "partial",
+      "tests": [
+        "tests/desktop.cjs",
+        "tests/suite-isolation.cjs",
+        "tests/update-channel.cjs",
+        "tests/update-install.cjs",
+        "tests/install-integrity.cjs",
+        "tests/nightly-update.cjs",
+        "tests/update-poll.cjs",
+        "tests/nightly-notes.py",
+        "tests/coverage-contract.cjs",
+        "tests/studio-electron.cjs"
+      ],
+      "remaining": "Actual fresh Windows install, staged update, authorized channel switching, rollback, installation checksum/signature and promotion; GitHub CLI requirement deferred P2."
+    }
+  },
+  "modules": {
+    ".github/workflows/desktop-dev.yml": [
+      "R01"
+    ],
+    ".github/workflows/nightly.yml": [
+      "R01"
+    ],
+    ".github/workflows/prune-ptr.yml": [
+      "R01"
+    ],
+    ".github/workflows/release.yml": [
+      "R01"
+    ],
+    "Setup.html": [
+      "A01",
+      "A02",
+      "A03",
+      "A04",
+      "A05",
+      "A06",
+      "A07",
+      "A08",
+      "A09",
+      "A10",
+      "G01",
+      "G02",
+      "G03",
+      "G04",
+      "G05",
+      "G06",
+      "G07",
+      "G08",
+      "G09",
+      "G10",
+      "T01",
+      "T02",
+      "T03",
+      "T04",
+      "T05",
+      "T06",
+      "T07",
+      "T08",
+      "S01",
+      "S02",
+      "S03",
+      "S04",
+      "F01",
+      "F02",
+      "F03",
+      "F05",
+      "B01",
+      "B02",
+      "B03",
+      "B04"
+    ],
+    "VERSION": [
+      "R01"
+    ],
+    "css/bundled-fonts.css": [
+      "A05",
+      "A09",
+      "G01",
+      "G08",
+      "G10",
+      "T04",
+      "T05",
+      "T08",
+      "B03"
+    ],
+    "css/desktop.css": [
+      "A01",
+      "A05",
+      "A08",
+      "A10",
+      "R01"
+    ],
+    "css/effects.css": [
+      "A05",
+      "A09",
+      "G01",
+      "G08",
+      "G10",
+      "T04",
+      "T05",
+      "T08",
+      "B03"
+    ],
+    "css/overlay-suite.css": [
+      "A01",
+      "A02",
+      "A03",
+      "A04",
+      "A05",
+      "A06",
+      "A07",
+      "A08",
+      "A09",
+      "A10",
+      "G01",
+      "G02",
+      "G03",
+      "G04",
+      "G05",
+      "G06",
+      "G07",
+      "G08",
+      "G09",
+      "G10",
+      "T01",
+      "T02",
+      "T03",
+      "T04",
+      "T05",
+      "T06",
+      "T07",
+      "T08",
+      "S01",
+      "S02",
+      "S03",
+      "S04",
+      "F01",
+      "F02",
+      "F03",
+      "F05",
+      "B01",
+      "B02",
+      "B03",
+      "B04"
+    ],
+    "css/overlay.css": [
+      "A05",
+      "A09",
+      "G01",
+      "G08",
+      "G10",
+      "T04",
+      "T05",
+      "T08",
+      "B03"
+    ],
+    "css/studio.css": [
+      "A01",
+      "A05",
+      "A08",
+      "A10",
+      "R01"
+    ],
+    "css/workspace.css": [
+      "A01",
+      "A02",
+      "A03",
+      "A04",
+      "A05",
+      "A06",
+      "A07",
+      "A08",
+      "A09",
+      "A10",
+      "G01",
+      "G02",
+      "G03",
+      "G04",
+      "G05",
+      "G06",
+      "G07",
+      "G08",
+      "G09",
+      "G10",
+      "T01",
+      "T02",
+      "T03",
+      "T04",
+      "T05",
+      "T06",
+      "T07",
+      "T08",
+      "S01",
+      "S02",
+      "S03",
+      "S04",
+      "F01",
+      "F02",
+      "F03",
+      "F05",
+      "B01",
+      "B02",
+      "B03",
+      "B04"
+    ],
+    "desktop/close-gate.cjs": [
+      "A08",
+      "A10",
+      "R01"
+    ],
+    "desktop/file-store.cjs": [
+      "S02",
+      "S04",
+      "F01",
+      "B03",
+      "B04"
+    ],
+    "desktop/font-catalog.cjs": [
+      "G01",
+      "G02",
+      "A10"
+    ],
+    "desktop/graphics.cjs": [
+      "A08",
+      "A10",
+      "R01"
+    ],
+    "desktop/install-integrity.cjs": [
+      "R01"
+    ],
+    "desktop/installer.nsh": [
+      "R01"
+    ],
+    "desktop/main.cjs": [
+      "A01",
+      "A08",
+      "A10",
+      "S02",
+      "S04",
+      "F01",
+      "F05",
+      "R01",
+      "B01"
+    ],
+    "desktop/menu.cjs": [
+      "A01",
+      "A04",
+      "A10"
+    ],
+    "desktop/nightly-update.cjs": [
+      "R01"
+    ],
+    "desktop/overlay-export.cjs": [
+      "S02",
+      "S04",
+      "F01",
+      "B03",
+      "B04"
+    ],
+    "desktop/overlay-media.cjs": [
+      "F05",
+      "T02",
+      "T08",
+      "G08"
+    ],
+    "desktop/overlay-raster.cjs": [
+      "F05",
+      "T02",
+      "T08",
+      "G08"
+    ],
+    "desktop/preferences.cjs": [
+      "A08",
+      "A10",
+      "R01"
+    ],
+    "desktop/preload.cjs": [
+      "A01",
+      "A08",
+      "A10",
+      "S02",
+      "S04",
+      "F01",
+      "F05",
+      "R01",
+      "B01"
+    ],
+    "desktop/recovery.cjs": [
+      "S02",
+      "S04",
+      "F01",
+      "B03",
+      "B04"
+    ],
+    "desktop/renderer.js": [
+      "A01",
+      "A08",
+      "A10",
+      "S02",
+      "S04",
+      "F01",
+      "F05",
+      "R01",
+      "B01"
+    ],
+    "desktop/update-channel.cjs": [
+      "R01"
+    ],
+    "desktop/update-install.cjs": [
+      "R01"
+    ],
+    "desktop/update-poll.cjs": [
+      "R01"
+    ],
+    "desktop/update-ui.js": [
+      "R01"
+    ],
+    "desktop/ux.js": [
+      "A01",
+      "A05",
+      "A08",
+      "A10",
+      "R01"
+    ],
+    "desktop/workspace.js": [
+      "A01",
+      "A05",
+      "A08",
+      "A10",
+      "R01"
+    ],
+    "desktop/zoom.cjs": [
+      "A05",
+      "A08",
+      "A10"
+    ],
+    "js/alert-runtime.js": [
+      "T05",
+      "T06",
+      "B01",
+      "B03"
+    ],
+    "js/archive-check.js": [
+      "S01",
+      "S02",
+      "S03",
+      "S04",
+      "T03",
+      "B02"
+    ],
+    "js/core.js": [
+      "A05",
+      "A09",
+      "G01",
+      "G08",
+      "G10",
+      "T04",
+      "T05",
+      "T08",
+      "B03"
+    ],
+    "js/designer.js": [
+      "A05",
+      "A09",
+      "G01",
+      "G08",
+      "G10",
+      "T04",
+      "T05",
+      "T08",
+      "B03"
+    ],
+    "js/discovery.js": [
+      "T05",
+      "T06",
+      "B01",
+      "B03"
+    ],
+    "js/edit-session.js": [
+      "A02",
+      "A04"
+    ],
+    "js/editor-commands.js": [
+      "A01",
+      "A04",
+      "A10"
+    ],
+    "js/editor-view.js": [
+      "A05",
+      "A08",
+      "A10"
+    ],
+    "js/effects.js": [
+      "A05",
+      "A09",
+      "G01",
+      "G08",
+      "G10",
+      "T04",
+      "T05",
+      "T08",
+      "B03"
+    ],
+    "js/fonts.js": [
+      "G01",
+      "G02",
+      "A10"
+    ],
+    "js/layer-import.js": [
+      "F02",
+      "S02"
+    ],
+    "js/media-probe.js": [
+      "F01",
+      "S02"
+    ],
+    "js/obs-refresh.js": [
+      "A09",
+      "T05",
+      "T06",
+      "T07",
+      "B01",
+      "B02",
+      "B03",
+      "B04"
+    ],
+    "js/obs-settings.js": [
+      "A09",
+      "T05",
+      "T06",
+      "T07",
+      "B01",
+      "B02",
+      "B03",
+      "B04"
+    ],
+    "js/obs-test.js": [
+      "A09",
+      "T05",
+      "T06",
+      "T07",
+      "B01",
+      "B02",
+      "B03",
+      "B04"
+    ],
+    "js/open-raster.js": [
+      "F02",
+      "S02"
+    ],
+    "js/overlay-model.js": [
+      "A02",
+      "A03",
+      "A04",
+      "A06",
+      "A07",
+      "G01",
+      "G02",
+      "G03",
+      "G04",
+      "G06",
+      "G07",
+      "G08",
+      "G09",
+      "G10",
+      "T01",
+      "T02",
+      "T03",
+      "T04",
+      "T05",
+      "S01",
+      "S02",
+      "S03",
+      "F01",
+      "F02",
+      "F03",
+      "B04"
+    ],
+    "js/overlay-render.js": [
+      "A09",
+      "G01",
+      "G02",
+      "G03",
+      "G04",
+      "G06",
+      "G07",
+      "G08",
+      "G09",
+      "G10",
+      "T01",
+      "T04",
+      "T05",
+      "T06",
+      "T07",
+      "T08",
+      "B03",
+      "B04"
+    ],
+    "js/overlay-suite.js": [
+      "A01",
+      "A02",
+      "A03",
+      "A04",
+      "A05",
+      "A06",
+      "A07",
+      "A08",
+      "A09",
+      "A10",
+      "G01",
+      "G02",
+      "G03",
+      "G04",
+      "G05",
+      "G06",
+      "G07",
+      "G08",
+      "G09",
+      "G10",
+      "T01",
+      "T02",
+      "T03",
+      "T04",
+      "T05",
+      "T06",
+      "T07",
+      "T08",
+      "S01",
+      "S02",
+      "S03",
+      "S04",
+      "F01",
+      "F02",
+      "F03",
+      "F05",
+      "B01",
+      "B02",
+      "B03",
+      "B04"
+    ],
+    "js/pairing.js": [
+      "T05",
+      "T06",
+      "B01",
+      "B03"
+    ],
+    "js/presets.js": [
+      "A05",
+      "A09",
+      "G01",
+      "G08",
+      "G10",
+      "T04",
+      "T05",
+      "T08",
+      "B03"
+    ],
+    "js/preview.js": [
+      "A05",
+      "A09",
+      "G01",
+      "G08",
+      "G10",
+      "T04",
+      "T05",
+      "T08",
+      "B03"
+    ],
+    "js/project.js": [
+      "A01",
+      "A09",
+      "S02",
+      "S04",
+      "T05",
+      "B01",
+      "B03"
+    ],
+    "js/psd-import.js": [
+      "F02",
+      "S02"
+    ],
+    "js/release-notes.js": [
+      "R01"
+    ],
+    "js/scene-project.js": [
+      "S01",
+      "S02",
+      "S03",
+      "S04",
+      "T03",
+      "B02"
+    ],
+    "js/studio.js": [
+      "A01",
+      "A02",
+      "A03",
+      "A04",
+      "A05",
+      "A06",
+      "A07",
+      "A08",
+      "A09",
+      "A10",
+      "G01",
+      "G02",
+      "G03",
+      "G04",
+      "G05",
+      "G06",
+      "G07",
+      "G08",
+      "G09",
+      "G10",
+      "T01",
+      "T02",
+      "T03",
+      "T04",
+      "T05",
+      "T06",
+      "T07",
+      "T08",
+      "S01",
+      "S02",
+      "S03",
+      "S04",
+      "F01",
+      "F02",
+      "F03",
+      "F05",
+      "B01",
+      "B02",
+      "B03",
+      "B04"
+    ],
+    "js/vector-import.js": [
+      "F03"
+    ],
+    "package.json": [
+      "R01"
+    ],
+    "src/overlay-runtime.js": [
+      "A05",
+      "A09",
+      "G01",
+      "G08",
+      "G10",
+      "T04",
+      "T05",
+      "T08",
+      "B03"
+    ],
+    "src/overlay.html": [
+      "A05",
+      "A09",
+      "G01",
+      "G08",
+      "G10",
+      "T04",
+      "T05",
+      "T08",
+      "B03"
+    ],
+    "tools/build.py": [
+      "R01"
+    ],
+    "tools/icon.py": [
+      "R01"
+    ],
+    "tools/install-manifest.py": [
+      "R01"
+    ],
+    "tools/installer-brand.ps1": [
+      "R01"
+    ],
+    "tools/nightly-notes.py": [
+      "R01"
+    ],
+    "tools/package.py": [
+      "R01"
+    ]
+  }
+}

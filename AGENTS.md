@@ -11,7 +11,8 @@
 
 ## Verification
 - Run `python tools/build.py`, `npm test` and syntax checks for desktop modules. Commit regenerated bundles when inputs change.
-- Add regression coverage for behavioral changes, particularly saving, updates, graphics recovery and OBS test targeting.
+- Add regression coverage for behavioral changes, particularly saving, updates, graphics recovery and OBS test targeting. Maintain tests/coverage-manifest.json and append a relevant tests/change-coverage.json record with changed mapped tests (or a documented maintenance justification). Verify the prior-commit coverage gate. Green tests are not physical signoff.
+- During Issue #1 stabilization, follow DEFCON-AUDIT.md and QA-STABILIZATION.md; do not expand functionality or promote without maintainer approval.
 - Verify CI against the exact commit. Distinguish automated checks, native Windows packaging and actual hardware/OBS testing.
 - Treat a failed or cancelled build as unavailable. Do not claim verification that has not occurred.
 - Before promotion, reconcile branch divergence and preserve published history; review the complete update and migration path.

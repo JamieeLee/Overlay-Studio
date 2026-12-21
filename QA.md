@@ -1,5 +1,7 @@
 # Nightly acceptance checks
 
+For Issue #1, start with the build-specific [staged stabilization checklist](QA-STABILIZATION.md). This older inventory remains open for detailed acceptance and additional regression investigation.
+
 Each row remains open for manual verification. Record the build, environment, result and failure details. Never include credentials or private project contents.
 
 | Workflow | Report and acceptance criteria |

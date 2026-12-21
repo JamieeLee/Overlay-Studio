@@ -7,7 +7,7 @@ function listenForAlert(project,triggers,play){
  const scope=scopes.join(" ");
  const key="overlayStudio.alert."+project.sourceId+"."+client;
  let grant={},active,pending,watchdog,renew,retry,attempt=0,generation=0;
- const seen=new Set();
+ const seen=new Set(),welcomeTimers=new Map();
  const status=document.createElement("div");
  status.style.cssText="position:fixed;inset:20% 10%;background:#171627;color:white;display:grid;place-items:center;font:clamp(16px,3vw,44px) system-ui;text-align:center;padding:3%;z-index:999";
  function report(text){
@@ -15,7 +15,7 @@ function listenForAlert(project,triggers,play){
   if(text)document.body.append(status);else status.remove();
  }
  function close(socket){
-  if(socket){socket.onmessage=socket.onclose=null;socket.close()}
+  if(socket){clearTimeout(welcomeTimers.get(socket));welcomeTimers.delete(socket);socket.onmessage=socket.onclose=socket.onerror=null;socket.close()}
  }
  function reset(){
   generation++;clearTimeout(retry);clearTimeout(watchdog);clearTimeout(renew);
@@ -87,7 +87,7 @@ function listenForAlert(project,triggers,play){
  }
  function connect(g,user,url="wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30"){
   const socket=pending=new WebSocket(url);
-  const timeout=setTimeout(()=>{if(pending===socket)failed(g,Error("Welcome timeout"))},15000);
+  const timeout=setTimeout(()=>{if(pending===socket)failed(g,Error("Welcome timeout"))},15000);welcomeTimers.set(socket,timeout);
   socket.onclose=()=>{if(socket===pending||!pending)failed(g,Error("Disconnected"))};
   socket.onmessage=async e=>{
    if(g!==generation)return;
@@ -95,7 +95,7 @@ function listenForAlert(project,triggers,play){
     const {metadata:m,payload:p}=JSON.parse(e.data);
     clearTimeout(watchdog);watchdog=setTimeout(()=>failed(g,Error("Keepalive timeout")),45000);
     if(m.message_type==="session_welcome"){
-     clearTimeout(timeout);
+     clearTimeout(timeout);welcomeTimers.delete(socket);
      if(!active){
       // One session carries every configured subscription, including testable ad breaks.
       await Promise.all([...routes].map(async ([eventType,type])=>{
@@ -119,7 +119,7 @@ function listenForAlert(project,triggers,play){
      if(next.protocol!=="wss:"||!next.hostname.endsWith(".twitch.tv"))throw Error("Invalid reconnect");
      connect(g,user,next.href);
     }else if(m.message_type==="revocation")throw permanent("Twitch permission revoked");
-    else if(m.message_type==="notification"&&routes.has(m.subscription_type)&&!seen.has(m.message_id)){
+    else if(m.message_type==="notification"&&routes.has(m.subscription_type)&&typeof m.message_id==="string"&&!seen.has(m.message_id)&&p?.event&&typeof p.event==="object"&&!Array.isArray(p.event)){
      seen.add(m.message_id);if(seen.size>512)seen.delete(seen.values().next().value);
      play(p.event,routes.get(m.subscription_type));
     }

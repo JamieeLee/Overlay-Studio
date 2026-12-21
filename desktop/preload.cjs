@@ -26,7 +26,7 @@ contextBridge.exposeInMainWorld('studioDesktop',Object.freeze({
  revealOverlay:id=>call('reveal-overlay',id),
  read:id=>call('read',id),
  readDesign:id=>call('read-design',id),
- write:(id,text)=>call('write',id,text),
+ write:(id,text,expected)=>call('write',id,text,expected),
  child:(id,name,create)=>call('child',id,name,create),
  list:id=>call('list',id),
  same:(a,b)=>call('same',a,b),

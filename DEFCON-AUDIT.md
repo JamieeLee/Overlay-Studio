@@ -1,0 +1,35 @@
+# DEFCON stabilization audit — Issue #1
+
+Status: source review and local regression pass; Windows verification and maintainer physical acceptance are separate gates. Scope: all existing workflows, not new functionality. Feature development and promotion remain frozen. [Manual checklist](QA-STABILIZATION.md) and [coverage inventory](tests/coverage-manifest.json) are the working acceptance record. The original roadmap is retained.
+
+## P0 baseline
+
+[Nightly 72](https://github.com/JamieeLee/Overlay-Studio/actions/runs/50862423803), commit `a59033f0b96681552784103a013e9f1e83570f8a`, passed the Windows saved/reopened Ads and Alerts Live sync, Endless, inspector movement, event switching, published playback, seven effect surfaces × four placements × seven effects, seven cold-file sizes and packaging. The continuous-rehearsal regression failed against the Nightly 71 renderer and passed after repair. Actual OBS output, not protocol acknowledgement, remains the acceptance criterion. No root-cause introduction commit has been established.
+
+## Findings and disposition
+
+| Risk / area | Source review and corrective action | Automated evidence | Residual risk / gate |
+| --- | --- | --- | --- |
+| P0 A09/T05/T06/B03/B04 lost continuous preview and placement | Restored controls in layered Ads/Alerts, corrected ticker placement, shared preview lease for rehearsal with real FIFO priority; event-scoped saved media, refresh older exported HTML | obs-rehearsal, obs-size, Windows studio-electron on 72 | Physical local/LAN rehearsal, actual triggers, visibility, synchronization and restart |
+| High S02/S04/F01 persistence | Bounded native reads, stable opened file identity, compare expected prior content at write boundary and again before replacement, reject stale handle or corrupt generated HTML. Flush populated inspector before Save, protect pending Save/gesture/document transition. Validate drag sender | desktop, media-probe, studio-electron | OneDrive conflict and real Windows picker/recovery, remaining OS check-to-rename race; no guarantee of distributed atomic save |
+| High A09/B01/B02/B04 targeting and requests | Connection revision for queued requests, authenticated handshake validation, timeout/close handling, exact source candidate revalidation, streaming/recording recheck before add/refresh, invalidate stale one-shot work | obs-connection, obs-size, obs-rehearsal | No visibility acknowledgement; OBS may change after check; physical remote path selection and two-PC tests |
+| High T06/B03 queue | Validate event type/data, ignore invalid ad duration, advance FIFO when malformed event or rendering exception occurs, clear obsolete welcome timers, independent rehearsal timeout and real event queue | alerts, obs-rehearsal | Real Twitch EventSub reconnect, deduplication, playback order and return to transparency |
+| High F01/A01 media ingress | Header/type/dimensions checks for common raster files, reject external SVG declarations, reject invalid generated source instead of silently opening as custom HTML. Bound decoded dimensions to 16,384 per axis and 64 × 1,048,576 pixels; AVIF/SVG/video dimensions are verified after decode, not guaranteed before allocation | media-probe, desktop, studio-electron | Unknown decoder costs, multi-frame media, memory pressure and external editor fidelity |
+| A02/A03/A04/A08/A10/T02 editor lifecycle | Gesture/document identity, cancel/lost capture, clear stale selection and point state, busy state for pending picker/save, modal shortcut gate, stop detached video tickers | suite and studio-electron | Windows monitor scaling, keyboard focus, physical pen, repeated rapid changes and all real asset types |
+| Graphics G-series / animation T-series | Surveyed shared model, renderer, effects, geometry, history, time sampling and export. Retained existing combinatorial raster and timing tests; no unrelated renderer redesign | overlay-suite, molten, display-motion, studio-electron | Physical display fidelity, combined effects and long-duration media, all explicit advanced roadmap gaps |
+| S01/S03/F02–F05 scenes and formats | Surveyed link resolution, backup integrity, layer conversion, output isolation and parser boundaries; preserved existing corruption and external/synthetic fixture tests | overlay-suite, open-raster, psd-import, overlay-export, studio-electron | External complex PSD/ORA/SVG, native FFmpeg, unsupported features remain explicitly unsupported |
+| R01 release/install | Surveyed channel and updater integrity/identity, close and update gates, nightly workflow and release-note regeneration. Added regression inventory and exact-change gate before package | updater/install tests, coverage-contract, nightly-notes | Native install/update/rollback, unsigned Windows installer (hash integrity is not publisher authentication), dependency resolution drift without a committed npm lockfile, public anonymous Nightly/feedback deferred |
+
+## Regression policy
+
+The inventory accounts for 41 original areas plus B04 and B05, 73 production modules and 23 executable Node/Electron test files. Each area declares test evidence and remaining gaps; every production module maps to acceptance IDs; every Node/Electron test is required in the invoked suite or predist. On Nightly push compare the exact prior commit; a behavior change requires a new coverage record with a changed mapped test, or a documented maintenance rationale. The contract itself tests rejection of missing evidence. A mapping does not prove the test correctly exercises the behavior: review expected/actual assertions, failure paths and old-build red/new-build green evidence for defects. Tests are not removed or weakened to obtain a green result. Where new files or workflows are introduced, update the inventory and execution gate together.
+
+The Windows Electron app tests run before NSIS packaging. QA fixtures are synthetic, contain no user data, and are generated by the same large-source test code in the exact build. No existing Windows/hardware release gate is waived. This review covers the above categories and known high-risk paths, not proof of exhaustive line-by-line correctness or a third-party security audit.
+
+## Completion gates
+
+1. Exact-commit local checks, coverage gate, Windows Electron and installer/integrity/fixture artifacts succeed.
+2. Record exact build, run and immutable checklist in Issue #1. Do not call P0 physically fixed before maintainer observes it.
+3. Maintainer follows the staged checklist; stop on a blocker and use the recorded reproduction. Any fix returns to its mapped regression tests and exact build verification.
+4. All failed gates resolved, remaining nonblocking/skipped gaps explicitly accepted by maintainer. No promotion or feature expansion until approval.
+5. Issue #2 only after audit and QA: public account-free Nightly install/update/channel switching, then voluntary redacted feedback/diagnostics without requiring Git or a GitHub account. A secure issue-submission service/auth design remains undecided; never ship a repository token.

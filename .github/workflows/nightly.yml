@@ -26,12 +26,18 @@ jobs:
           python-version: '3.12'
       - name: Verify source and tests
         shell: bash
+        env:
+          COVERAGE_BASE: ${{ github.event.before }}
         run: |
+          set -euo pipefail
           python tools/build.py
           git diff --exit-code -- js/source-bundle.js js/release-notes-data.js
+          if [[ "$GITHUB_EVENT_NAME" == push && "$COVERAGE_BASE" =~ ^[a-f0-9]{40}$ && ! "$COVERAGE_BASE" =~ ^0+$ ]]; then
+            node tests/coverage-contract.cjs --base "$COVERAGE_BASE"
+          fi
           npm test
           python tests/nightly-notes.py
-          for file in desktop/*.cjs desktop/*.js; do node --check "$file"; done
+          for file in desktop/*.cjs desktop/*.js js/*.js src/*.js tests/*.cjs; do node --check "$file"; done
       - name: Set build identifier; retain shared app identity
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,5 +69,14 @@ jobs:
         with:
           name: Twitch-Overlay-Installation-Manifest
           path: dist/installation-manifest.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Generate offline OBS QA fixtures
+        shell: bash
+        run: node tests/obs-size.cjs --fixtures qa-fixtures
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Overlay-Studio-QA-Fixtures
+          path: qa-fixtures/
           retention-days: 7
           if-no-files-found: error

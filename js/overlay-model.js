@@ -34,7 +34,7 @@ function createOverlayModel(){
   const prefix=/^data:image\/(png|jpeg|webp|gif);base64,/i.exec(v)?.[0];
   if(!prefix)return "";
   const raw=v.slice(prefix.length),padding=raw.endsWith("==")?2:raw.endsWith("=")?1:0;
-  return raw.length*3/4-padding<=imageBytes&&/^[a-z0-9+/]+={0,2}$/i.test(raw)?v:"";
+  return raw.length>0&&raw.length%4===0&&raw.length*3/4-padding<=imageBytes&&/^[a-z0-9+/]+={0,2}$/i.test(raw)?v:"";
  }
  const id=()=>globalThis.crypto?.randomUUID?.()||"layer-"+Math.random().toString(36).slice(2);
  function layer(type,props={}){
@@ -395,8 +395,28 @@ function createOverlayModel(){
  }
  function move(doc,id,delta){const i=doc.layers.findIndex(l=>l.id===id),j=i+delta;if(i<0||j<0||j>=doc.layers.length)return false;const [l]=doc.layers.splice(i,1);doc.layers.splice(j,0,l);return true}
  function encode(doc){return JSON.stringify(normalize(doc)).replace(/</g,"\\u003c")}
- function decode(html){const m=html.match(/<script type="application\/json" id="twitch-overlay-project">([\s\S]*?)<\/script>/);if(!m)return null;try{return normalize(JSON.parse(m[1]))}catch{return null}}
- return {poseTime,previewRange,stepFrame,timelineTime,families,linkKeys,partFields,titleStack,imageBytes,videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
+ function readVisual(html){
+  const marker=/<script type="application\/json" id="twitch-overlay-project">/;
+  if(!marker.test(html))return null;
+  const m=html.match(/<script type="application\/json" id="twitch-overlay-project">([\s\S]*?)<\/script>/);
+  if(!m)throw Error("Incomplete visual project. Open an intact copy or recovery backup.");
+  let input;
+  try{input=JSON.parse(m[1])}catch{throw Error("Corrupted visual project. Open an intact copy or recovery backup.")}
+  const result=normalize(input);
+  if(input.alert&&!result.alert||(input.variants?.length||0)!==result.variants.length)throw Error("Unsupported or duplicate alert variant.");
+  for(const [i,raw] of [input,...(input.variants||[])].entries()){
+   const current=[result,...result.variants][i];
+   const ids=new Set();
+   for(const [j,l] of raw.layers.entries()){
+    if(l.id&&ids.has(l.id))throw Error("Duplicate layer identity.");
+    if(l.id)ids.add(l.id);
+    if(["image","video"].includes(l.type)&&l.source&&current.layers[j].source!==l.source)throw Error("Invalid or oversized embedded media in "+current.layers[j].name+".");
+   }
+  }
+  return result;
+ }
+ function decode(html){try{return readVisual(html)}catch{return null}}
+ return {poseTime,previewRange,stepFrame,timelineTime,families,linkKeys,partFields,titleStack,imageBytes,videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,readVisual,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
 }
 const OverlayModel=createOverlayModel();
 if(typeof module!=="undefined"&&module.exports)module.exports=OverlayModel;
