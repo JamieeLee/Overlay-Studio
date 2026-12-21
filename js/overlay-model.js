@@ -1,7 +1,7 @@
 // Versioned visual overlay document. No DOM or filesystem access in model helpers.
 function createOverlayModel(){
  const clamp=(n,min,max,fallback=min)=>Number.isFinite(Number(n))?Math.max(min,Math.min(max,Number(n))):fallback;
- const color=(v,f="#ffffff")=>/^#[0-9a-f]{6}$/i.test(v)?v:f;
+ const color=(v,f="#ffffff")=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)?v:f;
  const str=(v,n=120)=>typeof v==="string"?v.slice(0,n):"";
  const components=["camera","lowerthird","social","scoreboard","goal","banner","chatframe","screen"];
  const shapes=["rectangle","ellipse","line","triangle","diamond","hexagon","arrow","ring"];
@@ -402,6 +402,7 @@ function createOverlayModel(){
   let input;
   try{input=JSON.parse(m[1])}catch{throw Error("Corrupted visual project. Open an intact copy or recovery backup.")}
   const result=normalize(input);
+  if(input.sourceId!=null&&input.sourceId!==""&&input.sourceId!==result.sourceId)throw Error("Invalid source identity.");
   if(input.alert&&!result.alert||(input.variants?.length||0)!==result.variants.length)throw Error("Unsupported or duplicate alert variant.");
   for(const [i,raw] of [input,...(input.variants||[])].entries()){
    const current=[result,...result.variants][i];
@@ -409,6 +410,7 @@ function createOverlayModel(){
    for(const [j,l] of raw.layers.entries()){
     if(l.id&&ids.has(l.id))throw Error("Duplicate layer identity.");
     if(l.id)ids.add(l.id);
+    if(l.id!=null&&l.id!==""&&l.id!==current.layers[j].id)throw Error("Invalid layer identity.");
     if(["image","video"].includes(l.type)&&l.source&&current.layers[j].source!==l.source)throw Error("Invalid or oversized embedded media in "+current.layers[j].name+".");
    }
   }

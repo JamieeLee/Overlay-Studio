@@ -20,4 +20,18 @@ assert.throws(()=>M.readVisual('<script type="application/json" id="twitch-overl
 const corrupt=structuredClone(scene);corrupt.layers[0].source='data:image/png;base64,A';
 assert.throws(()=>M.readVisual(html(corrupt)),/embedded media/);
 const duplicate=structuredClone(scene);duplicate.layers.push(duplicate.layers[0]);assert.throws(()=>M.readVisual(html(duplicate)),/Duplicate/);
+
+// Never silently change a supplied saved identity; scene links and OBS targets
+// depend on these IDs remaining exact when a generated design is reopened.
+const colliding=structuredClone(scene);
+const prefix='x'.repeat(100);
+colliding.layers[0].id=prefix+'A';
+colliding.layers.push({...colliding.layers[0],id:prefix+'B'});
+assert.throws(()=>M.readVisual(html(colliding)),/layer identity/i);
+const badSource=structuredClone(scene);badSource.sourceId='invalid target?';
+assert.throws(()=>M.readVisual(html(badSource)),/source identity/i);
+const legacy=structuredClone(scene);delete legacy.sourceId;delete legacy.layers[0].id;
+const upgraded=M.readVisual(html(legacy));assert(upgraded.sourceId&&upgraded.layers[0].id,'Legacy projects without identity must still reopen');
+const typed=structuredClone(scene);typed.layers[0].fill=['#abcdef'];
+assert.equal(typeof M.readVisual(html(typed)).layers[0].fill,'string','Normalized color is always a string');
 console.log('Raster header/type/size validation and corrupt editable HTML refusal passed.');

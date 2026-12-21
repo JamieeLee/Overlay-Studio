@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Refuse corrupted saved source or layer IDs that would silently change when reopening a design; preserve legacy files that lack IDs. Keep normalized color values correctly typed.
 - Protect unsaved linked marquee edits during asynchronous open, restore and folder discovery; prevent competing save and close operations. Bound downloaded Nightly manifest reads and fail incomplete asynchronous regression tests.
 - Send the current Ads, Alerts and visual draft to OBS even when it has an older saved revision loaded. Reuse media only within the transmitted Live sync session; Resend restores current assets. Prevent cancelled preview receiver creation from leaving a phantom target and keep native file dialogs mutually exclusive.
 - Keep saved visual file identity when opening from Project folder or saving through the native menu. Refuse changes made externally since Open/Save; reopen or Save As without modifying the newer file. Fix first-use Stop OBS and reject stale marquee source refreshes; consolidate browser-file matching and remove confirmed unused code.

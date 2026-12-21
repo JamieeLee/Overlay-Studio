@@ -102,5 +102,20 @@
       "tests/coverage-contract.cjs"
     ],
     "reason": "Keep linked marquee loads, edits and writes scoped to one operation; confirm discard after asynchronous reads and discovery. Reject oversized downloaded manifests and clean failed artifacts. Require actual async completion of Node integration tests, including a red unresolved-promise fixture."
+  },
+  {
+    "id": "nightly-77-saved-model-identity",
+    "kind": "behavior",
+    "areas": [
+      "S01",
+      "S02",
+      "F01",
+      "B04",
+      "G01"
+    ],
+    "tests": [
+      "tests/media-probe.cjs"
+    ],
+    "reason": "Reject saved identities altered by model normalization, including overlong layer IDs that collide after truncation and invalid source IDs. Preserve legacy missing IDs and enforce string color type."
   }
 ]
