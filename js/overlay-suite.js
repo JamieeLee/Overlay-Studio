@@ -2520,12 +2520,17 @@
   const state=s.sync?M.snapshot(previewDoc()):s.held;
   const resend=s.resend;
   const changed=resend||!s.sent||!M.sameSnapshot(s.sent,state);
-  if(!changed&&!s.retry&&Date.now()-s.last<5000)return;
+  // Measure recovery from the last complete asset transmission, not the
+  // last delta. Continuous edits must not postpone refreshing receiver state.
+  const fullDue=!!s.sent&&Date.now()-s.full>=(s.media?.size?120000:15000);
+  const full=!s.sent||!!resend||!!s.retry||fullDue;
+  if(!changed&&!s.retry&&!fullDue&&Date.now()-s.last<5000)return;
   s.pending=true;
   try{
-   if(resend||s.retry){s.media=null;s.saved.clear();s.resend=false}
+   if(full)s.media=null;
+   if(resend||s.retry){s.saved.clear();s.resend=false}
    const packet={session:s.id};
-   if(changed||s.retry||Date.now()-s.full>=(s.media?.size?120000:15000)){
+   if(changed||s.retry||fullDue){
     const draft=M.restore(state);
     draft.variants=[];
     for(const l of draft.layers){
@@ -2538,7 +2543,7 @@
    await enqueueOBS(()=>s===liveDesign&&obsEmit("OverlayStudioLive",packet,s.target,s));
    if(s!==liveDesign)return;
    if(!s.sent)localStorage.setItem(targetKey(),s.target===s.source?"matching":"receiver");
-   if(packet.design){s.full=Date.now();s.revision=packet.revision}
+   if(packet.design){if(full)s.full=Date.now();s.revision=packet.revision}
    if(resend||!s.sent||s.retry)note((s.retry?"OBS connection restored. ":"")+(s.sync?"Live edits sent. ":"Endless preview sent. ")+"Check the selected browser source for visibility.");
    // A request started before Pause must not replace the pose frozen by the user.
    s.sent=state;s.last=Date.now();s.retry=0;syncLabel(s);

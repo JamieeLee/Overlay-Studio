@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Live sync refreshes the complete transmitted media cache on schedule, even while edits continue, to recover from a silently reloaded source. Resend remains available for immediate recovery.
 - Share individual component-part appearances in My assets and linked scene copies. Customize one part locally without detaching other parts; visibility and opacity remain independent.
 - Click animation lanes or drag a keyframe to the selected preview frame rate. Cancel a drag without changing the pose; named event variants keep their own timeline selection.
 - Keep Neon wipe and Light sweep aligned to the selected frame when scrubbing or exporting stills and clips. Live playback remains continuous.

@@ -68,6 +68,35 @@ async function run(size,dir){
   assert.equal(frame,saved);
   live.media=null;live.revision=2;bytes=0;
   await send(3);assert(bytes>1000000);assert.equal(frame.layers[0].source,design.layers[0].source);
+  // Exercise the real Live sync scheduler while a receiver silently loses
+  // its cache. Edits continue every five seconds; they may not reset the
+  // periodic full-snapshot clock or prevent resynchronization.
+  const source=read("overlay-suite"),tick=source.slice(source.indexOf(" async function tickDesign("),source.indexOf(" function startDesign("));
+  const session={id:"periodic",target:saved.sourceId,source:design.sourceId,saved:new Map(),retry:0,revision:0,sync:true};
+  let now=1000,full;
+  const clock=vm.createContext({
+   M,Date:{now:()=>now},liveDesign:session,doc:design,mode:"visual",notifications:false,activeWorkspace:"overlays",
+   previewDoc:()=>design,enqueueOBS:fn=>fn(),obsEmit:(name,packet,target,live)=>ctx.sendStudioEvent(deliver,name,packet,target,live),
+   localStorage:{setItem(){}},targetKey:()=>"target",syncLabel(){},note(){},stopDesign(){throw Error("Unexpected stop")}
+  });
+  vm.runInContext(tick,clock);
+  await clock.tickDesign(session);assert.equal(session.full,now);full=session.full;
+  assert.equal(frame.layers[0].source,design.layers[0].source);
+  events.OverlayStudioLive({detail:{target:saved.sourceId,session:"periodic",stop:true}});assert.equal(frame,saved);
+  let incomplete=0;
+  const originalConsole=ctx.console;
+  ctx.console={...console,warn:(message,...args)=>{if(message==="Incomplete Studio preview")incomplete++;else console.warn(message,...args)}};
+  try{
+   for(let i=1;i<=24;i++){
+    now=full+i*5000;design.layers[0].x=100+i;bytes=0;
+    await clock.tickDesign(session);
+    if(i<24){assert.equal(session.full,full);assert(bytes<100000);assert.equal(frame,saved)}
+    else{assert.equal(session.full,now);assert(bytes>1000000);assert.equal(frame.layers[0].x,124);assert.equal(frame.layers[0].source,design.layers[0].source)}
+   }
+   assert.equal(incomplete,23);
+  }finally{ctx.console=originalConsole}
+  events.OverlayStudioLive({detail:{target:saved.sourceId,session:"periodic",stop:true}});
+  console.log("Periodic full OBS recovery survived continuous edits after receiver cache loss.");
  }
  events.OverlayStudioLive({detail:{target:saved.sourceId,session:'test',stop:true}});assert.equal(frame,saved);
  if(size===5){
