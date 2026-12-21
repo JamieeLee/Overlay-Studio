@@ -6,6 +6,7 @@ const {createReadStream,existsSync}=require('node:fs');
 const {createHash}=require('node:crypto');
 const path=require('node:path');
 const os=require('node:os');
+const {readBounded}=require('./file-store.cjs');
 const REPO='JamieeLee/Overlay-Studio', ARTIFACT='Twitch-Overlay-Unified-Nightly', EXE='Twitch_Overlay_Nightly_Setup.exe';
 const execute=promisify(execFile);
 function ghExecutable(){
@@ -50,7 +51,7 @@ async function downloadNightly(run,command=gh){
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'twitch-overlay-nightly-'));
  try{
   await command(['run','download',String(run.id),'--repo',REPO,'--name',ARTIFACT,'--dir',dir]);
-  const manifest=JSON.parse(await fs.readFile(path.join(dir,'nightly.json'),'utf8'));validateManifest(manifest,run);
+  const manifest=JSON.parse((await readBounded(path.join(dir,'nightly.json'),64*1024)).bytes.toString('utf8'));validateManifest(manifest,run);
   const file=path.join(dir,EXE),stat=await fs.lstat(file);
   if(!stat.isFile()||stat.size<1024||await sha256(file)!==manifest.sha256)throw Error('Nightly installer checksum mismatch.');
   return {file,dir,run,sha256:manifest.sha256};

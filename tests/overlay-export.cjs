@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
 const {visual,writeOverlay}=require('../desktop/overlay-export.cjs');
 const hash=text=>require('node:crypto').createHash('sha256').update(text).digest('hex');
 const html=(w)=>'<script type="application/json" id="twitch-overlay-project">'+JSON.stringify({version:1,width:1920,height:1080,layers:[],output:{width:w,height:1080}})+'</script><script>function renderOverlayDocument(){}</script>';
-(async()=>{const dir=await fs.mkdtemp(path.join(os.tmpdir(),'suite-export-'));try{
+require("./async-completion.js")("overlay-export 1",async()=>{const dir=await fs.mkdtemp(path.join(os.tmpdir(),'suite-export-'));try{
  const f=path.join(dir,'overlay.html');assert(visual(html(1920)));assert(!visual('<!-- twitch-overlay-custom -->'+html(1920)));assert(!visual('const ticket=1;\n'+html(1920)));
  assert(await writeOverlay(f,html(1920),async()=>false));assert.equal(await writeOverlay(f,html(2560),async()=>false),false);assert.equal(await fs.readFile(f,'utf8'),html(1920));
  assert(await writeOverlay(f,html(2560),async()=>true));assert.equal(await fs.readFile(f,'utf8'),html(2560));
@@ -126,11 +126,11 @@ const html=(w)=>'<script type="application/json" id="twitch-overlay-project">'+J
  assert.throws(()=>checkSize('x'.repeat(MAX+1)),/128 MiB/);
  console.log('Large visual HTML save, project folder reopen, overwrite and separate size limits passed.');
  console.log('Visual export creation, explicit replacement and unrelated-file protection passed.');
- }finally{await fs.rm(dir,{recursive:true,force:true})}})().catch(e=>{console.error(e);process.exitCode=1});
+ }finally{await fs.rm(dir,{recursive:true,force:true})}});
 
 const {assertDesignName}=require('../desktop/overlay-export.cjs');
 assert.equal(assertDesignName('Artwork.webp','webp'),'Artwork.webp');assert.equal(assertDesignName('Artwork.png','png'),'Artwork.png');assert.throws(()=>assertDesignName('CON.webp','webp'));assert.throws(()=>assertDesignName('Artwork.html','png'));assert.throws(()=>assertDesignName('../Artwork.png','png'));
-(async()=>{
+require("./async-completion.js")("overlay-export 2",async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),"recovery-"));
  try{
   const store=require("../desktop/recovery.cjs")(dir,64);
@@ -144,4 +144,4 @@ assert.equal(assertDesignName('Artwork.webp','webp'),'Artwork.webp');assert.equa
   assert.equal(await restart("previous"),"first");
   await restart("clear");assert.deepEqual(await fs.readdir(dir),[]);
  }finally{await fs.rm(dir,{recursive:true,force:true})}
-})().catch(e=>{console.error(e);process.exitCode=1});
+});

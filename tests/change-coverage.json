@@ -82,5 +82,25 @@
       "tests/studio-electron.cjs"
     ],
     "reason": "Prove stale saved media and stale one-shot preview against an older matching OBS revision, use actual current draft and session delta reuse, guard cancelled receiver creation and changed list connection, and exclude overlapping native marquee, visual and archive pickers."
+  },
+  {
+    "id": "nightly-76-linked-open-and-async-completion",
+    "kind": "behavior",
+    "areas": [
+      "A01",
+      "A09",
+      "S02",
+      "S04",
+      "T05",
+      "B01",
+      "B03",
+      "R01"
+    ],
+    "tests": [
+      "tests/editor.cjs",
+      "tests/nightly-update.cjs",
+      "tests/coverage-contract.cjs"
+    ],
+    "reason": "Keep linked marquee loads, edits and writes scoped to one operation; confirm discard after asynchronous reads and discovery. Reject oversized downloaded manifests and clean failed artifacts. Require actual async completion of Node integration tests, including a red unresolved-promise fixture."
   }
 ]

@@ -3,7 +3,7 @@
 // mutation targeting with a protocol peer, not a stubbed obsEmit call.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{createHash}=require('node:crypto');
 const read=name=>fs.readFileSync(require('node:path').join(__dirname,'../js',name+'.js'),'utf8');
-(async()=>{
+require("./async-completion.js")("obs-connection 1",async()=>{
  const fields={host:{value:'127.0.0.1'},port:{value:'4455'},password:{value:'fake-test-password'}};
  const digest=s=>createHash('sha256').update(s).digest('base64');
  const transcript=[];let ctx,behavior='normal',sockets=0,requestCount=0;
@@ -65,4 +65,4 @@ const read=name=>fs.readFileSync(require('node:path').join(__dirname,'../js',nam
  assert.equal(await run("refreshMarquee()"),false,"Refresh incorrectly succeeded after the source changed");
  assert.equal(presses,0);
  console.log('OBS authentication, refusal, disconnect, stale host queue cancellation and local/LAN validation passed.');
-})().catch(e=>{console.error(e);process.exitCode=1});
+});

@@ -171,11 +171,11 @@ const runUpdate=new Function("choice","state",`
  ${updateBlock}
  return install().then(()=>state);
 `);
-(async()=>{const fresh=(design=true,ad=true,fail=false)=>({design,ad,fail,saves:0,discards:0,installs:0,prompts:0});let s=await runUpdate("cancel",fresh());assert.equal(s.installs,0);assert.equal(s.design,true);assert.equal(s.ad,true);
+require("./async-completion.js")("overlay-suite 1",async()=>{const fresh=(design=true,ad=true,fail=false)=>({design,ad,fail,saves:0,discards:0,installs:0,prompts:0});let s=await runUpdate("cancel",fresh());assert.equal(s.installs,0);assert.equal(s.design,true);assert.equal(s.ad,true);
 s=await runUpdate("discard",fresh());assert.equal(s.installs,1);assert.equal(s.discards,2);assert.equal(s.saves,0);
 s=await runUpdate("save",fresh());assert.equal(s.installs,1);assert.equal(s.saves,2);
 s=await runUpdate("save",fresh(true,true,true));assert.equal(s.installs,0);assert.equal(s.ad,true);
-s=await runUpdate("cancel",fresh(false,false));assert.equal(s.installs,1);assert.equal(s.prompts,0);console.log("Purpose-specific projects, motion, positioning and three-way update confirmation passed.")})().catch(e=>{console.error(e);process.exitCode=1});
+s=await runUpdate("cancel",fresh(false,false));assert.equal(s.installs,1);assert.equal(s.prompts,0);console.log("Purpose-specific projects, motion, positioning and three-way update confirmation passed.")});
 
 assert(!setup.includes('id="notificationMode"')&&!setup.includes('id="alertStart"'));
 assert(setup.includes('id="notificationEditor"')&&setup.includes('id="alertType"'));

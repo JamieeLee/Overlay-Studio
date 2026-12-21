@@ -69,7 +69,7 @@ console.log('OBS continuous alert and ad rehearsal: matching/receiver targeting,
 // A clean editor document may be newer than the HTML already loaded in OBS.
 // Test once must rehearse the editor's current version, not trigger an
 // unrelated old snapshot just because its sourceId matches.
-(async()=>{
+require("./async-completion.js")("obs-rehearsal 1",async()=>{
  timers.clear();frames.length=0;
  context.runStudioOutput(stage,project,M,()=>{});
  const latest=M.normalize(project);
@@ -84,4 +84,4 @@ console.log('OBS continuous alert and ad rehearsal: matching/receiver targeting,
  await editor.sendDraft(latest.sourceId);
  assert.equal(last()?.layers[0].x,654,"One-shot test must send the current draft even after Save");
  console.log("One-shot rehearsal sends the current draft when the published source still holds an older revision.");
-})().catch(error=>{console.error(error);process.exitCode=1});
+});

@@ -644,7 +644,7 @@
   if(cmd==="import")return open();
   const button=el({media:"suiteImport","save-as":"suiteSaveAs",export:"suiteMediaExport"}[cmd]);
   if(isMessage()){
-   if(loading||writing)return;
+   if(projectBusy())return;
    if(!confirm("Copy this message into the ad collection to continue? The linked file, Twitch pairing and custom CSS stay with the original. You can undo the copy."))return;
    el("messageToLayers").click();
    if(isMessage()||!notifications||!current()?.marquee)return;
@@ -1347,7 +1347,7 @@
   drafts.flush();
   if(!isMessage())return back?travel(undo,redo):travel(redo,undo);
   const from=back?messageUndo:messageRedo,to=back?messageRedo:messageUndo;
-  if(!from.length||busy||loading||writing)return;
+  if(!from.length||busy||projectBusy())return;
   to.push(messageNow);messageNow=from.pop();lastField=null;replaying=true;
   try{applyDesign(messageNow.design);selectLook(messageNow.material)}
   finally{replaying=false;paintHistory()}

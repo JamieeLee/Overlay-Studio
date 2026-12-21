@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-(async()=>{
+require("./async-completion.js")("obs-live 1",async()=>{
  let design={message:'first'},requestResolve,block=false,showcase=null,showcaseTicks=0,failure=null;
  const sent=[],timers=new Map();let next=0;
  const nodes=new Map(),el=id=>{if(!nodes.has(id))nodes.set(id,{checked:true,attributes:{},setAttribute(k,v){this.attributes[k]=v}});return nodes.get(id)};
@@ -43,4 +43,4 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
  failure=Object.assign(Error('Could not connect to OBS.'),{code:'OBS_CONNECTION'});await run('sendOBS(10)');assert.equal(run('obsTestFailure'),'connection');assert.equal(el('obsTestConnection').textContent,'OBS disconnected.');assert.equal(el('liveOBSTest').checked,false);
  failure=Error('OBS rejected the request.');await run('sendOBS(10)');assert.equal(run('obsTestFailure'),'test');assert.match(el('obsTestConnection').textContent,/OBS authenticated/);
  console.log('Live OBS updates, timed indications, explicit endless live sync and rapid toggle Stop passed.');
-})().catch(e=>{console.error(e);process.exitCode=1});
+});

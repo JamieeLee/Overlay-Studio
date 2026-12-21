@@ -4,7 +4,7 @@ function fixture(type=""){
  return execFileSync('python',[require.resolve('./ora-fixture.py'),type],{encoding:'utf8'}).trim();
 }
 module.exports=fixture;
-if(require.main===module)(async()=>{
+if(require.main===module)require("./async-completion.js")("open-raster 1",async()=>{
  const bytes=Buffer.from(fixture(),'base64'),limit=1024*1024;
  const get=archive(bytes,limit);
  assert.match(new TextDecoder().decode(await get('stack.xml',4096)),/Outer/);
@@ -20,4 +20,4 @@ if(require.main===module)(async()=>{
   assert.throws(()=>archive(invalid,limit),/duplicate or invalid/);
  }
  console.log("OpenRaster ZIP budgets, duplicates, CRC, path and truncation tests passed.");
-})().catch(e=>{console.error(e);process.exitCode=1});
+});

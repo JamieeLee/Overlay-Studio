@@ -125,7 +125,7 @@ async function run(size,dir){
  console.log(size+' MiB published, decoded, created/refreshed and synchronized with simulated OBS. Edit bytes '+editBytes);
 }
 module.exports={sizes,publish};
-if(require.main===module)(async()=>{
+if(require.main===module)require("./async-completion.js")("obs-size 1",async()=>{
  if(process.argv[2]==="--fixtures"){
   const dir=process.argv[3];if(!dir)throw Error("Choose a QA fixture directory");
   fs.mkdirSync(dir,{recursive:true});
@@ -138,8 +138,8 @@ if(require.main===module)(async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'studio-size-'));
  try{for(const size of sizes)await run(size,dir)}
  finally{fs.rmSync(dir,{recursive:true,force:true})}
-})().catch(e=>{console.error(e);process.exitCode=1});
-(async()=>{
+});
+require("./async-completion.js")("obs-size 2",async()=>{
  if(require.main!==module||process.argv[2]==="--fixtures")return;
  const choice={inputName:"Stream",file:"D:\\Shared\\Studio.html"};
  let presses=0,active=false;
@@ -162,4 +162,4 @@ if(require.main===module)(async()=>{
  };
  await assert.rejects(ctx.refreshVisualInput(changing,choice),/Stop streaming/);
  assert.equal(presses,1,"Refresh ran after stream started");
-})().catch(e=>{console.error(e);process.exitCode=1});
+});

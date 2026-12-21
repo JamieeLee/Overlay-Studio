@@ -68,4 +68,13 @@ if(process.argv[2]==='--base'){
  if(git(['ls-tree','--name-only',base,'tests/change-coverage.json']).trim())previous=JSON.parse(git(['show',base+':tests/change-coverage.json']));
  checkChanges(changed,ledger,new Set(previous.map(e=>e.id)));
 }
+// Prevent a false green when an asynchronous regression silently stops awaiting.
+const {spawnSync}=require('node:child_process');
+const guard=path.join(root,'tests/async-completion.js');
+const exercise=body=>spawnSync(process.execPath,['-e','require('+JSON.stringify(guard)+')("fixture",'+body+')'],{encoding:'utf8',timeout:5000});
+const unfinished=exercise('async()=>new Promise(()=>{})');
+assert.equal(unfinished.status,1,'Unsettled async tests must fail even if no handles keep Node alive');
+assert.match(unfinished.stderr,/did not complete/);
+assert.equal(exercise('async()=>42').status,0);
+assert.equal(exercise('async()=>{throw Error("fixture failure")}').status,1);
 console.log('Acceptance inventory:',roadmap.length,'roadmap areas,',sourceFiles.length,'production modules,',nodeTests.length,'runnable Node/Electron test files; unmapped features/tests block packaging.');

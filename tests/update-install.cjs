@@ -7,7 +7,7 @@ class Window extends EventEmitter{
  isDestroyed(){return this.destroyed}
  close(){if(!this.cancel)setImmediate(()=>{this.destroyed=true;this.emit('closed')})}
 }
-(async()=>{
+require("./async-completion.js")("update-install 1",async()=>{
  const main=new Window(),preview=new Window();
  await closeForUpdate([main,preview],1000);
  assert(main.isDestroyed()&&preview.isDestroyed());
@@ -34,4 +34,4 @@ class Window extends EventEmitter{
  el('desktopChannel').value='release';await el('desktopChannel').onchange();assert.equal(selected,'release');assert.equal(el('desktopUpdateAction').textContent,'Download update');assert.equal(el('desktopUpdateCheck').hidden,false);assert.equal(installs,0);await el('desktopUpdateAction').onclick();assert.equal(downloads,2);
  await el('desktopUpdateAction').onclick();assert.equal(installs,1);assert.equal(el('desktopUpdateCheck').hidden,true);assert.equal(el('desktopUpdateProgress').hidden,false);assert.equal(el('desktopUpdateProgress').value,undefined);
  console.log('Two-stage update, progress, and graceful close tests passed.');
-})().catch(e=>{console.error(e);process.exitCode=1});
+});

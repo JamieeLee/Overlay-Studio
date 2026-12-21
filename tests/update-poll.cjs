@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {createUpdatePoll,UPDATE_INTERVAL_MS}=require('../desktop/update-poll.cjs');
-(async()=>{
+require("./async-completion.js")("update-poll 1",async()=>{
  let calls=0,scheduled=0,cancelled=0,callback,allowed=true,release;
  const poll=createUpdatePoll(()=>{calls++;return new Promise(resolve=>{release=resolve})},{
   canCheck:()=>allowed,
@@ -24,4 +24,4 @@ const {createUpdatePoll,UPDATE_INTERVAL_MS}=require('../desktop/update-poll.cjs'
  const retryPoll=createUpdatePoll(async()=>{retryCalls++;throw Error('offline')},{schedule:fn=>{retry=fn;return 1},cancel:()=>{}});
  retryPoll.start();await retry();await retry();assert.equal(retryCalls,2);retryPoll.stop();
  console.log('30-minute window-scoped update polling, busy guard, stop, restart and retry passed.');
-})().catch(e=>{console.error(e);process.exitCode=1});
+});

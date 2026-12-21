@@ -33,7 +33,7 @@ If any A01–A10 fails, halt the checklist, document it, and return to Issue #1.
 
 | ID | Do this | Expected | Result and notes |
 | --- | --- | --- | --- |
-| B01 | Standalone linked marquee, both directions, stationary/corner placements, padding and a 50-second test; compare with layered ad. | Timing and direction match; paired file/path survives copy and cancel. | |
+| B01 | Standalone linked marquee, both directions, stationary/corner placements, padding and a 50-second test; compare with layered ad. Make an unsaved edit, open another marquee and cancel discard. | Timing and direction match; paired file/path and unsaved edit survive copy and cancel. | |
 | B02 | If safe, trigger real follow/sub/raid or actual ad with rehearsal active, then two events close together. Use real notifications only when available; sample tests do not count as real. | Real notification takes priority, FIFO stays ordered, actual ad countdown not reset by rehearsal; rehearsal may resume after real event. | |
 | B03 | Browser-source refresh/reload with active Live sync; edit after reload; use Resend and allow periodic full recovery after two minutes. | All media returns, small edits preserved; stop restores saved state. | |
 | B04 | Hide/show source, switch scene, check source-specific target selection. Add while idle twice. | No duplicate source, custom source name and unrelated source preserved. | |

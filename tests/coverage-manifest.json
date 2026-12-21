@@ -261,7 +261,8 @@
         "tests/overlay-export.cjs",
         "tests/studio-electron.cjs",
         "tests/desktop.cjs",
-        "tests/media-probe.cjs"
+        "tests/media-probe.cjs",
+        "tests/editor.cjs"
       ],
       "remaining": "Native backup recovery/clean profile upgrade and republish; malformed formats rejected."
     },
@@ -279,7 +280,8 @@
       "tests": [
         "tests/overlay-export.cjs",
         "tests/desktop.cjs",
-        "tests/studio-electron.cjs"
+        "tests/studio-electron.cjs",
+        "tests/editor.cjs"
       ],
       "remaining": "Actual interrupted disk write/recovery, Tiny window and user-chosen folder permissions."
     },
@@ -350,7 +352,8 @@
         "tests/runtime.cjs",
         "tests/alerts.cjs",
         "tests/obs-rehearsal.cjs",
-        "tests/studio-electron.cjs"
+        "tests/studio-electron.cjs",
+        "tests/editor.cjs"
       ],
       "remaining": "Physical independently running OBS browser, real Twitch refresh and scene transitions with Studio closed."
     },

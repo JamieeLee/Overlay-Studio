@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {numberOf,selectRuns,validateManifest,findNightly,installerArgs,cleanNightlyCache,replaceNightly,prerequisites,installCLI}=require('../desktop/nightly-update.cjs');
-(async()=>{
+const {numberOf,selectRuns,validateManifest,findNightly,downloadNightly,installerArgs,cleanNightlyCache,replaceNightly,prerequisites,installCLI}=require('../desktop/nightly-update.cjs');
+require("./async-completion.js")("nightly-update 1",async()=>{
  const run=(number,branch='nightly',conclusion='success',status='completed')=>({id:100+number,run_number:number,head_branch:branch,conclusion,status,head_sha:'a'.repeat(40)});
  const rows=[run(9),run(10),run(11,'dev'),run(12,'nightly','failure'),run(13,'nightly',null,'in_progress'),run(14,'nightly','success','queued'),run(8)];
  assert.equal(numberOf('1.1.0-nightly.9'),9);
@@ -28,6 +28,22 @@ assert.throws(()=>validateManifest({...m,runId:110},selected));assert.throws(()=
  assert.equal(await replaceNightly({number:10},old,async()=>next,async p=>cleaned.push(p)),next);
  assert.deepEqual(cleaned,['new']);
  const tmpfs=require('node:fs/promises'),os=require('node:os'),p=require('node:path');
+ // Real download validation using a synthetic artifact, not a GitHub request.
+ const installer=Buffer.alloc(2048,0x42),checksum=require('node:crypto').createHash('sha256').update(installer).digest('hex');
+ const manifest=JSON.stringify({...m,sha256:checksum});
+ let downloadedDir;
+ const artifact=text=>async args=>{
+  downloadedDir=args[args.indexOf('--dir')+1];
+  await tmpfs.writeFile(p.join(downloadedDir,m.installer),installer);
+  await tmpfs.writeFile(p.join(downloadedDir,'nightly.json'),text);
+ };
+ const good=await downloadNightly(selected,artifact(manifest));assert.equal(good.sha256,checksum);
+ await tmpfs.rm(good.dir,{recursive:true,force:true});
+ try{
+  await assert.rejects(downloadNightly(selected,artifact(manifest+' '.repeat(64*1024))),/oversized/);
+  await assert.rejects(tmpfs.stat(downloadedDir),{code:'ENOENT'});
+ }finally{await tmpfs.rm(downloadedDir,{recursive:true,force:true})}
+ console.log('Nightly downloaded manifest validation, size budget and failed-download cleanup passed.');
  const root=await tmpfs.mkdtemp(p.join(os.tmpdir(),'studio-clean-test-'));
  try{
   const stale=await tmpfs.mkdtemp(p.join(root,'twitch-overlay-nightly-')),keep=await tmpfs.mkdtemp(p.join(root,'twitch-overlay-nightly-')),unknown=await tmpfs.mkdtemp(p.join(root,'twitch-overlay-nightly-'));
@@ -60,4 +76,4 @@ assert.throws(()=>validateManifest({...m,runId:110},selected));assert.throws(()=
  assert(hooks.includes('${isUpdated}')&&hooks.includes('${isForceRun}')&&hooks.includes('${Silent}'));
  assert(hooks.includes('!insertmacro quitSuccess')&&hooks.includes('ExecShellAsUser'));
  console.log('Nightly installer flags and update-only automatic progress/relaunch hooks passed.');
-})().catch(e=>{console.error(e);process.exitCode=1});
+});

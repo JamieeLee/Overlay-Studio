@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const {verifyInstalled,validateManifest,releaseChecksum,verifyRelease,fetchReleaseManifest,fetchNightlyManifest}=require('../desktop/install-integrity.cjs');
-(async()=>{
+require("./async-completion.js")("install-integrity 1",async()=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'integrity-test-'));
  try{
   await fs.mkdir(path.join(root,'resources'));
@@ -29,4 +29,4 @@ const {verifyInstalled,validateManifest,releaseChecksum,verifyRelease,fetchRelea
   assert.deepEqual(await fetchNightlyManifest(nversion,command),nightlyManifest);
  }finally{await fs.rm(root,{recursive:true,force:true})}
  console.log('Installation manifest, mismatch, path safety and installer checksum tests passed.');
-})().catch(e=>{console.error(e);process.exitCode=1});
+});

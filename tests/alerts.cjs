@@ -54,7 +54,7 @@ triggerAll('wrong');assert.equal(shown.at(-1),'clear');
 triggerAll(collection.sourceId);
 for(let i=0;i<7;i++){assert.notEqual(shown.at(-1),'clear');advance()}
 assert.equal(shown.at(-1),'clear');
-(async()=>{
+require("./async-completion.js")("alerts 1",async()=>{
  let finished=0,resolve;
  const anim={effect:{getComputedTiming:()=>({endTime:1500})},playbackRate:1,finished:new Promise(r=>resolve=r)};
  const loop={...anim,effect:{getComputedTiming:()=>({endTime:Infinity})},finished:new Promise(()=>{})};
@@ -93,7 +93,7 @@ assert.equal(shown.at(-1),'clear');
  for(const [type,t] of Object.entries(M.triggers))await shared.onmessage({data:JSON.stringify({metadata:{message_type:'notification',subscription_type:t[1],message_id:type},payload:{event:{}}})});
  assert.deepEqual(played,Object.keys(M.triggers));
  console.log('Alert exports, sample fields, queue, OBS targeting, Twitch mocks, keyframes and media validation passed.');
-})().catch(e=>{console.error(e);process.exitCode=1});
+});
 for(const type of Object.keys(M.triggers)){
  let collection=M.create('alert-'+type);
  for(const [look] of M.alertLooks){

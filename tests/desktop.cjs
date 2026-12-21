@@ -4,7 +4,7 @@ const fs=require('node:fs/promises');
 const os=require('node:os');
 const path=require('node:path');
 const {FileStore,isMarquee,assertName}=require('../desktop/file-store.cjs');
-(async()=>{
+require("./async-completion.js")("desktop 1",async()=>{
  const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'studio-test-'));
  try{
   const store=new FileStore(path.join(tmp,'state'));await store.init();
@@ -39,7 +39,7 @@ const {FileStore,isMarquee,assertName}=require('../desktop/file-store.cjs');
   const reopened=new FileStore(path.join(tmp,'state'));await reopened.init();assert.equal((await reopened.read(f.id)).text,src);assert.equal((await reopened.list(folder.id)).length,2);
   console.log('Desktop file permissions, overwrite protection and persistence passed.');
  }finally{await fs.rm(tmp,{recursive:true,force:true})}
-})().catch(e=>{console.error(e);process.exitCode=1});
+});
 
 const {zoomCommand,installZoom}=require('../desktop/zoom.cjs');
 const key=(key,extra={})=>({type:'keyDown',control:true,key,...extra});

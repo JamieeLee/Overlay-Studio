@@ -21,7 +21,7 @@ async function discoverMarquee(ask=false){
   const match=remembered||(candidates.length===1?candidates[0]:null);
   if(!match){projectStatus(candidates.length?'Multiple marquees found. Choose the intended HTML.':'No existing marquee found. Create & save a marquee, or connect Twitch when ready.');return false}
   const prior=linkedHandle||rememberedHandle;let same=false;try{same=!!prior&&await match.isSameEntry(prior)}catch{}
-  await readSource(await match.getFile(),match);if(!same)setKnownPath("");await inferLinkedPath(match);return true;
+  if(!await readSource(await match.getFile(),match))return false;if(!same)setKnownPath("");await inferLinkedPath(match);return true;
  }catch(e){projectStatus('Folder search unavailable. Use Import existing marquee.');return false}
 }
 // Obtain browser permission while the pairing button's user gesture is still active.
