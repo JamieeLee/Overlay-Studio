@@ -474,7 +474,13 @@ app.whenReady().then(async()=>{
   check(layerNames().length===4,"Group paste failed");
   el("layersAll").click();el("layersGroup").click();
   el("showGroupTree").click();check(el("groupBranches").querySelectorAll("details details").length===2,"Group tree did not retain both branches");
-  el("closeTree").click();el("innerGroup").click();
+  const branches=el("groupBranches").querySelectorAll("details details");
+  branches[0].querySelector(".artTools button:last-child").click();
+  branches[1].querySelector(".artTools button:first-child").click();
+  check(!el("groupTree").open,"Nested move did not close");
+  el("showGroupTree").click();
+  check([...el("groupBranches").querySelectorAll("details details")].some(d=>d.querySelectorAll(".artTools").length===3),"Wrong branch after move");
+  el("closeTree").click();el("suiteUndo").click();layerNames()[0].click();el("innerGroup").click();
   check(layerNames().filter(n=>n.getAttribute("aria-pressed")==="true").length===2,"Inner group selection failed");
   el("outerGroup").click();check(layerNames().every(n=>n.getAttribute("aria-pressed")==="true"),"Outer group selection failed");
   el("layersUngroup").click();layerNames()[0].click();

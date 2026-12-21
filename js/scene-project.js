@@ -25,6 +25,51 @@ function createSceneProject(M){
   }
   return {items,find:ref=>ref&&map.get(key(ref.scene,ref.layer,ref.event))};
  }
+ // The paint stack stores parent paths from outermost to innermost.
+ // Reparent a leaf or a complete branch in one history operation.
+ const pathOf=l=>l.group?[l.group,...(l.parents||[])]:[];
+ function tree(layers){
+  const root={items:[],branches:new Map(),path:[]};
+  for(const l of [...layers].reverse()){
+   let branch=root;
+   for(const id of pathOf(l)){
+    if(!branch.branches.has(id))branch.branches.set(id,{items:[],branches:new Map(),path:[...branch.path,id]});
+    branch=branch.branches.get(id);branch.items.push(l);
+   }
+   branch.branches.set(l,{leaf:l});
+  }
+  return root;
+ }
+ function relocate(layers,branch,anchor,above){
+  const items=branch.leaf?[branch.leaf]:branch.items;
+  if(!layers.includes(anchor)||!items?.length||items.includes(anchor)||items.some(l=>l.locked||!layers.includes(l)))return null;
+  const target=pathOf(anchor),prefix=branch.leaf?null:branch.path;
+  if(prefix&&target.includes(prefix.at(-1)))return null;
+  const moving=layers.filter(l=>items.includes(l)),rest=layers.filter(l=>!items.includes(l));
+  const paths=moving.map(l=>target.concat(prefix?pathOf(l).slice(prefix.length-1):[]));
+  if(paths.some(path=>path.length>16||new Set(path).size!==path.length))return null;
+  rest.splice(rest.indexOf(anchor)+(above?1:0),0,...moving);
+  return ()=>{
+   moving.forEach((l,i)=>{
+    const [group,...parents]=paths[i];
+    if(group)l.group=group;else delete l.group;
+    if(parents.length)l.parents=parents;else delete l.parents;
+   });
+   layers.splice(0,layers.length,...rest);
+  };
+ }
+ function sourceFor(l,family,find){
+  const seen=new Set([l]);
+  let origin=find(l.inherit);
+  while(origin&&!seen.has(origin)&&origin.inherit?.keys.includes(family)){
+   seen.add(origin);origin=find(origin.inherit);
+  }
+  if(!origin||seen.has(origin)||family==="content"&&origin.type!==l.type)return null;
+  return origin;
+ }
+ function brokenLinks(graph,active){
+  return active.layers.filter(l=>l.inherit?.keys.some(k=>!sourceFor(l,k,graph.find)));
+ }
  function canLink(docs,target,source){
   const {find}=index(docs),seen=new Set([target]);
   for(let l=source;l;l=find(l.inherit)){
@@ -42,12 +87,8 @@ function createSceneProject(M){
    if(!l.inherit||only&&d!==only)continue;
    let missing=false;
    for(const family of l.inherit.keys){
-    const seen=new Set([l]);
-    let origin=find(l.inherit);
-    while(origin&&!seen.has(origin)&&origin.inherit?.keys.includes(family)){
-     seen.add(origin);origin=find(origin.inherit);
-    }
-    if(!origin||seen.has(origin)||family==="content"&&origin.type!==l.type){missing=true;continue}
+    const origin=sourceFor(l,family,find);
+    if(!origin){missing=true;continue}
     follow(l,origin,[family]);
    }
    if(missing)unresolved.push(l.name);
@@ -165,6 +206,6 @@ function createSceneProject(M){
   for(const l of links)if(l.inherit)lastResolved.set(l,new Map(l.inherit.keys.map(k=>[k,value(l,k)])));
   return missing;
  }
- return {projectPack,projectRead,cleanShelf,index,canLink,duplicate,synchronize,resolve,relink:layer=>lastResolved.delete(layer)};
+ return {projectPack,projectRead,cleanShelf,index,tree,relocate,brokenLinks,canLink,duplicate,synchronize,resolve,relink:layer=>lastResolved.delete(layer)};
 }
 if(typeof module!=="undefined"&&module.exports)module.exports=createSceneProject;

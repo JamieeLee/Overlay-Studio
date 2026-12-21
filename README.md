@@ -194,3 +194,7 @@ In Layer keyframes, Previous and Next jump between poses. The frame buttons step
 Use **Open design** or drop a classic 8-bit RGB .psd with raw or PackBits pixel layers. Studio reads RGB, optional transparency, offsets, names, opacity and supported blends. Folder visibility and position locks apply to children. Color profiles and folder names are omitted. Group blending can differ. Text layers, masks, smart objects, adjustment layers and unsupported blends require conversion in the source editor first. Keep your original PSD and save the Studio copy as HTML.
 
 For rehearsal, open **Layer keyframes → Preview range**. Scrub or step to a frame, choose **Set in**, move forward and choose **Set out**. Enable **Loop** and press **Play**. **Reset** restores the full range. Ranges are temporary per design and event. They leave exported timing and OBS playback unchanged.
+
+In **Layers → Arrange → Group tree**, drag a layer or a group title above or below another layer. It joins the destination parent. For keyboard use, choose **Move**, then the destination layer to place it above. Locked selections stay put. Undo restores membership and order together.
+
+If a shared source disappears, open **My assets** in the affected scene or event. Choose **Repair** for that layer, select a replacement and review the shared categories before applying. **Detach** keeps the current appearance locally.

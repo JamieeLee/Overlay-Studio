@@ -418,3 +418,23 @@ console.log("Frame-accurate stepping and pose storage passed at 24/25/30/50/60 f
 assert.deepEqual(M.previewRange({start:1/30,end:4},2),{start:1/30,end:2});
 assert.deepEqual(M.previewRange({start:2,end:3},1),{start:0,end:1});
 assert.deepEqual(M.previewRange(null,0),{start:0,end:0});
+{
+ const p=require("../js/scene-project.js")(M);
+ const layers=["a","b","c","d"].map((name,i)=>M.layer("text",{name,group:i<3?"A":"B",parents:i<2?["inner"]:[],visible:i!==1}));
+ const [a,b,c,d]=layers;
+ const inner=p.tree(layers).branches.get("A").branches.get("inner");
+ assert.equal(p.relocate(layers,inner,a,true),null);
+ b.locked=true;assert.equal(p.relocate(layers,inner,d,true),null);b.locked=false;
+ p.relocate(layers,inner,d,true)();
+ assert.deepEqual(layers,[c,d,a,b]);assert.equal(a.group,"B");assert.equal(b.visible,false);assert.deepEqual(a.parents,["inner"]);
+ p.relocate(layers,{leaf:b},c,false)();
+ assert.deepEqual(layers,[b,c,d,a]);assert.equal(b.group,"A");assert(!b.parents);
+ const scene=M.create("blank");scene.layers=layers;
+ const copy=p.duplicate(scene,true),link=copy.layers[0];
+ scene.layers.shift();
+ assert.deepEqual(p.brokenLinks(p.index([scene,copy]),copy),[link]);
+ link.inherit.layer=c.id;p.relink(link);
+ assert.deepEqual(p.brokenLinks(p.index([scene,copy]),copy),[]);
+ assert.deepEqual(p.resolve(copy,[scene,copy]),[]);
+ console.log("Nested branch reorder, hidden layers, lock rejection and link repair passed.");
+}

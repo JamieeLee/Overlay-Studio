@@ -17,6 +17,7 @@
 <nav id="workspaceNav" aria-label="Studio workspace"><button type="button" data-workspace="overlays">Design Studio</button><button type="button" id="openAlerts">Alerts &amp; Ads</button><button id="openPreferences" type="button" class="alt">Settings</button><button type="button" data-workspace="connect" hidden>Ad setup</button><button type="button" id="suiteAddToOBS" class="alt" hidden>Add to OBS</button></nav></div>
 <dialog id="groupTree" class="studioSheet" aria-labelledby="groupTreeTitle">
  <div class="suiteDockTitle"><h2 id="groupTreeTitle">Layer groups</h2><button type="button" id="closeTree" class="alt">Close</button></div>
+ <p id="treeHint" role="status">Drag a layer or group onto a layer to join its parent. Or choose Move, then choose a destination.</p>
  <div id="groupBranches"></div>
 </dialog>
 <dialog id="retouch" class="studioSheet" aria-labelledby="retouchTitle">
@@ -35,7 +36,8 @@
 </dialog>
 <dialog id="assetShelf" class="studioSheet" aria-labelledby="assetTitle">
  <div class="suiteDockTitle"><h2 id="assetTitle">My assets</h2><button type="button" class="alt" id="closeShelf">Close</button></div>
- <details><summary>Share across scenes and alerts</summary>
+ <div id="repairLinks" class="artTools" hidden></div>
+ <details id="sharingDetails"><summary>Share across scenes and alerts</summary>
  <label>Source<select id="sharedSource"></select></label><div class="actions" id="sharedFields"></div><p id="linkHint"></p>
  <div class="actions"><button type="button" id="linkCopy">Insert linked copy</button><button type="button" id="linkApply">Link selected</button><button type="button" id="linkRemove">Detach</button></div></details>
  <p>Save selected layers here to reuse them on this computer. Assets keep their animations. Deleting a saved asset leaves inserted copies alone.</p>

@@ -1140,20 +1140,51 @@
  el("closeTree").onclick=()=>el("groupTree").close();
  el("showGroupTree").onclick=()=>{
   const root=el("groupBranches");root.replaceChildren();
-  const tree={items:[],branches:new Map()};
-  for(const l of [...doc.layers].reverse()){
-   let branch=tree;
-   for(const id of l.group?[l.group,...(l.parents||[])]:[]){
-    if(!branch.branches.has(id))branch.branches.set(id,{items:[],branches:new Map()});
-    branch=branch.branches.get(id);branch.items.push(l);
+  const tree=project.tree(doc.layers),hint=el("treeHint");
+  let pending=null;
+  hint.textContent="Drop above or below a layer to join its parent. Or choose Move, then choose a destination.";
+  function destination(child,above){
+   const apply=pending&&project.relocate(doc.layers,pending,child.leaf,above);
+   if(!apply){hint.textContent="Choose another destination outside the moving group.";return}
+   const moving=pending.leaf?[pending.leaf]:pending.items.slice().reverse();
+   el("groupTree").close();
+   change(()=>{apply();selected=moving[0].id;extras=new Set(moving.slice(1).map(l=>l.id));selectedPart=""},"Layer order and group updated.");
+  }
+  function movable(child,handle,host){
+   const move=button("Move","alt",()=>{
+    pending=child;hint.textContent="Choose a layer to place this selection above, or close to cancel.";
+   },"Move "+handle.textContent);
+   move.disabled=busy||(child.leaf?[child.leaf]:child.items).some(l=>l.locked);
+   host.append(move);
+   handle.draggable=!move.disabled;
+   handle.ondragstart=e=>{
+    pending=child;e.dataTransfer.setData("application/x-studio-branch","move");e.dataTransfer.effectAllowed="move";
+   };
+   handle.ondragend=()=>{pending=null};
+   if(child.leaf){
+    handle.ondragover=e=>{
+     if(!pending)return;
+     e.preventDefault();const r=handle.getBoundingClientRect();
+     handle.dataset.edge=e.clientY<r.top+r.height/2?"above":"below";
+    };
+    handle.ondragleave=()=>delete handle.dataset.edge;
+    handle.ondrop=e=>{
+     if(!pending)return;
+     e.preventDefault();e.stopPropagation();
+     const r=handle.getBoundingClientRect();delete handle.dataset.edge;destination(child,e.clientY<r.top+r.height/2);
+    };
    }
-   branch.branches.set(l,{leaf:l});
   }
   function populate(host,branch){
    for(const child of branch.branches.values()){
     if(child.leaf){
      const item=child.leaf;
-     host.append(button(item.name,"alt",()=>{el("groupTree").close();select(item.id)},item.name));
+     const row=document.createElement("div");row.className="artTools";
+     const handle=button(item.name,"alt",()=>{
+      if(pending)return destination(child,true);
+      el("groupTree").close();select(item.id);
+     },item.name);
+     row.append(handle);movable(child,handle,row);host.append(row);
      continue;
     }
     const panel=document.createElement("details"),title=document.createElement("summary");
@@ -1161,7 +1192,7 @@
     panel.open=true;panel.append(title,button("Select group","alt",()=>{
      el("groupTree").close();chooseLayers(child.items.slice().reverse());
     }));
-    populate(panel,child);host.append(panel);
+    movable(child,title,panel);populate(panel,child);host.append(panel);
    }
   }
   populate(root,tree);el("groupTree").showModal();
@@ -2092,12 +2123,20 @@
  let available=[];
  function showLinks(){
   const target=current();
-  const graph=project.index(documents());
+  const docs=documents(),graph=project.index(docs);
+  const broken=project.brokenLinks(graph,doc),repairs=el("repairLinks");
+  repairs.hidden=!broken.length;
+  repairs.replaceChildren(...broken.map(item=>button("Repair "+item.name,"alt",()=>{
+   select(item.id);showLinks();el("sharingDetails").open=true;linksMenu.focus();
+  })));
+  const repair=broken.includes(target);
   available=graph.items.filter(({l})=>l!==target);
   linksMenu.replaceChildren(...available.map(({d,l,event},i)=>new Option(d.name+" / "+(event?event+" / ":"")+l.name,i)));
   const link=target?.inherit;
   const match=available.findIndex(({l})=>l===graph.find(link));
-  if(match>=0)linksMenu.selectedIndex=match;
+  if(repair){
+   linksMenu.prepend(new Option("Choose replacement…",""));linksMenu.selectedIndex=0;
+  }else if(match>=0)linksMenu.selectedIndex=match;
   families.replaceChildren();
   for(const k of Object.keys(M.families)){
    const label=document.createElement("label"),box=document.createElement("input");
@@ -2107,10 +2146,11 @@
   el("linkApply").disabled=!target||!available.length;
   el("linkRemove").disabled=!link;
   el("linkCopy").disabled=!available.length||doc.layers.length>=100;
-  el("linkHint").textContent=link&&match<0?"Source unavailable. Keeping the last appearance.":"Edit a linked property to make that category local. Position and size stay local.";
+  el("linkApply").textContent=repair?"Repair link":"Link selected";
+  el("linkHint").textContent=repair?"Source unavailable. Keeping the last appearance.":"Edit a linked property to make that category local. Position and size stay local.";
  }
  function connectLayer(copy){
-  const source=available[Number(linksMenu.value)],keys=[...families.querySelectorAll("input:checked")].map(b=>b.value);
+  const source=linksMenu.value===""?null:available[Number(linksMenu.value)],keys=[...families.querySelectorAll("input:checked")].map(b=>b.value);
   if(!source||!keys.length){assetNote.textContent="Select a source and properties to share.";return}
   const {d,l}=source;
   if(!copy&&keys.includes("content")&&current()?.type!==l.type){assetNote.textContent="Content needs matching layer types.";return}

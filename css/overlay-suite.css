@@ -604,3 +604,7 @@ html body :is(button,a.action):not(.inlineLink):not(:disabled):not([aria-disable
 #timerDuration{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #timerTools :is(input,select){width:100%;min-width:0;box-sizing:border-box}
 #timerTools label{min-width:0}
+#groupBranches [draggable=true]{cursor:grab}
+#groupBranches [data-edge=above]{box-shadow:0 -2px #85f1d6}
+#groupBranches [data-edge=below]{box-shadow:0 2px #85f1d6}
+#groupBranches .artTools button:first-child{flex:1;text-align:left}
