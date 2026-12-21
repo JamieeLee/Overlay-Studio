@@ -60,10 +60,8 @@ const StudioORA=(()=>{
    check(Number.isFinite(v),"invalid "+key);return v;
   };
   const width=num(root,"w"),height=num(root,"h");
-  const doc=M.normalize({...M.create("blank"),name:file.name.replace(/\.ora$/i,""),width,height,output:{width,height}});
-  check(width===doc.width&&height===doc.height&&doc.output.width===width&&doc.output.height===height,"unsupported canvas dimensions");
-  const warnings=new Set(),layers=[];
-  let pixels=0,encoded=0,nodes=0;
+  const stack=studioLayerImport(file,M,width,height),{warnings}=stack;
+  let nodes=0;
   async function visit(node,groups,x,y,visible,locked){
    check(++nodes<=512&&groups.length<=16,"too many nodes or nested groups");
    const attr=k=>(node.getAttribute(k)||"").trim();
@@ -84,32 +82,21 @@ const StudioORA=(()=>{
     return;
    }
    check(node.tagName==="layer"&&!node.children.length,"unsupported element or mask in "+name);
-   check(layers.length<100&&Math.abs(x)<=7680&&Math.abs(y)<=7680,"layer count or offset outside editor limits");
    const blend=op==="svg:src-over"?"normal":op.replace(/^svg:/,"");
    check(M.layer("image",{blend}).blend===blend,"unsupported blend in "+name);
    check(!["true","1"].includes(attr("alpha-preserve")),"alpha lock unsupported");
    const png=await get(attr("src"),M.imageBytes);
    check(png.length>=33&&[137,80,78,71,13,10,26,10].every((b,i)=>png[i]===b)&&decode(png.subarray(12,16))==="IHDR","expected PNG layer");
    const view=new DataView(png.buffer,png.byteOffset,png.length),w=view.getUint32(16),h=view.getUint32(20);
-   check(w>=8&&h>=8&&w<=7680&&h<=7680&&(pixels+=w*h)<=128*1024*1024,"unsupported layer dimensions or total pixel count");
-   check((encoded+=Math.ceil(png.length/3)*4+22)<=M.projectBytes,"embedded layers exceed project budget");
+   stack.reserve(w,h);
    const blob=new Blob([png],{type:"image/png"});
    const bitmap=await createImageBitmap(blob);
    bitmap.close();
-   const source=await new Promise((resolve,reject)=>{
-    const reader=new FileReader();
-    reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);
-   });
-   const layer=M.layer("image",{name,x,y,w,h,source,visible,locked,opacity,blend,radius:0,imageFit:"fill",group:groups[0],parents:groups.slice(1)});
-   check(layer.source===source,"unsupported image");
-   if(layer.name!==name)warnings.add("Long layer names are shortened.");
-   layers.push(layer);
+   await stack.add({name,x,y,w,h,visible,locked,opacity,blend},blob,groups);
   }
   await visit(root.firstElementChild,[],0,0,true,false);
-  check(layers.length,"empty stack");
-  doc.layers=layers.reverse();
-  warnings.add("PNG layers remain separate. Embedded text stays rasterized. Studio saves editable HTML, without original application metadata.");
-  return {doc,warnings:[...warnings]};
+  stack.doc.layers.reverse();
+  return stack.finish();
  }
  return {read,archive};
 })();

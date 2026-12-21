@@ -168,6 +168,10 @@ function createOverlayModel(){
  // Integral ticks cover millisecond input, 24/25/30/50/60 and 1001-based rates.
  const ticks=120000;
  const poseTime=t=>Math.round(clamp(t,0,60,0)*ticks)/ticks;
+ function previewRange(range,duration){
+  const total=poseTime(duration),start=poseTime(range?.start),end=Math.min(total,poseTime(range?.end??total));
+  return start<end?{start,end}:{start:0,end:total};
+ }
  function stepFrame(time,rate,delta,end){
   const period=ticks/([24,25,30,50,60].includes(rate)?rate:30);
   const position=Math.round(poseTime(time)*ticks)/period;
@@ -381,7 +385,7 @@ function createOverlayModel(){
  function move(doc,id,delta){const i=doc.layers.findIndex(l=>l.id===id),j=i+delta;if(i<0||j<0||j>=doc.layers.length)return false;const [l]=doc.layers.splice(i,1);doc.layers.splice(j,0,l);return true}
  function encode(doc){return JSON.stringify(normalize(doc)).replace(/</g,"\\u003c")}
  function decode(html){const m=html.match(/<script type="application\/json" id="twitch-overlay-project">([\s\S]*?)<\/script>/);if(!m)return null;try{return normalize(JSON.parse(m[1]))}catch{return null}}
- return {poseTime,stepFrame,families,titleStack,imageBytes,videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
+ return {poseTime,previewRange,stepFrame,families,titleStack,imageBytes,videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
 }
 const OverlayModel=createOverlayModel();
 if(typeof module!=="undefined"&&module.exports)module.exports=OverlayModel;

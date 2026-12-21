@@ -660,17 +660,17 @@
  }
  async function importFile(file,openedId=null){
   if(!file||busy||drag||pan)return;
-  if(/\.(svg|ora)$/i.test(file.name)){
-   const ora=/\.ora$/i.test(file.name);
-   if(!ora&&file.size>smallLimit)return note("Editable SVG is limited to 2 MiB. Use Import media for a flattened still.");
+  if(/\.(svg|ora|psd)$/i.test(file.name)){
+   const ora=/\.ora$/i.test(file.name),psd=/\.psd$/i.test(file.name);
+   if(!ora&&!psd&&file.size>smallLimit)return note("Editable SVG is limited to 2 MiB. Use Import media for a flattened still.");
    busy=true;actions();
    try{
-    const {doc:art,warnings}=ora?await StudioORA.read(file,M):readStudioSVG(await file.text(),file.name,M);
+    const {doc:art,warnings}=ora?await StudioORA.read(file,M):psd?await StudioPSD.read(file,M):readStudioSVG(await file.text(),file.name,M);
     if(new Blob([exportVisualOverlay(art)]).size>limit)throw Error("Imported layers exceed the visual HTML budget.");
     if(warnings.length&&!confirm(warnings.join("\n")+"\nOpen this editable conversion?"))return;
     if((notifications?other?.dirty:dirty())&&!confirm("Replace the unsaved design with these layers?"))return;
     busy=false;switchWorkspace("overlays");loadState(stateFor(art));
-    note("Opened "+art.layers.length+(ora?" OpenRaster":" SVG")+" layers. Save as editable HTML to keep changes.");
+    note("Opened "+art.layers.length+(ora?" OpenRaster":psd?" PSD":" SVG")+" layers. Save as editable HTML to keep changes.");
    }catch(error){note(error.message)}finally{busy=false;actions()}
    return;
   }
@@ -1086,7 +1086,7 @@
   if(isMessage()||space.hidden||!e.dataTransfer.files.length)return;
   e.preventDefault();well.classList.remove("suiteFileHover");
   const files=Array.from(e.dataTransfer.files);
-  if(files.some(f=>/\.(html?|ora)$/i.test(f.name))){
+  if(files.some(f=>/\.(html?|ora|psd)$/i.test(f.name))){
    if(files.length!==1)return note("Drop one project separately from media.");
    return importFile(files[0]);
   }
@@ -2198,13 +2198,34 @@
   seekMotion(time);
   el("motionReadout").textContent=time.toFixed(4)+" s · "+Math.floor(time*previewRate.value+1e-7)+"f";
  };
+ // Rehearsal ranges belong to a view, never the published animation.
+ const workRanges=new Map();
+ const workKey=()=>doc.sourceId+"/"+(doc.alert?.type||"design");
+ function updateWorkRange(){
+  const slider=el("motionTime"),key=workKey(),duration=+slider.max;
+  const {start,end}=M.previewRange(workRanges.get(key),duration);
+  el("workTime").textContent=start||end<duration?start.toFixed(4)+"–"+end.toFixed(4)+" s":"Full";
+  return {start,end};
+ }
+ for(const id of ["workIn","workOut","workClear"])el(id).onclick=()=>{
+  pauseTrack();
+  const key=workKey(),t=M.poseTime(el("motionTime").value),range=updateWorkRange();
+  if(id==="workClear")workRanges.delete(key);
+  else{
+   if(id==="workIn")range.start=t;else range.end=t;
+   if(range.start>=range.end){el("workTime").textContent="Set in before out";return}
+   workRanges.set(key,range);
+  }
+  updateWorkRange();
+ };
  el("posePlay").onclick=()=>{
   if(playingTrack)return pauseTrack();
-  const slider=el("motionTime"),end=Number(slider.max);if(!end||busy||drag)return;
-  const start=Number(slider.value)>=end?0:Number(slider.value);
+  const slider=el("motionTime"),{start:low,end}=updateWorkRange();if(!end||busy||drag||el("motionScrub").hidden)return;
+  const start=+slider.value>=end||+slider.value<low?low:+slider.value;
   seekMotion(start);const epoch=performance.now();el("posePlay").textContent="Pause";
   function play(now){
-   const t=Math.min(end,start+Math.max(0,now-epoch)/1000);
+   const elapsed=start+Math.max(0,now-epoch)/1000;
+   const t=el("workLoop").checked?low+(elapsed-low)%(end-low):Math.min(end,elapsed);
    seekMotion(t);frameInputs[0].value=M.poseTime(t);
    if(t<end)playingTrack=requestAnimationFrame(play);else pauseTrack();
   }
@@ -2335,7 +2356,7 @@
   }));
   for(const b of el("posePresets").children)b.disabled=locked;
   el("motionScrub").hidden=locked||!duration;
-  el("motionTime").max=String(duration);
+  el("motionTime").max=String(duration);updateWorkRange();
   el("capturePose").disabled=locked||!l?.visible||!!extras.size;
   el("copyMotion").disabled=busy||!l||!!selectedPart||!!l?.marquee;
   el("pasteMotion").disabled=locked||!motionCopy||selection().some(item=>item.locked||item.marquee);

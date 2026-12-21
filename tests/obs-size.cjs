@@ -63,6 +63,12 @@ async function run(size,dir){
  drop=false;await send(1);assert.equal(frame.layers.at(-1).source,design.layers.at(-1).source);
  live.sent=true;live.revision=1;bytes=0;design.layers[0].x=321;
  await send(2);assert.equal(frame.layers[0].x,321);assert(bytes<100000);const editBytes=bytes;
+ if(size===10){
+  events.OverlayStudioLive({detail:{target:saved.sourceId,session:'test',stop:true}});
+  assert.equal(frame,saved);
+  live.media=null;live.revision=2;bytes=0;
+  await send(3);assert(bytes>1000000);assert.equal(frame.layers[0].source,design.layers[0].source);
+ }
  events.OverlayStudioLive({detail:{target:saved.sourceId,session:'test',stop:true}});assert.equal(frame,saved);
  if(size===5){
   await ctx.sendStudioEvent(deliver,'OverlayStudioPreview',{design},saved.sourceId);

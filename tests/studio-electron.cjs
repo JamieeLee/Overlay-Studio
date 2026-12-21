@@ -285,6 +285,12 @@ app.whenReady().then(async()=>{
   el("previewRate").value="60";el("framePrevious").click();
   check(Math.abs(+time.value-29/60)<.00001,"Frame step rounded to hundredths");
   el("frameNext").click();check(+time.value===.5,"Frame steps drifted");
+  el("workOut").click();el("framePrevious").click();el("workIn").click();
+  el("workLoop").checked=true;el("posePlay").click();
+  await new Promise(resolve=>setTimeout(resolve,90));
+  check(+time.value>=29/60-.00001&&+time.value<=.5&&el("posePlay").textContent==="Pause","Range loop escaped");
+  el("workLoop").checked=false;el("workClear").click();
+  check(el("workTime").textContent==="Full"&&el("posePlay").textContent==="Play","Reset preview range");
   el("suiteMotionStop").click();
   check(el("suiteCanvasSpace").children.length===1,"Preview was not removed");
   el("suiteMotionPreview").click();
@@ -809,6 +815,14 @@ app.whenReady().then(async()=>{
    window.studioDesktop.openArtwork=async()=>({name:ora.name,type:"image/openraster",bytes:new Uint8Array(await ora.arrayBuffer())});
    await window.overlaySuite.open();
    check(el("suiteLayers").textContent.includes("Backdrop"),"OpenRaster picker");
+   const psd=new File([Uint8Array.from(atob("${require('./psd-import.cjs').toString('base64')}"),c=>c.charCodeAt(0))],"Sample.psd");
+   const imported=await StudioPSD.read(psd,OverlayModel);
+   const reopened=OverlayModel.decode(exportVisualOverlay(imported.doc));
+   check(reopened.layers.length===2&&reopened.layers[1].x===40&&reopened.layers[1].y===30,"PSD layer placement");
+   const img=new Image();img.src=reopened.layers[1].source;await img.decode();
+   const verify=document.createElement("canvas").getContext("2d");verify.drawImage(img,0,0);
+   check(verify.getImageData(0,0,1,1).data.join(",")==="0,0,255,255","PSD channel order");
+   console.log("Editor geometry verified PSD layer positions and blue pixel after reopen");
    console.log("Editor geometry verified OpenRaster editable groups and HTML round trip");
    console.log("Editor geometry verified editable SVG import, conversion refusal, save and scoped commands");
   }

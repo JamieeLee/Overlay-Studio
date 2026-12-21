@@ -212,7 +212,7 @@ Use each ID with its matrix row above for implementation state, upstream module 
 | G09 | P1 | desktop/font-catalog.cjs | N font hints | Clean profile substitutions and licensing checks |
 | G10 | P2 | overlay-model paint | open | Shared gradient stop model with G08 |
 | T01 | P1 | overlay-model.frames, overlay-render | N timing | Independent channels and curve handles |
-| T02 | P1 | overlay-suite.seekMotion | N rate stepping | Video frame parity, work range and markers |
+| T02 | P1 | overlay-suite.seekMotion | W65 stepping, N range bounds | Video frame parity, range loop and markers |
 | T03 | P2 | scene-project.follow | N family overrides | Time remap after T01 |
 | T04 | P1 | overlay-render.timerLabel | W63 transparent countdown | B03 real clock across scene changes |
 | T05 | P1 | effects.tickerRemaining, designer | N repeat boundaries | B04 live interruption and shared edge geometry |
@@ -224,7 +224,7 @@ Use each ID with its matrix row above for implementation state, upstream module 
 | S03 | P2 | scene-project.cleanShelf | N shelf | Media catalog usage, relocation and proxies |
 | S04 | P1 | desktop/recovery.cjs | N interrupted rotation | Crash test, cleanup and recovery UI |
 | F01 | P1 | desktop/overlay-export.cjs | N overwrite protection | Decoder and alpha checks under native memory load |
-| F02 | P2 | open-raster | N archive checks | External fixture comparison and PSD conversion |
+| F02 | P2 | layer-import, open-raster, psd-import | W65 ORA, N PSD channels | PSD folder fixtures, masks, text and external comparison |
 | F03 | P2 | vector-import | W63 simple SVG | G04 geometry, transform support and writer |
 | F04 | P2 | no adapter | open | Lottie subset after T01 and G04 |
 | F05 | P2 | desktop/overlay-raster.cjs | W63 PNG | Check installed encoders and transparent clips |
@@ -235,3 +235,11 @@ Use each ID with its matrix row above for implementation state, upstream module 
 | R01 | P1 | desktop/update-channel.cjs, tests | W63 packaging | All physical gates, user testing, DEFCON and release approval |
 
 [Windows Nightly 64](https://github.com/JamieeLee/Overlay-Studio/actions/runs/50790382738) passed at 65192b8. F02 synthetic ORA editable group test and HTML round trip logged. B04 all cold sizes passed again and Electron resend assertion passed with mocked transport. No physical OBS or clean-install claim.
+
+[Windows Nightly 65](https://github.com/JamieeLee/Overlay-Studio/actions/runs/50791239580) passed at 91ff211. Logged selective import, linking, restore, ORA and seven cold sizes. Frame stepping is asserted in the Electron geometry flow.
+
+### Continuation after 65
+
+- F02 partial. C psd/src/file.rs, layer.rs, layer/tests.rs, compression.rs and tree.rs informed bounded record traversal, raw and PackBits decoding and folder delimiters. js/layer-import.js shares geometry, media budgets and composition conversion with ORA. tests/psd-import.cjs verifies a separately generated ImageMagick fixture, offsets, channel values, invalid runs and blends. Windows must verify the blue pixel survives editable HTML reopening. Next compare external nested folders, hidden branches, profiles and group isolation. Text, masks, adjustments, smart objects, ZIP channels, PSB and round-trip PSD writing remain unsupported.
+- T02 partial. C timeline time and E preview work area inform temporary scene/event ranges in overlay-suite and overlay-model.previewRange. Node covers bounds after duration changes. Verify frame stepping and looping from 29/60 to 30/60 in Electron. Next test video seek parity and add markers, multi-key operations and ripple. Published playback is independent.
+- B04 partial. tests/obs-size.cjs now also stops the 10 MiB session and resends media to recover a fresh draft. Physical OBS restart, cross-PC propagation and fresh restore remain unverified.

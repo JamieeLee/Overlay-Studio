@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Open supported RGB PSD artwork as separate pixel layers. In Layer keyframes, set an in point and an out point to rehearse a section on repeat without changing published playback.
 - Duplicate a scene independently or link it to an existing design. Import selected scenes from backups, optionally include My assets and check new backups for corruption. Step by one frame at 24, 25, 30, 50 or 60 fps in Layer keyframes.
 - Open layered OpenRaster (.ora) artwork with Open design. Review conversion warnings, then save as editable HTML. Use Resend during Live sync after OBS reloads, or choose a published source to refresh on the connected PC.
 - Optional Local recovery in Project folder keeps two recent visual drafts on this PC. Edit menu clipboard commands now route to layers on the canvas. Linked and layered marquee countdowns share playback timing.

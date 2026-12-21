@@ -415,3 +415,6 @@ for(const rate of [24,25,30,50,60]){
  assert.equal(pose[0].time,1/rate);
 }
 console.log("Frame-accurate stepping and pose storage passed at 24/25/30/50/60 fps.");
+assert.deepEqual(M.previewRange({start:1/30,end:4},2),{start:1/30,end:2});
+assert.deepEqual(M.previewRange({start:2,end:3},1),{start:0,end:1});
+assert.deepEqual(M.previewRange(null,0),{start:0,end:0});

@@ -177,7 +177,7 @@ Use **Project folder → Design scenes** to keep a second scene open alongside t
 
 **Open design** can convert simple SVG shapes and single text elements into editable layers. Complex SVG documents, including arbitrary paths or transforms, require **Import media** for a flattened copy. Preserve the original vector file.
 
-### OpenRaster and OBS recovery
+### Layered artwork and OBS recovery
 
 Open design accepts .ora files with PNG layers. Studio preserves positions, stacking order, supported blends, layer opacity and nested membership. Folder visibility and locks apply to children. Original folder names and editable text inside PNGs are unavailable. Unsupported masks, composite modes or group opacity stop conversion before replacement. Save the converted copy as HTML. Keep the original .ora file.
 
@@ -190,3 +190,7 @@ In **Project folder → Design scenes**, Duplicate scene creates an independent 
 Use **Portable project → Import scenes** to add independent copies without replacing your open work. Include My assets is optional for manual backups. Restoring those entries asks before merging into the local shelf. Backups written by this build include a corruption check. Earlier backups can still be read. Keep account settings, fonts and standalone linked ads separately.
 
 In Layer keyframes, Previous and Next jump between poses. The frame buttons step the preview at the selected rate. This preference does not change the exported frame rate.
+
+Use **Open design** or drop a classic 8-bit RGB .psd with raw or PackBits pixel layers. Studio reads RGB, optional transparency, offsets, names, opacity and supported blends. Folder visibility and position locks apply to children. Color profiles and folder names are omitted. Group blending can differ. Text layers, masks, smart objects, adjustment layers and unsupported blends require conversion in the source editor first. Keep your original PSD and save the Studio copy as HTML.
+
+For rehearsal, open **Layer keyframes → Preview range**. Scrub or step to a frame, choose **Set in**, move forward and choose **Set out**. Enable **Loop** and press **Play**. **Reset** restores the full range. Ranges are temporary per design and event. They leave exported timing and OBS playback unchanged.
