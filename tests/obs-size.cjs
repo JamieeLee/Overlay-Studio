@@ -76,3 +76,19 @@ if(require.main===module)(async()=>{
  try{for(const size of sizes)await run(size,dir)}
  finally{fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{
+ if(require.main!==module)return;
+ const choice={inputName:"Stream",file:"D:\\Shared\\Studio.html"};
+ let presses=0,active=false;
+ const remote=async(op,data)=>{
+  if(op==="GetInputList")return {inputs:[{inputName:"Stream"},{inputName:"Web"}]};
+  if(op==="GetInputSettings")return {inputSettings:data.inputName==="Web"?{url:"https://example.invalid/page.html"}:{is_local_file:true,local_file:choice.file}};
+  if(op==="PressInputPropertiesButton"){assert.equal(data.inputName,choice.inputName);presses++}
+  return {outputActive:active};
+ };
+ assert.deepEqual(Array.from(await ctx.visualInputs(remote),v=>({...v})),[choice]);
+ await ctx.refreshVisualInput(remote,choice);
+ await assert.rejects(ctx.refreshVisualInput(remote,{...choice,file:"C:\\Studio.html"}),/changed/);
+ active=true;await assert.rejects(ctx.refreshVisualInput(remote,choice),/unavailable/);
+ assert.equal(presses,1);
+})().catch(e=>{console.error(e);process.exitCode=1});

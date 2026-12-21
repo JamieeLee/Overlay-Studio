@@ -176,3 +176,9 @@ Use **Project folder → Design scenes** to keep a second scene open alongside t
 **Project folder → Portable project** backs up visual designs and the layered event collection as an experimental .osproj file. Keep paired ad files, custom HTML, installed fonts and shelf presets separately. Restore reviews target choices and font availability. Reconnect Twitch and verify OBS mappings. Save browser-source HTML for each scene separately.
 
 **Open design** can convert simple SVG shapes and single text elements into editable layers. Complex SVG documents, including arbitrary paths or transforms, require **Import media** for a flattened copy. Preserve the original vector file.
+
+### OpenRaster and OBS recovery
+
+Open design accepts .ora files with PNG layers. Studio preserves positions, stacking order, supported blends, layer opacity and nested membership. Folder visibility and locks apply to children. Original folder names and editable text inside PNGs are unavailable. Unsupported masks, composite modes or group opacity stop conversion before replacement. Save the converted copy as HTML. Keep the original .ora file.
+
+If a source reloads during Live sync or Endless, use **Resend** to include all media in the next preview. To reload a published file on either PC, wait for file sync, then use **OBS preview settings → Refresh published source → List OBS files**. Check the full path on that machine before refreshing. This action is disabled while streaming or recording.

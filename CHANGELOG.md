@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Open layered OpenRaster (.ora) artwork with Open design. Review conversion warnings, then save as editable HTML. Use Resend during Live sync after OBS reloads, or choose a published source to refresh on the connected PC.
 - Optional Local recovery in Project folder keeps two recent visual drafts on this PC. Edit menu clipboard commands now route to layers on the canvas. Linked and layered marquee countdowns share playback timing.
 - Large visual drafts now stream to updated OBS sources in pieces. Live edits reuse unchanged media. Local Add to OBS can create a saved browser source or refresh an exact match. Visual HTML supports up to 128 MiB.
 

@@ -138,3 +138,23 @@ async function installVisualSource(request,file,output){
   inputSettings:{is_local_file:true,local_file:file,width:output.width,height:output.height,shutdown:false}});
  return "Added "+inputName+" to "+sceneName;
 }
+
+// Resolve on the OBS host. Never infer a remote folder from the editor's filesystem.
+async function visualInputs(request){
+ const {inputs}=await request("GetInputList",{inputKind:"browser_source"});
+ const rows=[];
+ for(const {inputName} of inputs){
+  const {inputSettings:s}=await request("GetInputSettings",{inputName});
+  const file=s.is_local_file?s.local_file:/^file:\/\//i.test(s.url||"")?s.url:"";
+  if(file&&/\.html?$/i.test(file))rows.push({inputName,file});
+ }
+ return rows;
+}
+async function refreshVisualInput(request,choice){
+ for(const op of ["GetStreamStatus","GetRecordStatus"])
+  if((await request(op)).outputActive!==false)throw Error("Refresh is unavailable while streaming or recording.");
+ const rows=await visualInputs(request);
+ if(!rows.some(r=>r.inputName===choice.inputName&&r.file===choice.file))
+  throw Error("Source changed. List OBS sources again.");
+ await request("PressInputPropertiesButton",{inputName:choice.inputName,propertyName:"refreshnocache"});
+}

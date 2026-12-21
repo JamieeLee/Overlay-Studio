@@ -525,6 +525,8 @@ app.whenReady().then(async()=>{
    el("designSyncToggle").click();await new Promise(r=>setTimeout(r,450));
    const movieLayer=packets[0]?.data.design?.layers.find(l=>l.type==="video");
    check(movieLayer?.savedMedia&&!movieLayer.source,"Live sync retransmitted saved clip");
+   el("designResend").click();await new Promise(r=>setTimeout(r,400));
+   check(packets.at(-1).data.design.layers.find(l=>l.type==="video").source===video.src,"Full resend omitted saved media");
    el("designSyncStop").click();await new Promise(r=>setTimeout(r,200));
    lockTop();el("suiteProjectOBS").click();await new Promise(r=>setTimeout(r,250));
    const last=packets.at(-1);
@@ -780,6 +782,23 @@ app.whenReady().then(async()=>{
    viewport.focus();press("F2");const input=el("suiteLayers").querySelector("input");
    check(input&&document.activeElement===input,"Rename shortcut");
    press("Escape");check(!el("suiteLayers").querySelector("input"),"Rename cancel");
+   const oraFile=data=>new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],"Layers.ora");
+   const ora=oraFile("${require('./open-raster.cjs')()}");
+   const stack=await StudioORA.read(ora,OverlayModel);
+   const restored=OverlayModel.decode(exportVisualOverlay(stack.doc));
+   const [base,line,title]=restored.layers;
+   check(base.name==="Backdrop"&&base.visible&&title.name==="Title"&&!line.visible&&!title.visible,"OpenRaster ordering or visibility");
+   check(title.x===-12&&title.y===34&&title.opacity===43&&title.locked&&title.w===32&&title.h===16,"OpenRaster placement");
+   check(line.group===title.group&&title.parents.length===1&&title.parents[0]===line.parents[0],"OpenRaster nesting");
+   for(const data of ["${require('./open-raster.cjs')('mask')}","${require('./open-raster.cjs')('depth')}"]){
+    let rejected=false;
+    try{await StudioORA.read(oraFile(data),OverlayModel)}catch{rejected=true}
+    check(rejected,"OpenRaster unsupported feature not reported");
+   }
+   window.studioDesktop.openArtwork=async()=>({name:ora.name,type:"image/openraster",bytes:new Uint8Array(await ora.arrayBuffer())});
+   await window.overlaySuite.open();
+   check(el("suiteLayers").textContent.includes("Backdrop"),"OpenRaster picker");
+   console.log("Editor geometry verified OpenRaster editable groups and HTML round trip");
    console.log("Editor geometry verified editable SVG import, conversion refusal, save and scoped commands");
   }
   return [files[0],files[2],exportVisualOverlay(sampleDoc),combined,mediaHtml,glowProof,fireProof,titleProof,clockProof];

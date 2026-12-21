@@ -660,15 +660,17 @@
  }
  async function importFile(file,openedId=null){
   if(!file||busy||drag||pan)return;
-  if(/\.svg$/i.test(file.name)){
-   if(file.size>smallLimit)return note("Editable SVG is limited to 2 MiB. Use Import media for a flattened still.");
+  if(/\.(svg|ora)$/i.test(file.name)){
+   const ora=/\.ora$/i.test(file.name);
+   if(!ora&&file.size>smallLimit)return note("Editable SVG is limited to 2 MiB. Use Import media for a flattened still.");
    busy=true;actions();
    try{
-    const {doc:art,warnings}=readStudioSVG(await file.text(),file.name,M);
+    const {doc:art,warnings}=ora?await StudioORA.read(file,M):readStudioSVG(await file.text(),file.name,M);
+    if(new Blob([exportVisualOverlay(art)]).size>limit)throw Error("Imported layers exceed the visual HTML budget.");
     if(warnings.length&&!confirm(warnings.join("\n")+"\nOpen this editable conversion?"))return;
     if((notifications?other?.dirty:dirty())&&!confirm("Replace the unsaved design with these layers?"))return;
     busy=false;switchWorkspace("overlays");loadState(stateFor(art));
-    note("Opened "+art.layers.length+" SVG layers. Save as editable HTML to keep changes.");
+    note("Opened "+art.layers.length+(ora?" OpenRaster":" SVG")+" layers. Save as editable HTML to keep changes.");
    }catch(error){note(error.message)}finally{busy=false;actions()}
    return;
   }
@@ -1084,8 +1086,8 @@
   if(isMessage()||space.hidden||!e.dataTransfer.files.length)return;
   e.preventDefault();well.classList.remove("suiteFileHover");
   const files=Array.from(e.dataTransfer.files);
-  if(files.some(f=>/\.html?$/i.test(f.name))){
-   if(files.length!==1)return note("Drop one HTML project separately from media.");
+  if(files.some(f=>/\.(html?|ora)$/i.test(f.name))){
+   if(files.length!==1)return note("Drop one project separately from media.");
    return importFile(files[0]);
   }
   const r=stage.getBoundingClientRect();
@@ -2307,7 +2309,7 @@
  function stopDesign(){
   const s=liveDesign;if(!s)return;
   s.cancelled=true;liveDesign=null;clearInterval(s.timer);
-  syncStop.hidden=true;
+  el("designResend").hidden=syncStop.hidden=true;
   syncButton.textContent="Live sync";syncButton.title="Send edits continuously to OBS";
   el("designEndless").title="Keep the current version on screen";
   syncButton.setAttribute("aria-pressed","false");
@@ -2326,6 +2328,39 @@
   el("designEndless").setAttribute("aria-pressed","true");
   syncButton.title=s.sync?"Pause edits and keep the current OBS preview":"Resume live edits in OBS";
  }
+ let hostSources=[],listedHost="";
+ const endpoint=()=>val("host")+":"+val("port");
+ const sourceList=el("publishedSources"),refreshSelected=el("refreshPublished");
+ el("listPublished").onclick=async()=>{
+  const host=endpoint();
+  refreshSelected.disabled=true;sourceList.replaceChildren();hostSources=[];
+  try{
+   const rows=await enqueueOBS(()=>withOBSRequests(visualInputs));
+   if(host!==endpoint())throw Error("Connection changed. List sources again.");
+   listedHost=host;hostSources=rows;
+   for(const row of rows)sourceList.add(new Option(row.inputName+" — "+row.file));
+   refreshSelected.disabled=!rows.length;
+   result.textContent=rows.length?"Select the file on the OBS machine after it has synchronized.":"No local HTML browser sources on this OBS host.";
+  }catch(e){result.textContent=e.message}
+ };
+ refreshSelected.onclick=async()=>{
+  const choice=hostSources[sourceList.selectedIndex],host=listedHost;
+  if(!choice)return;
+  refreshSelected.disabled=true;
+  try{
+   await enqueueOBS(()=>{
+    if(host!==endpoint())throw Error("Connection changed. List sources again.");
+    return withOBSRequests(request=>refreshVisualInput(request,choice));
+   });
+   result.textContent="OBS accepted refresh for "+choice.inputName+". Check the preview.";
+  }catch(e){result.textContent=e.message}finally{refreshSelected.disabled=false}
+ };
+ el("designResend").onclick=()=>{
+  if(!liveDesign)return;
+  liveDesign.resend=true;
+  note("Resending the full preview, including saved media…");
+  tickDesign(liveDesign);
+ };
  syncStop.onclick=stopDesign;
  syncButton.onclick=()=>{
   if(!liveDesign)return quickTest("sync");
@@ -2343,10 +2378,12 @@
   if(s!==liveDesign||s.pending||Date.now()<s.retry)return;
   if(mode!=="visual"||notifications||doc.sourceId!==s.source||activeWorkspace!=="overlays"){stopDesign();return}
   const state=s.sync?M.snapshot(previewDoc()):s.held;
-  const changed=!s.sent||!M.sameSnapshot(s.sent,state);
+  const resend=s.resend;
+  const changed=resend||!s.sent||!M.sameSnapshot(s.sent,state);
   if(!changed&&!s.retry&&Date.now()-s.last<5000)return;
   s.pending=true;
   try{
+   if(resend||s.retry){s.media=null;s.saved.clear();s.resend=false}
    const packet={session:s.id};
    if(changed||s.retry||Date.now()-s.full>=(s.media?.size?120000:15000)){
     const draft=M.restore(state);
@@ -2362,7 +2399,7 @@
    if(s!==liveDesign)return;
    if(!s.sent)localStorage.setItem(targetKey(),s.target===s.source?"matching":"receiver");
    if(packet.design){s.full=Date.now();s.revision=packet.revision}
-   if(!s.sent||s.retry)note((s.retry?"OBS connection restored. ":"")+(s.sync?"Live edits sent. ":"Endless preview sent. ")+"Check the selected browser source for visibility.");
+   if(resend||!s.sent||s.retry)note((s.retry?"OBS connection restored. ":"")+(s.sync?"Live edits sent. ":"Endless preview sent. ")+"Check the selected browser source for visibility.");
    // A request started before Pause must not replace the pose frozen by the user.
    s.sent=state;s.last=Date.now();s.retry=0;syncLabel(s);
   }catch(e){
@@ -2377,7 +2414,7 @@
    if(original.sourceId===target)for(const l of original.layers)if(l.source)saved.set(l.id,l.source);
   }
   const s=liveDesign={target,source:doc.sourceId,id:crypto.randomUUID(),saved,sync:choice.value==="sync",held:M.snapshot(doc),retry:0,revision:0};
-  if(testSheet.open)testSheet.close();el("designSettings").disabled=true;syncButton.hidden=syncStop.hidden=false;el("suiteProjectOBS").hidden=true;
+  if(testSheet.open)testSheet.close();el("designSettings").disabled=true;syncButton.hidden=el("designResend").hidden=syncStop.hidden=false;el("suiteProjectOBS").hidden=true;
   syncLabel(s);s.timer=setInterval(()=>tickDesign(s),160);tickDesign(s);
  }
  let receiverFile=null;
