@@ -1,0 +1,2 @@
+# Vendored distribution must retain its exact upstream bytes on Windows.
+js/vendor/ag-psd.js -text
