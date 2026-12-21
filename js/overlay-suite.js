@@ -1356,7 +1356,7 @@
   const restored=doc.layers.find(l=>!previous.layers.some(old=>old.id===l.id));
   if(restored||!current()){selected=restored?.id||null;selectedPart=""}
   if(doc.alert)waitingForViewer=false;
-  paint("History restored.");queueRecovery();
+  paint("History restored.");if(el("keyframeEditor").open)loadPoseAt(+el("motionTime").value);queueRecovery();
  }
  // Linked messages keep only style snapshots. Never put file handles or tickets in history.
  const messageState=()=>({design:config(),material:messageMaterial()});
@@ -2008,13 +2008,14 @@
   },"Insert "+token));
   if(["remaining","duration"].includes(token))el("eventFields").lastElementChild.dataset.countdown="true";
  }
- el("animateLayer").onclick=()=>{
-  if(!current())return;
-  select(current().id);window.overlaySuite.showTab("properties");
-  el("suitePropertyPage").value="motion";paintPropertyGroup();
-  el("keyframeEditor").open=true;
-  el("keyframeEditor").scrollIntoView({block:"nearest"});
- };
+ function openTimeline(){
+  if(busy||!doc.layers.length)return;
+  if(toolState.drawing)cancelDrawing();
+  el("keyframeEditor").open=true;el("animateLayer").setAttribute("aria-expanded","true");
+  paintFrames(current());fit();
+ }
+ el("animateLayer").onclick=openTimeline;
+ el("openTimeline").onclick=openTimeline;
  let projectFolder=null;
  try{projectFolder=JSON.parse(localStorage.getItem("studio.designFolder")||"null")}catch{}
  const folders=el("projectFolderDialog"),folderList=el("folderItems");
@@ -2276,9 +2277,10 @@
  el("folderReset").onclick=()=>{projectFolder=null;localStorage.removeItem("studio.designFolder");void showFolder()};
 
  const frameInputs=[...document.querySelectorAll("[data-frame]")];
- let frameLayer=null,playingTrack=0;
+ let frameLayer=null,playingTrack=0,contentDuration=0;
  function pauseTrack(){
-  cancelAnimationFrame(playingTrack);playingTrack=0;el("posePlay").textContent="Play";
+  const wasPlaying=!!playingTrack;cancelAnimationFrame(playingTrack);playingTrack=0;el("posePlay").textContent="Play";
+  if(wasPlaying)loadPoseAt(+el("motionTime").value);
  }
  for(const b of el("posePresets").children)b.onclick=()=>{
   const l=current();if(!l||busy||l.locked||selectedPart)return;
@@ -2306,9 +2308,7 @@
   pauseTrack();
   const slider=el("motionTime");
   const time=M.stepFrame(+slider.value,+previewRate.value,delta,+slider.max);
-  const pose=current()?.motion.frames.find(f=>f.time===time);
-  if(pose)loadFrame(pose);else frameInputs[0].value=time;
-  seekMotion(time);
+  loadPoseAt(time);seekMotion(time);
   el("motionReadout").textContent=time.toFixed(4)+" s · "+Math.floor(time*previewRate.value+1e-7)+"f";
  };
  // Rehearsal ranges belong to a view, never the published animation.
@@ -2317,8 +2317,9 @@
  const timelineKey=l=>project.layerKey(doc.sourceId,l?.id||"",doc.alert?.type);
  function updateWorkRange(){
   const slider=el("motionTime"),key=workKey(),duration=+slider.max;
-  const {start,end}=M.previewRange(workRanges.get(key),duration);
-  el("workTime").textContent=start||end<duration?start.toFixed(4)+"–"+end.toFixed(4)+" s":"Full";
+  const stored=workRanges.get(key),fullEnd=Math.min(duration,contentDuration||duration);
+  const {start,end}=stored&&stored.start<stored.end&&stored.end<=duration?M.previewRange(stored,duration):{start:0,end:fullEnd};
+  el("workTime").textContent=stored&&(start||end!==fullEnd)?start.toFixed(4)+"–"+end.toFixed(4)+" s":"Full";
   return {start,end};
  }
  for(const id of ["workIn","workOut","workClear"])el(id).onclick=()=>{
@@ -2336,7 +2337,7 @@
   if(playingTrack)return pauseTrack();
   const slider=el("motionTime"),{start:low,end}=updateWorkRange();if(!end||busy||drag||el("motionScrub").hidden)return;
   const start=+slider.value>=end||+slider.value<low?low:+slider.value;
-  seekMotion(start);const epoch=performance.now();el("posePlay").textContent="Pause";
+  loadPoseAt(start);seekMotion(start);const epoch=performance.now();el("posePlay").textContent="Pause";
   function play(now){
    const elapsed=start+Math.max(0,now-epoch)/1000;
    const t=el("workLoop").checked?low+(elapsed-low)%(end-low):Math.min(end,elapsed);
@@ -2349,37 +2350,54 @@
   el("poseEase").value=f?.ease||"";
   for(const input of frameInputs)input.value=f?.[input.dataset.frame]??input.defaultValue;
  }
- // The timeline and the inspector edit the same keyframes. Times stay in seconds.
+ function loadPoseAt(time){
+  const l=current();
+  loadFrame(StudioTimeline.sample(l?.motion,time));
+  updateTimelineStatus(time);
+ }
+ function updateTimelineStatus(time){
+  const l=current(),existing=l?.motion.frames.some(f=>f.time===M.poseTime(time));
+  el("timelineSelected").textContent=l?l.name+(l.locked?" · locked":""):"Select a layer";
+  el("timelineStatus").textContent=!l?"Choose a layer track to edit its poses.":l.locked?"Layer locked · playback is still available.":existing?"Keyframe at this time · edit or delete.":"No keyframe at this time · set the displayed pose to add one.";
+  el("setFrame").textContent=existing?"Update keyframe":"Set keyframe";
+ }
+ function timelineCursor(time){
+  const lane=el("layerTimeline"),end=+el("motionTime").max||1;
+  lane.style.setProperty("--playhead",Math.max(0,Math.min(100,time/end*100))+"%");
+  for(const mark of lane.querySelectorAll(".poseMark"))mark.setAttribute("aria-current",String(mark.dataset.layer===selected&&Number(mark.dataset.time)===M.poseTime(time)));
+ }
  function selectPose(layer,f){
   select(layer.id);loadFrame(f);el("keyframeEditor").open=true;
-  if(!layer.locked)seekMotion(f.time);
+  seekMotion(f.time);updateTimelineStatus(f.time);
  }
  function drawTimeline(duration){
-  const timeline=el("layerTimeline");timeline.replaceChildren();
+  const timeline=el("layerTimeline"),scroll=timeline.scrollTop;timeline.replaceChildren();
+  const ruler=document.createElement("div"),label=document.createElement("span"),line=document.createElement("div");
+  ruler.className="timelineRuler";label.textContent="Layers";line.className="timelineLine";line.title="Click to seek";
+  ruler.append(label,line);timeline.append(ruler);
+  for(const t of StudioTimeline.ticks(duration)){
+   const tick=document.createElement("span");tick.className="timeTick";tick.style.left=t/duration*100+"%";tick.textContent=t+"s";line.append(tick);
+  }
+  const timeAt=(lane,e)=>{const r=lane.getBoundingClientRect();return r.width?M.timelineTime(duration*(e.clientX-r.left)/r.width,+previewRate.value,duration):0};
+  line.onclick=e=>{if(busy)return;pauseTrack();const t=timeAt(line,e);loadPoseAt(t);seekMotion(t)};
   for(const l of [...doc.layers].reverse()){
-   if(!l.motion.frames.length)continue;
    const row=document.createElement("div"),lane=document.createElement("div");
-   row.className="animationRow";lane.className="animationLane";
-   const name=button(l.name,"alt",()=>select(l.id),l.name);
+   row.className="animationRow";row.dataset.active=String(l===current());row.dataset.hidden=String(!l.visible);lane.className="animationLane";
+   const name=button(l.name,"alt",()=>{const t=+el("motionTime").value;select(l.id);loadPoseAt(t);seekMotion(t)},l.name+(l.locked?" · Locked":""));
    name.setAttribute("aria-pressed",String(l===current()));
    row.append(name,lane);timeline.append(row);
    lane.onclick=e=>{
-    if(e.target!==lane||l.locked||busy)return;
-    const r=lane.getBoundingClientRect();
-    if(!r.width)return;
-    const time=M.timelineTime(duration*(e.clientX-r.left)/r.width,+previewRate.value,duration);
-    pauseTrack();select(l.id);const pose=l.motion.frames.find(f=>f.time===time);
-    if(pose)loadFrame(pose);else frameInputs[0].value=time;
-    seekMotion(time);
+    if(e.target!==lane||busy)return;
+    const time=timeAt(lane,e);pauseTrack();select(l.id);loadPoseAt(time);seekMotion(time);
    };
    for(const f of l.motion.frames){
-    const mark=button("","poseMark",e=>{if(!e.detail)selectPose(l,f)},l.name+" · "+f.time+"s · Drag to change time");
+    const mark=button("","poseMark",e=>{if(l.locked||!e.detail)selectPose(l,f)},l.name+" · "+f.time+"s"+(l.locked?" · Locked":" · Drag to change time"));
     mark.setAttribute("aria-label",mark.title);
-    mark.disabled=busy||l.locked;
+    mark.disabled=busy;mark.dataset.locked=String(l.locked);mark.dataset.layer=l.id;mark.dataset.time=String(f.time);
     const end=Math.max(.01,duration);
     mark.style.left=f.time/end*100+"%";lane.append(mark);
     mark.onpointerdown=e=>{
-     if(e.button!==0)return;
+     if(e.button!==0||l.locked)return;
      const start=e.clientX,w=lane.getBoundingClientRect().width;
      if(!w)return;
      const identity=timelineKey(l);
@@ -2408,6 +2426,7 @@
     };
    }
   }
+  timeline.scrollTop=scroll;timelineCursor(+el("motionTime").value);
  }
  let motionCopy=null;
  el("copyMotion").onclick=()=>{
@@ -2440,11 +2459,12 @@
  el("capturePose").onclick=()=>{
   const l=current();if(!l||l.locked||busy||extras.size||drag||pan)return;
   if(panTool)el("panTool").click();
+  if(toolState.drawing)cancelDrawing();
   const time=+frameInputs[0].value;
   if(time<0||time>60||!frameInputs[0].reportValidity())return;
   if(!l.motion.frames.some(f=>f.time===time)&&l.motion.frames.length>=60)return note("Use up to 60 keyframes per layer.");
-  stopMotion();
-  const pose=Object.fromEntries(frameInputs.map(input=>[input.dataset.frame,+input.value]));
+  const pose={ease:el("poseEase").value,...Object.fromEntries(frameInputs.map(input=>[input.dataset.frame,+input.value]))};
+  stopMotion();loadFrame(pose);
   const preview=structuredClone(eventDesign(doc,alertSample(doc.alert?.type)));
   const item=preview.layers.find(a=>a.id===l.id);
   item.motion=M.normalizeMotion({kind:"static"});
@@ -2477,15 +2497,18 @@
   // Without keyframes, make the time ruler available for standalone
   // countdowns, entrance/exit timing and one cycle of ambient motion.
   const framesEnd=Math.max(0,...doc.layers.map(layer=>layer.motion.frames.at(-1)?.time||0));
-  const duration=Math.max(framesEnd,...doc.layers.filter(layer=>layer.visible).map(layer=>{
+  contentDuration=Math.max(framesEnd,...doc.layers.filter(layer=>layer.visible).map(layer=>{
    const t=layer.timer,m=layer.motion;
    const clock=t?.target?Math.max(0,Math.ceil((t.target-Date.now())/1000)):t?.seconds||0;
    const start=m.entrance==="none"?0:m.transition;
    return Math.min(60,Math.max(clock,m.kind==="static"||m.frames.length?0:m.seconds,start+(m.exit!=="none"&&m.hold?m.hold+m.transition:0)));
   }));
+  const duration=StudioTimeline.extent(contentDuration,framesEnd>0);
   for(const b of el("posePresets").children)b.disabled=locked;
-  el("motionScrub").hidden=locked||!duration;
+  el("motionScrub").hidden=busy||!doc.layers.length||waitingForViewer;
   el("motionTime").max=String(duration);updateWorkRange();
+  el("poseBack").disabled=el("poseNext").disabled=busy||!l?.motion.frames.length;
+  updateTimelineStatus(+frameInputs[0].value);
   el("capturePose").disabled=locked||!l?.visible||!!extras.size;
   el("copyMotion").disabled=busy||!l||!!selectedPart||!!l?.marquee;
   el("pasteMotion").disabled=locked||!motionCopy||selection().some(item=>item.locked||item.marquee);
@@ -2493,7 +2516,7 @@
   el("reversePoses").disabled=locked||l?.motion.frames.length<2;
   drawTimeline(duration);
   const track=el("frameTrack");track.replaceChildren();
-  for(const f of l?.motion.frames||[])track.append(button(Number(f.time.toFixed(4))+"s","alt",()=>{loadFrame(f);if(!locked&&duration)seekMotion(f.time)},"Load keyframe at "+f.time+" seconds"));
+  for(const f of l?.motion.frames||[])track.append(button(Number(f.time.toFixed(4))+"s","alt",()=>{if(!busy&&duration){loadFrame(f);seekMotion(f.time);updateTimelineStatus(f.time)}},"Load keyframe at "+f.time+" seconds"));
   el("poseEase").disabled=locked;
   for(const input of frameInputs)input.disabled=locked;
   el("setFrame").disabled=locked;el("removeFrame").disabled=locked||!l.motion.frames.length;
@@ -2508,6 +2531,10 @@
   if(!remove&&frames.length>=60)return note("Use up to 60 keyframes per layer.");
   if(!remove)frames.push(frame);
   change(()=>{l.motion=M.normalizeMotion({...l.motion,frames})},remove?"Keyframe deleted.":"Keyframe saved at "+frame.time+"s.");
+  const time=Math.min(frame.time,+el("motionTime").max);
+  loadPoseAt(time);
+  if(el("keyframeEditor").open)seekMotion(time);
+  else{el("motionTime").value=String(time);el("motionReadout").textContent=time.toFixed(2)+" s";timelineCursor(time)}
  }
  el("setFrame").onclick=()=>editFrame(false);el("removeFrame").onclick=()=>editFrame(true);
  const testSheet=el("projectTestDialog"),result=el("testResult");
@@ -3019,10 +3046,12 @@
  density.oninput();backdrop(localStorage.getItem("studio.back"));
 
  function stopMotion(){
+  const wasScrubbing=scrubbing;
   pauseTrack();
   testCanvas?.stopTickers?.();
   scrubbing=false;
-  el("motionTime").value="0";el("motionReadout").textContent="0.00 s";
+  el("motionTime").value="0";el("motionReadout").textContent="0.00 s";timelineCursor(0);
+  if(wasScrubbing)loadPoseAt(0);
   cancelAlert?.();cancelAlert=null;clearTimeout(alertTimer);testCanvas?.remove();testCanvas=null;stage.style.visibility="";for(const a of motionPreview)a?.cancel?.();motionPreview=[];el("suiteMotionStop").disabled=true}
  function previewSurface(){
   stopMotion();
@@ -3035,6 +3064,8 @@
  // or sends a trigger to OBS, and leaves the selected layer's handles at rest.
  function seekMotion(time){
   if(busy||drag||el("motionScrub").hidden)return;
+  if(toolState.drawing)cancelDrawing();
+  time=Math.max(0,Math.min(+el("motionTime").max||0,time));
   if(!scrubbing){
    previewSurface();
    renderOverlayDocument(testCanvas,eventDesign(doc,alertSample(doc.alert?.type)));
@@ -3054,16 +3085,17 @@
    if(video.readyState)seek();else video.onloadedmetadata=seek;
   }
   el("motionTime").value=String(time);
-  el("motionReadout").textContent=time.toFixed(2)+" s";
+  el("motionReadout").textContent=time.toFixed(2)+" s";timelineCursor(time);
  }
  el("motionTime").oninput=e=>{
-  pauseTrack();
-  const time=M.poseTime(e.target.value);
-  const f=current()?.motion.frames.find(k=>k.time===time);
-  if(f)loadFrame(f);else frameInputs[0].value=time;
-  seekMotion(time);
+  pauseTrack();const time=M.poseTime(e.target.value);loadPoseAt(time);seekMotion(time);
  };
- el("keyframeEditor").ontoggle=()=>{if(scrubbing&&!el("keyframeEditor").open)stopMotion()};
+ frameInputs[0].addEventListener("input",()=>updateTimelineStatus(+frameInputs[0].value));
+ el("keyframeEditor").ontoggle=()=>{
+  el("animateLayer").setAttribute("aria-expanded",String(el("keyframeEditor").open));
+  if(!el("keyframeEditor").open&&scrubbing)stopMotion();
+  fit();
+ };
  function previewAlerts(designs){
   if(busy)return;
   previewSurface();
@@ -3099,7 +3131,7 @@
  const tickerAnchor=anchor=>{const [x,y]=anchor.split("-");return y==="middle"?x:y+(x==="center"?"":"-"+x)};
  const topFields=[...document.querySelectorAll("[data-suite-type]")],motionFields=[...document.querySelectorAll("[data-suite-motion]")],anchorButtons=[...document.querySelectorAll("[data-suite-anchor]")];
  function paintContext(){
-  el("animateLayer").disabled=busy||!current()||current().locked;
+  el("animateLayer").disabled=busy||!doc.layers.length||waitingForViewer;el("openTimeline").disabled=el("animateLayer").disabled;
   el("quickMessage").hidden=current()?.type!=="text";
   paintFrames(current());
   const l=current(),isText=!!l&&(l.type==="text"||M.components.includes(l.type)&&(!selectedPart||M.textParts.includes(selectedPart))),v=selectedPart?partValue(l):l;

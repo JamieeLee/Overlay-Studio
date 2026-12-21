@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Move animation into a dedicated canvas-bottom dock with all layer tracks, time ruler, playhead and pose properties. Preview controls sample the same segment easing as playback; retime the last pose later without changing the full preview range until committed. Preserve exact capture time, undo/redo and saved HTML.
 - Keep Draw armed between strokes with dedicated Select/Draw/Path controls, editable smoothed curves, dots, independent stroke color and width, and one undo per committed stroke. Cancel a pending stroke without moving existing art.
 - Open PSD through the maintained ag-psd reader. Choose separate pixel layers or the saved merged appearance; text and Photoshop layer-style limitations are explained before replacing your design. Invalid files show an actionable message.
 - Keep Nightly versions consecutive across unsuccessful build attempts. Separate the GitHub Actions run number from the displayed and installed Nightly version.

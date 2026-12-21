@@ -66,7 +66,8 @@
       "status": "partial",
       "tests": [
         "tests/desktop.cjs",
-        "tests/studio-electron.cjs"
+        "tests/studio-electron.cjs",
+        "tests/editor-timeline.cjs"
       ],
       "remaining": "Reviewed layout redesign and native restart/offscreen multi-monitor."
     },
@@ -178,7 +179,8 @@
       "tests": [
         "tests/overlay-suite.cjs",
         "tests/alerts.cjs",
-        "tests/studio-electron.cjs"
+        "tests/studio-electron.cjs",
+        "tests/editor-timeline.cjs"
       ],
       "remaining": "Separate property channels, curve editor and all easing at native export boundaries."
     },
@@ -186,7 +188,8 @@
       "status": "partial",
       "tests": [
         "tests/overlay-suite.cjs",
-        "tests/studio-electron.cjs"
+        "tests/studio-electron.cjs",
+        "tests/editor-timeline.cjs"
       ],
       "remaining": "Frame stepping and ranges automated; actual FFmpeg clip timing and video seek parity."
     },
@@ -1066,6 +1069,15 @@
     "js/vendor/ag-psd.js": [
       "F02",
       "S02"
+    ],
+    "js/editor-timeline.js": [
+      "A08",
+      "T01",
+      "T02"
+    ],
+    "js/vendor/bezier-easing.js": [
+      "T01",
+      "T02"
     ]
   }
 }

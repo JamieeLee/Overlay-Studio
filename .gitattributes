@@ -1,2 +1,3 @@
 # Vendored distribution must retain its exact upstream bytes on Windows.
 js/vendor/ag-psd.js -text
+js/vendor/bezier-easing.js -text

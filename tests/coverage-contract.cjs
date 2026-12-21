@@ -9,6 +9,7 @@ const manifest=json('tests/coverage-manifest.json'),ledger=json('tests/change-co
 const entries=(dir,filter)=>fs.readdirSync(path.join(root,dir)).filter(filter).map(f=>dir+'/'+f);
 // Exact offline upstream browser distribution; upgrades must update pin and regression evidence.
 assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,'js/vendor/ag-psd.js'))).digest('hex'),'c9faa0df30ee75fad48054bbf494db9ce495a965caa396429c0bcd88434abaac','Unexpected PSD decoder bundle');
+assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,'js/vendor/bezier-easing.js'))).digest('hex'),'abfb33395d9ec3b49f9f7ee4eff66ac56b957e1cb284b8f3c6a076dfa0fd3bbb','Unexpected easing bundle');
 const sourceFiles=[
  'Setup.html','package.json','VERSION',
  ...entries('js',f=>f.endsWith('.js')),

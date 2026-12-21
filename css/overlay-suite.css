@@ -235,12 +235,10 @@ html[data-suite-workspace=overlays] #adInstallShortcut{display:none!important}
 .studioSheet label{display:grid;gap:5px;font-size:12px;margin-top:10px}
 .studioSheet :is(input,select){width:100%}
 .studioSheet hr{border:0;border-top:1px solid #454659;margin:16px 0}
-#frameTrack,#folderItems{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+#folderItems{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
 #folderItems{flex-direction:column;align-items:stretch}
 #folderItems button{text-align:left;overflow-wrap:anywhere}
 #generalOverlayPanel .suiteCanvasActions{flex-wrap:wrap;height:auto}
-#keyframeEditor summary{cursor:pointer;font-size:12px;font-weight:600;padding:8px 0}
-#keyframeEditor .actions{gap:5px;flex-wrap:wrap}
 #suiteExportDialog{max-height:90vh;overflow:auto}
 
 /* The notifications tab reuses the visual workspace and inspector. */
@@ -294,10 +292,7 @@ html[data-suite-workspace=overlays] #adInstallShortcut{display:none!important}
 .studio-desktop #generalOverlayPanel #quickMessage{padding:0 0 6px;margin:0 0 6px;background:none}
 .studio-desktop #generalOverlayPanel #quickMessage label{align-items:stretch;flex-direction:column;gap:4px}
 .studio-desktop #generalOverlayPanel #quickMessage textarea{width:100%;min-height:48px;line-height:1.35;resize:vertical}
-#generalOverlayPanel #motionScrub{margin:6px 0;padding:6px 8px;border-radius:4px;background:#171822}
-#generalOverlayPanel #motionScrub label{display:flex;flex-direction:row;justify-content:space-between;font-weight:600}
 #generalOverlayPanel #motionReadout{flex:auto;color:#a1ebd4;font-size:12px;font-variant-numeric:tabular-nums}
-.studio-desktop #generalOverlayPanel #motionScrub #motionTime{display:block;width:100%;margin:3px 0;cursor:ew-resize}
 .studio-desktop #edit #animateMessage{min-height:28px;padding:4px 8px;font-size:12px;margin:0}
 .studio-desktop #generalOverlayPanel #eventFields{margin:5px 0 0}
 .studio-desktop #generalOverlayPanel .suiteInspector{container:inspector / inline-size}
@@ -549,10 +544,7 @@ html body :is(button,a.action):not(.inlineLink):not(:disabled):not([aria-disable
 .suiteSelection .curveGrip[data-active=true]{background:#78ffdc;z-index:2}
 .suiteSelection .curveGrip[data-handle]{background:#ffbfe5;border-radius:50%;z-index:3}
 .suiteSelection .curveArm{position:absolute;height:calc(1.5 * var(--unit));background:#ffd3ee;transform-origin:left center}
-#layerTimeline{max-height:150px;overflow:auto;padding:2px}
-#layerTimeline .animationRow{display:grid;grid-template-columns:minmax(56px,35%) 1fr;gap:12px;align-items:center;margin:4px 10px 4px 0}
 #layerTimeline .animationRow>button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;text-align:left}
-#layerTimeline .animationLane{position:relative;height:24px;background:linear-gradient(transparent 46%,#767794 46% 54%,transparent 54%)}
 #generalOverlayPanel #layerTimeline .poseMark{position:absolute;top:5px;transform:translateX(-50%) rotate(45deg);padding:0;width:14px;height:14px;min-height:0;min-width:0;background:#c6acff;border:1px solid #222;cursor:ew-resize;touch-action:none;border-radius:3px}
 #generalOverlayPanel #layerTimeline .poseMark:focus-visible,#generalOverlayPanel #layerTimeline .poseMark:hover{background:#9eead6;z-index:3}
 #retouch.studioSheet{width:min(950px,95vw);max-width:95vw}
@@ -576,7 +568,6 @@ html body :is(button,a.action):not(.inlineLink):not(:disabled):not([aria-disable
 #suiteCanvasWell .suiteSelection .suiteResize[data-side=rotate]::before{content:"";position:absolute;inset:calc(-4 * var(--unit))}
 #suiteGuidePanel :is(#gridOpacity,#customBackdrop){width:85px;height:22px}
 #layerTimeline .animationLane{cursor:crosshair}
-#layerTimeline .animationLane .poseMark{cursor:ew-resize}
 #generalOverlayPanel .suiteCanvasActions button[aria-pressed=true]{background:#92ecd4;color:#152225;border-color:#9cffe2}
 @media(max-width:1450px){
  .studio-desktop[data-editor-chrome=shared] #generalOverlayPanel .editorToolbar #suiteTemplate{width:150px}
@@ -635,3 +626,73 @@ html body :is(button,a.action):not(.inlineLink):not(:disabled):not([aria-disable
 #psdImportDialog ul{padding-left:20px;line-height:1.5}
 #psdImportDialog .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 #psdImportError{color:#f2b9ae;white-space:pre-wrap}
+
+/* Dedicated motion workspace, below the canvas rather than inside a narrow
+   properties inspector. Shared layer poses and OBS renderer are unchanged. */
+#keyframeEditor{flex:none;min-width:0;background:#20212c;border-top:1px solid #53566a}
+#keyframeEditor>summary{display:flex;gap:8px;align-items:center;padding:6px 10px;color:#e9eaf1;cursor:pointer}
+#keyframeEditor>summary::before{content:"▸";color:#85f1d6}
+#keyframeEditor[open]>summary::before{content:"▾"}
+#timelineSelected{font-weight:400;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b6bdcd}
+.animationWorkspace{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(220px,1fr);height:clamp(200px,29vh,335px);min-height:0;border-top:1px solid #45485b}
+.timelineMain,.timelineEdit{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:auto;padding:7px;gap:6px}
+.timelineMain{border-right:1px solid #45485b}
+#keyframeEditor #motionScrub{display:flex;flex-wrap:wrap;gap:5px;align-items:center;flex:none}
+#keyframeEditor #motionScrub[hidden]{display:none}
+#keyframeEditor .artTools{gap:4px;flex-wrap:wrap}
+#keyframeEditor label{display:flex;flex-direction:row;align-items:center;gap:5px;justify-content:space-between;font-size:11px;margin:0}
+#keyframeEditor :is(input,select){height:24px;min-height:24px;width:auto;max-width:100%;padding:2px 4px;margin:0}
+#keyframeEditor input[type=number]{width:76px;min-width:0;text-align:right}
+#keyframeEditor #motionTime{flex:1 1 120px;min-width:0}
+#keyframeEditor input[type=checkbox]{height:auto;min-height:0}
+#keyframeEditor #motionScrub>details{width:100%;background:#292a38;border-radius:4px;padding:0 5px}
+#keyframeEditor #motionScrub>details summary{padding:4px}
+#keyframeEditor #layerTimeline{flex:1;min-height:76px;max-height:none;overflow:auto;border:1px solid #424555;--playhead:0%;--track-name:clamp(92px,35%,145px);padding:0 10px 4px 4px}
+#layerTimeline :is(.animationRow,.timelineRuler){display:grid;grid-template-columns:var(--track-name) minmax(0,1fr);gap:9px;align-items:center;margin:0;padding:3px 0}
+#layerTimeline .timelineRuler{position:sticky;top:0;background:#282b39;z-index:4;min-height:24px}
+#layerTimeline .timelineLine{position:relative;height:23px;border-bottom:1px solid #777c8e;cursor:crosshair}
+#layerTimeline .timeTick{position:absolute;bottom:1px;transform:translateX(-50%);font-size:10px;color:#d6d9e2;white-space:nowrap;font-variant-numeric:tabular-nums}
+#layerTimeline .timeTick:first-child{transform:none}
+#layerTimeline .timeTick:last-child{transform:translateX(-100%)}
+#layerTimeline .animationLane{height:27px;position:relative;border-radius:3px;background:linear-gradient(90deg,#3d4152 1px,transparent 1px) 0/20% 100%,linear-gradient(transparent 48%,#626778 48% 52%,transparent 52%),#292c3a}
+#layerTimeline .animationRow[data-active=true] .animationLane{background-color:#334139}
+#layerTimeline .animationRow[data-hidden=true]{opacity:.65}
+#layerTimeline :is(.animationLane,.timelineLine)::after{content:"";position:absolute;left:var(--playhead);top:0;bottom:0;width:2px;background:#85f1d6;pointer-events:none;z-index:2}
+#generalOverlayPanel #layerTimeline .poseMark{z-index:3;top:6px}
+#generalOverlayPanel #layerTimeline .poseMark[aria-current=true]{background:#85f1d6!important;outline:1px solid #e7fff6}
+#keyframeEditor #timelineStatus{font-size:11px;color:#c5cad8;margin:0;min-height:14px}
+.timelineEditHeader{font-size:12px;font-weight:600;color:#dce0ea}
+#keyframeEditor #frameTrack{margin:0;flex:none;display:flex;gap:4px;flex-wrap:wrap}
+#keyframeEditor .suiteFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+#keyframeEditor .suiteFields label{min-width:0}
+#keyframeEditor .suiteFields input{width:54px}
+#keyframeEditor #posePresetMenu>summary{padding:4px 0}
+/* The animation dock is editor chrome, not a form or a dashboard card. */
+#generalOverlayPanel #keyframeEditor{padding:0;margin:0}
+#generalOverlayPanel #keyframeEditor>summary{padding:5px 9px;margin:0;min-height:27px;font-size:12px;font-weight:600}
+#generalOverlayPanel #keyframeEditor .timelineMain,
+#generalOverlayPanel #keyframeEditor .timelineEdit{border-radius:0;border-top:0;border-bottom:0;border-left:0;box-shadow:none;background:#20212c}
+#generalOverlayPanel #keyframeEditor #motionScrub{padding:0;margin:0;background:none;gap:4px}
+#generalOverlayPanel #keyframeEditor .artTools,
+#generalOverlayPanel #keyframeEditor .actions{margin:0;gap:4px;align-items:center}
+#generalOverlayPanel #keyframeEditor button:not(.poseMark){height:26px;min-height:26px;padding:3px 6px;margin:0;font-size:11px}
+#generalOverlayPanel #keyframeEditor :is(input:not([type=checkbox]),select){height:25px;min-height:25px;line-height:normal;font-size:12px;padding:2px 4px;margin:0}
+#generalOverlayPanel #keyframeEditor #motionScrub #motionTime{width:auto;margin:0;flex:1 1 100px;min-width:70px;padding:0;cursor:ew-resize}
+#generalOverlayPanel #keyframeEditor #motionScrub>label{white-space:nowrap}
+#generalOverlayPanel #keyframeEditor #previewRate{width:78px}
+#generalOverlayPanel #keyframeEditor details{padding:0 5px;margin:0}
+#generalOverlayPanel #keyframeEditor details summary{margin:0;padding:3px 0;font-size:11px}
+#generalOverlayPanel #keyframeEditor .suiteFields{gap:4px 8px}
+#generalOverlayPanel #keyframeEditor .suiteFields input{width:74px}
+#generalOverlayPanel #keyframeEditor #layerTimeline{min-height:96px}
+#generalOverlayPanel #keyframeEditor .timelineEditHeader{flex:none}
+#generalOverlayPanel #keyframeEditor #timelineStatus{flex:none}
+#generalOverlayPanel #keyframeEditor #layerTimeline .poseMark{background:#b69bf0!important;border-color:#e0d5fa!important;color:#171822!important}
+#generalOverlayPanel #keyframeEditor #layerTimeline .poseMark[aria-current=true]{background:#85f1d6!important;border-color:#d4fff6!important}
+@media(max-width:1100px){
+ #generalOverlayPanel #keyframeEditor .animationWorkspace{display:flex;flex-direction:column;overflow:auto;height:clamp(200px,35vh,340px)}
+ #generalOverlayPanel #keyframeEditor .timelineMain{flex:none;min-height:205px;overflow:visible;border-right:0;border-bottom:1px solid #45485b}
+ #generalOverlayPanel #keyframeEditor .timelineEdit{flex:none;min-height:0;overflow:visible}
+ #generalOverlayPanel #keyframeEditor #layerTimeline{max-height:170px}
+}
+#generalOverlayPanel #layerTimeline .poseMark[data-locked=true]{cursor:pointer;opacity:.75}

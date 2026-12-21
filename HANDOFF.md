@@ -1,5 +1,5 @@
 # Issue #5 foundation checkpoint
-Nightly 78 exact verified Windows baseline `693e0929397343b344712e393891a2b55f90eb95` (run 50875307467). Current candidate replaces drawing mode lifecycle and the PSD decoder; local Chromium user journeys verified, exact candidate Windows result pending. No Dev/Main promotion. Next: review FOUNDATION-DECISION.md and complete animation workspace/workflows; verify exact CI build, no number skipped if failure, physical local/dual-PC OBS and QA remain open. Issue #2 deferred.
+Nightly 79 exact verified Windows build `3584716ddc952f7bf9b299a1c80d02a73efb1395` ([run 50922898068](https://github.com/JamieeLee/Overlay-Studio/actions/runs/50922898068), logical marker 79; installation manifest, QA fixtures and installer artifacts present). Raw attempt 79 failed only because checkout changed the upstream ag-psd bundle line endings; retry raw attempt 80 kept logical Nightly 79. Current next candidate: dedicated animation dock, layer-pose sampling and workflow, verified Node and Chromium journeys; exact Windows CI still pending. No Dev/Main promotion. See FOUNDATION-DECISION.md for adopted upstream code, explicit limitations, and next source-level selection/transform and group review. Physical local/dual-PC OBS and QA gates remain open; Issue #2 deferred.
 
 # Nightly handoff
 

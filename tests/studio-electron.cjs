@@ -60,6 +60,49 @@ app.whenReady().then(async()=>{
   pending=load(new File(["bad"],"Bad.psd"));await wait(()=>el("psdImportDialog").open);
   check(el("psdImportError").textContent.includes("PSD"),"PSD failure invisible");
   el("psdCancel").click();await pending;check(layers().length===1,"Failed import replaced existing design");
+  // Complete layer-pose workflow: all layers, exact render sampling, mouse-equivalent
+  // retime, history and serialized HTML in the new animation dock.
+  document.querySelector('[data-suite-add="rectangle"]').click();
+  el("animateLayer").click();await frames();
+  const timeline=el("layerTimeline"),fields=k=>document.querySelector('[data-frame="'+k+'"]');
+  check(el("keyframeEditor").closest(".suiteCanvasArea")||el("suiteCanvasWell").parentElement.contains(el("keyframeEditor")),"Timeline is not in the canvas workspace");
+  check(timeline.querySelectorAll(".animationRow").length===2&&timeline.querySelector(".timelineRuler")?.getBoundingClientRect().height>0,"Static tracks or ruler missing");
+  fields("time").value="0";fields("x").value="0";el("poseEase").value="ease-out";el("setFrame").click();
+  fields("time").value="2";fields("x").value="100";el("poseEase").value="";el("setFrame").click();
+  check(timeline.querySelectorAll(".poseMark").length===2&&+el("motionTime").max>2,"Cannot retime past last pose");
+  const seek=t=>{el("motionTime").value=String(t);el("motionTime").dispatchEvent(new Event("input"))};
+  seek(.5);await frames();
+  let mark=timeline.querySelector('.poseMark[data-time="2"]'),id=mark.dataset.layer;
+  const painted=[...el("suiteCanvasSpace").lastElementChild.querySelectorAll(".suite-layer")].find(l=>l.dataset.layerId===id);
+  check(Math.abs(parseFloat(getComputedStyle(painted).translate)-+fields("x").value)<.025&&Math.abs(+fields("x").value-37.814)<.001,"Pose properties do not match eased rendered frame");
+  const lane=mark.parentElement.getBoundingClientRect();mark.setPointerCapture=()=>{};
+  for(const [type,clientX] of [["pointerdown",lane.left+lane.width*.8],["pointermove",lane.left+lane.width*.88],["pointerup",lane.left+lane.width*.88]])mark.dispatchEvent(new PointerEvent(type,{pointerId:33,button:0,clientX,bubbles:true}));
+  const after=+timeline.querySelectorAll(".poseMark")[1].dataset.time;
+  check(after>2&&+fields("time").value===after,"Last keyframe retime failed");
+  el("suiteUndo").click();check(timeline.querySelector('.poseMark[data-time="2"]'),"Retime undo failed");
+  el("suiteRedo").click();check(+timeline.querySelectorAll(".poseMark")[1].dataset.time===after,"Retime redo failed");
+  seek(.5);timeline.querySelector('.animationRow[data-active="false"] button').click();
+  check(+el("motionTime").value===.5&&+fields("x").value===0,"Switching static track lost time or retained another layer pose");
+  el("suiteMotionStop").click();
+  saved="";window.studioDesktop.exportOverlay=async(name,html)=>{if(OverlayModel.readVisual(html).layers.some(l=>l.id===id))saved=html;return {name,id:name,kind:"html"}};
+  check(await window.overlaySuite.export()&&saved,"Animated design save failed");
+  const savedPose=OverlayModel.readVisual(saved).layers.find(l=>l.id===id);
+  check(savedPose?.motion.frames.length===2&&savedPose.motion.frames.at(-1).time===after,"Retime did not serialize");
+  await load(new File([saved],"Motion.html"));
+  check(timeline.querySelectorAll(".poseMark").length===2&&timeline.querySelectorAll(".animationRow").length===2,"Timeline did not round-trip");
+  // Record a new pose from an already scrubbed preview, without silently
+  // resetting its chosen time or segment easing when switching preview surfaces.
+  seek(.5);timeline.querySelector(".poseMark").click();
+  seek(.5);fields("time").value="1.5";el("poseEase").value="ease-in";
+  el("capturePose").click();
+  const recorded=el("suiteCanvasSpace").querySelector("[data-record]");
+  check(recorded&&+fields("time").value===1.5,"Record pose lost time when leaving scrub");
+  recorded.setPointerCapture=()=>{};
+  for(const [type,clientX] of [["pointerdown",50],["pointermove",80],["pointerup",90]])recorded.dispatchEvent(new PointerEvent(type,{pointerId:44,button:0,clientX,clientY:40,bubbles:true}));
+  check(timeline.querySelector('.poseMark[data-time="1.5"]'),"Capture did not create pose at requested time");
+  el("suiteUndo").click();check(!timeline.querySelector('.poseMark[data-time="1.5"]'),"Capture undo failed");
+  el("keyframeEditor").open=false;
+  console.log("Editor geometry verified animation dock, static tracks, eased pose sample, retime, history and saved HTML");
   localStorage.clear();
   console.log("Editor geometry verified complete repeated drawing, cancel, undo/redo, save/reopen, Alerts and PSD layer/merged/error journeys");
  })()`);

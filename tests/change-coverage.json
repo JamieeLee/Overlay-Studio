@@ -151,5 +151,21 @@
       "tests/coverage-contract.cjs"
     ],
     "reason": "Separate tool mode from pointer transactions, restore persistent freehand and interactive stroke/style controls, test cancellation, history, save/reopen and event parity. Replace bespoke PSD pixel decoder with pinned ag-psd and explicit separate/merged/error workflow."
+  },
+  {
+    "id": "editor-foundation-animation-workspace",
+    "kind": "behavior",
+    "areas": [
+      "A08",
+      "T01",
+      "T02",
+      "R01"
+    ],
+    "tests": [
+      "tests/editor-timeline.cjs",
+      "tests/studio-electron.cjs",
+      "tests/coverage-contract.cjs"
+    ],
+    "reason": "Consolidate existing poses into full layer tracks with ruler and shared playhead, exact renderer-matched easing samples, retime beyond previous end, meaningful lock state, history and saved project verification. Keep view padding separate from published runtime."
   }
 ]
