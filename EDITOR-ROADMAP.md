@@ -180,3 +180,58 @@ All 41 original rows plus B04 remain active. Read the matrix alongside the evide
 
 - B04 P0 partial, B02 P1 partial. js/overlay-suite.js clears media references on explicit resend or retry. js/obs-refresh.js enumerates local files on the connected host and rechecks the selected name/path and idle state before refresh. tests/obs-size.cjs passed simulated remote selection, changed path refusal, active output refusal and all size cases. Electron resend test added. Requires an updated receiver and separate file synchronization. Still need physical OBS, reliable receiver acknowledgement, automatic recovery after silent loss, persistent mappings and profile restore.
 - F02 P2 partial. Reviewed C ora/src/lib.rs props, stack and archive plus tests for external stacks, duplicate names, depth, CRC and deflate. js/open-raster.js maps the supported subset into shared image layers before replacing a design. tests/open-raster.cjs passed locally using tests/ora-fixture.py. Electron fixture checks visibility, stack order, negative offsets, lock, nested groups, opacity, unsupported blends and HTML round trip. Next verify real Krita/GIMP exports, group isolation, masks, tiny images, PSD and ORA writing. Folder names are omitted and group visibility is propagated to children. No native text recovery from PNG.
+
+### Shared scene, backup and timeline continuation
+
+S01 and A03 now use a scene/event/layer index in js/scene-project.js for inheritance. C layers and E essential inform the shared identity and exposed-field model. Chains resolve by family, without mutating intermediate parked scenes. Legacy ambiguous links freeze rather than silently selecting an event. Duplicate and Linked copy preserve nested membership under a new scene ID. S02–04 use a shared CRC32 check for accidental corruption, not authentication. Older backups are explicitly recognized. Manual backups can carry a normalized local shelf with opt-in merge. Import scenes copies chosen designs without disturbing open work. T01/T02 use C timeline/src/time.rs integer time as a pattern. 120000 ticks per second cover supported whole rates with a seconds boundary for browser animation. Local tests in tests/overlay-suite.cjs passed chain overrides, cycles, ambiguous event IDs, checksum changes, legacy restore, shelf filtering and forward/backward stepping at five rates. Windows interaction paths still require exact revision evidence.
+
+### Execution index
+
+Use each ID with its matrix row above for implementation state, upstream module and full acceptance criteria. Paths under js/ unless qualified. Evidence here is limited to the named scenarios. N = local Node suite passed, W63 = Windows run 63 passed for existing coverage, open = no dedicated pass recorded. Pending checks remain open even if related tests pass.
+
+| ID | Priority | Implementation | Evidence | Dependency and next outstanding step |
+| --- | --- | --- | --- | --- |
+| A01 | P1 | editor-commands, desktop/menu.cjs | N command dispatch | Native focus and clipboard routing across modals |
+| A02 | P1 | edit-session, overlay-suite | N gesture history | Consolidate legacy drafts after native undo checks |
+| A03 | P1 | scene-project.index, overlay-suite | N identity | Apply same index to timeline and nested reorder |
+| A04 | P1 | overlay-suite.beginRename | W63 rename/lock | Verify nested part lock and keyboard navigation |
+| A05 | P1 | editor-view, designer | N fit floor | Real display scaling and full-screen edges |
+| A06 | P2 | overlay-suite snapping | N rotated guides | Add ruler guides using A05 transforms |
+| A07 | P1 | overlay-suite.finishDrag | N cancel and transform | Unify pivot, marquee select and hit regions |
+| A08 | P1 | desktop/workspace.js | open | Layout mockup review before restructuring |
+| A09 | P1 | obs-test, overlay-suite | N transport | B04 hardware checks before consolidating preview |
+| A10 | P1 | editor-commands, css | open | Tab order, screen reader and contrast review with A08 |
+| G01 | P1 | overlay-render lettering | W63 curved type | Font reflow and mixed scripts with G09 |
+| G02 | P2 | overlay-render, overlay-model | N warp round trips | Compare grapheme advances to dynamic bounds |
+| G03 | P2 | overlay-model.titleStack | N title layers | S01 named styles and per-part resets |
+| G04 | P2 | vector-import, overlay-model | W63 Bézier paths | Compound path model before F03 export |
+| G05 | P2 | overlay-suite Retouch | open | Measure pressure curves and brush replay |
+| G06 | P2 | overlay-render media | W63 masked video | G04 reusable mask transforms and feathering |
+| G07 | P1 | overlay-render blend | N mode storage | Isolated group alpha against T08 references |
+| G08 | P1 | overlay-render.applyOverlayEffects | W63 seven effects | Extend material controls to parts and compare pixels |
+| G09 | P1 | desktop/font-catalog.cjs | N font hints | Clean profile substitutions and licensing checks |
+| G10 | P2 | overlay-model paint | open | Shared gradient stop model with G08 |
+| T01 | P1 | overlay-model.frames, overlay-render | N timing | Independent channels and curve handles |
+| T02 | P1 | overlay-suite.seekMotion | N rate stepping | Video frame parity, work range and markers |
+| T03 | P2 | scene-project.follow | N family overrides | Time remap after T01 |
+| T04 | P1 | overlay-render.timerLabel | W63 transparent countdown | B03 real clock across scene changes |
+| T05 | P1 | effects.tickerRemaining, designer | N repeat boundaries | B04 live interruption and shared edge geometry |
+| T06 | P1 | alert-runtime, overlay-render | N simulated queue | Real events through reconnect with B03 |
+| T07 | P2 | obs-test.sendStudioEvent | N asset reuse | Profile render invalidation and memory |
+| T08 | P1 | tests/studio-electron.cjs | W63 cold files | Compare actual OBS captures at multiple DPIs |
+| S01 | P1 | scene-project, overlay-suite | N chains | Merge, remove, repair and inherited component parts |
+| S02 | P1 | scene-project.projectRead | N CRC and legacy | Fresh install, complete source mapping with B02 |
+| S03 | P2 | scene-project.cleanShelf | N shelf | Media catalog usage, relocation and proxies |
+| S04 | P1 | desktop/recovery.cjs | N interrupted rotation | Crash test, cleanup and recovery UI |
+| F01 | P1 | desktop/overlay-export.cjs | N overwrite protection | Decoder and alpha checks under native memory load |
+| F02 | P2 | open-raster | N archive checks | External fixture comparison and PSD conversion |
+| F03 | P2 | vector-import | W63 simple SVG | G04 geometry, transform support and writer |
+| F04 | P2 | no adapter | open | Lottie subset after T01 and G04 |
+| F05 | P2 | desktop/overlay-raster.cjs | W63 PNG | Check installed encoders and transparent clips |
+| B01 | P1 | obs-refresh, obs-settings | N mock auth | Physical local and remote verification |
+| B02 | P1 | obs-refresh.visualInputs | N exact selection | Confirmed path mapping after clean restore |
+| B03 | P1 | src/overlay-runtime.js, overlay-render | W63 cold file | Close Studio, restart OBS, test real triggers |
+| B04 | P0 | obs-test, obs-refresh, overlay-render | N seven sizes | Hardware visibility, retry and remote sync in QA.md |
+| R01 | P1 | desktop/update-channel.cjs, tests | W63 packaging | All physical gates, user testing, DEFCON and release approval |
+
+[Windows Nightly 64](https://github.com/JamieeLee/Overlay-Studio/actions/runs/50790382738) passed at 65192b8. F02 synthetic ORA editable group test and HTML round trip logged. B04 all cold sizes passed again and Electron resend assertion passed with mocked transport. No physical OBS or clean-install claim.

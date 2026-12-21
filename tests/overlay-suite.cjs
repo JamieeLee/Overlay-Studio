@@ -364,3 +364,54 @@ console.log("120 shared preview bounds covering timed layers and linked messages
  assert.equal(context.doc.width,1280);assert.equal(context.history.length,1);
  console.log("Inspector previews coalesce, cancel, skip no-ops and reject stale commits across documents.");
 }
+{
+ const project=require("../js/scene-project.js")(M),main=M.create("blank");
+ main.layers.push(M.layer("text",{text:"Main",fill:"#111111",x:17}));
+ const intermission=project.duplicate(main,true),ending=project.duplicate(intermission,true);
+ const docs=[ending,intermission,main];
+ project.resolve(intermission,docs);
+ intermission.layers[0].font="Local";project.resolve(intermission,docs);
+ main.layers[0].fill="#abcabc";main.layers[0].font="Source";main.layers[0].x=125;
+ assert.deepEqual(project.resolve(ending,docs),[]);
+ assert.equal(ending.layers[0].font,"Local");assert.equal(ending.layers[0].fill,"#abcabc");assert.equal(ending.layers[0].x,17);
+ assert(!project.canLink(docs,main.layers[0],ending.layers[0]));
+ const detached=project.duplicate(ending,false);
+ assert(!detached.layers[0].inherit);
+ const events=M.activate(M.create(),"follow",6,"");
+ const second=M.activate(events,"ad",6,"",true);
+ second.layers[0].fill="#00ffaa";second.variants[0].layers[0].fill="#ff1100";
+ detached.layers[0].inherit={scene:second.sourceId,layer:second.layers[0].id,event:"ad",keys:["palette"]};
+ const pack=project.projectRead(project.projectPack([...docs,detached],second));
+ assert.equal(pack.scenes[3].layers[0].fill,"#00ffaa");
+ delete detached.layers[0].inherit.event;
+ assert.equal(project.synchronize([detached,second]).length,1);
+ main.layers[0].inherit={scene:ending.sourceId,layer:ending.layers[0].id,keys:["palette"]};
+ assert.equal(project.synchronize(docs).length,3);
+ console.log("Scene chains, overrides, independent copies, ambiguous IDs and cycles passed.");
+}
+{
+ const project=require("../js/scene-project.js")(M),scene=M.create("blank");
+ const shelf=[{name:"Banner",layers:[M.layer("text",{text:"Channel"})],secret:"omit me"}];
+ const packed=project.projectPack([scene],null,[],shelf);
+ assert(!packed.includes("omit me"));
+ const result=project.projectRead(packed);
+ assert.equal(result.report.legacy,false);
+ assert.equal(result.assets[0].layers[0].text,"Channel");
+ assert.throws(()=>project.projectRead(packed.replace("Channel","Changed")),/Damaged/);
+ const old=JSON.parse(packed);delete old.crc32;delete old.assets;
+ assert(project.projectRead(JSON.stringify(old)).report.legacy);
+ assert.throws(()=>project.cleanShelf([{name:"Bad",layers:[{type:"image",source:"file:///path"}]}]));
+ console.log("Backup integrity, legacy compatibility and portable shelf checks passed.");
+}
+for(const rate of [24,25,30,50,60]){
+ let t=0;
+ for(let i=1;i<=rate*60;i++){
+  t=M.stepFrame(t,rate,1,60);
+  assert.equal(t,i/rate);
+ }
+ for(let i=rate*60-1;i>=0;i--)t=M.stepFrame(t,rate,-1,60);
+ assert.equal(t,0);
+ const pose=M.normalizeMotion({frames:[{time:1/rate},{time:2/rate}]}).frames;
+ assert.equal(pose[0].time,1/rate);
+}
+console.log("Frame-accurate stepping and pose storage passed at 24/25/30/50/60 fps.");

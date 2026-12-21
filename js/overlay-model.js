@@ -133,7 +133,7 @@ function createOverlayModel(){
  function inheritance(raw){
   if(!raw||!str(raw.scene,80)||!str(raw.layer,100)||!Array.isArray(raw.keys))return {};
   const keys=Object.keys(families).filter(k=>raw.keys.includes(k));
-  return keys.length?{inherit:{scene:str(raw.scene,80),layer:str(raw.layer,100),keys}}:{};
+  return keys.length?{inherit:{scene:str(raw.scene,80),layer:str(raw.layer,100),...(str(raw.event,80)?{event:str(raw.event,80)}:{}),keys}}:{};
  }
  function normalizeLayer(a){
   if(!a||!types.includes(a.type))throw Error("Unknown layer type");
@@ -165,11 +165,20 @@ function createOverlayModel(){
   if(!a||!Object.hasOwn(triggers,a.type))return null;
   return {type:a.type,seconds:clamp(a.seconds,1,60,6),client:/^[a-z0-9]{5,100}$/i.test(str(a.client))?a.client:""};
  }
+ // Integral ticks cover millisecond input, 24/25/30/50/60 and 1001-based rates.
+ const ticks=120000;
+ const poseTime=t=>Math.round(clamp(t,0,60,0)*ticks)/ticks;
+ function stepFrame(time,rate,delta,end){
+  const period=ticks/([24,25,30,50,60].includes(rate)?rate:30);
+  const position=Math.round(poseTime(time)*ticks)/period;
+  const frame=delta>0?Math.floor(position)+1:Math.ceil(position)-1;
+  return poseTime(Math.min(end,frame*period/ticks));
+ }
  function frames(raw){
   const unique=new Map();
   if(Array.isArray(raw))for(const f of raw.slice(0,60)){
    if(!f)continue;
-   const time=Math.round(clamp(f.time,0,60,0)*100)/100;
+   const time=poseTime(f.time);
    unique.set(time,{time,...(["linear","ease-in","ease-out","ease-in-out","steps(1, end)"].includes(f.ease)?{ease:f.ease}:{}),x:clamp(f.x,-7680,7680,0),y:clamp(f.y,-4320,4320,0),scale:clamp(f.scale,0,500,100),angle:clamp(f.angle,-1080,1080,0),opacity:clamp(f.opacity,0,100,100)});
   }
   return [...unique.values()].sort((a,b)=>a.time-b.time);
@@ -372,7 +381,7 @@ function createOverlayModel(){
  function move(doc,id,delta){const i=doc.layers.findIndex(l=>l.id===id),j=i+delta;if(i<0||j<0||j>=doc.layers.length)return false;const [l]=doc.layers.splice(i,1);doc.layers.splice(j,0,l);return true}
  function encode(doc){return JSON.stringify(normalize(doc)).replace(/</g,"\\u003c")}
  function decode(html){const m=html.match(/<script type="application\/json" id="twitch-overlay-project">([\s\S]*?)<\/script>/);if(!m)return null;try{return normalize(JSON.parse(m[1]))}catch{return null}}
- return {families,titleStack,imageBytes,videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
+ return {poseTime,stepFrame,families,titleStack,imageBytes,videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
 }
 const OverlayModel=createOverlayModel();
 if(typeof module!=="undefined"&&module.exports)module.exports=OverlayModel;

@@ -182,3 +182,11 @@ Use **Project folder → Design scenes** to keep a second scene open alongside t
 Open design accepts .ora files with PNG layers. Studio preserves positions, stacking order, supported blends, layer opacity and nested membership. Folder visibility and locks apply to children. Original folder names and editable text inside PNGs are unavailable. Unsupported masks, composite modes or group opacity stop conversion before replacement. Save the converted copy as HTML. Keep the original .ora file.
 
 If a source reloads during Live sync or Endless, use **Resend** to include all media in the next preview. To reload a published file on either PC, wait for file sync, then use **OBS preview settings → Refresh published source → List OBS files**. Check the full path on that machine before refreshing. This action is disabled while streaming or recording.
+
+### Reuse scenes and step through motion
+
+In **Project folder → Design scenes**, Duplicate scene creates an independent design. Linked copy follows the original layers’ text, motion and styling through other linked copies. Edit a category to override it locally. Placement, resizing, media files, component subparts and new layers remain independent. Missing or ambiguous links keep the last resolved appearance. Use My assets to change a link.
+
+Use **Portable project → Import scenes** to add independent copies without replacing your open work. Include My assets is optional for manual backups. Restoring those entries asks before merging into the local shelf. Backups written by this build include a corruption check. Earlier backups can still be read. Keep account settings, fonts and standalone linked ads separately.
+
+In Layer keyframes, Previous and Next jump between poses. The frame buttons step the preview at the selected rate. This preference does not change the exported frame rate.

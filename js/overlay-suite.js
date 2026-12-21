@@ -1954,6 +1954,14 @@
    }));
   }
  }
+ for(const [id,linked] of [["copyScene",false],["linkScene",true]]){
+  el(id).onclick=()=>{
+   if(busy||notifications||mode!=="visual"||parked.length>=23){el("archiveNote").textContent="Up to 24 visual scenes.";return}
+   const state=capture(),next=project.duplicate(doc,linked);
+   parked.push(state);folders.close();loadState(stateFor(next));queueRecovery();
+   note(linked?"Scene linked. Edit a property to override its category. Placement stays independent.":"Independent scene copy created.");
+  };
+ }
  el("sceneName").onchange=e=>{
   if(!notifications&&e.target.value.trim())change(()=>doc.name=e.target.value.trim().slice(0,120));
  };
@@ -1967,10 +1975,10 @@
  recovery.checked=localStorage.getItem("studio.recovery")==="yes";
  el("recoveryTools").hidden=!window.studioDesktop?.recovery;
  let recoveryTimer,recovering=false;
- function packWorkspace(){
+ function packWorkspace(includeShelf=false){
   if(mode!=="visual"||other&&other.mode!=="visual")throw Error("Save Custom HTML separately and switch to visual mode first.");
   const design=notifications?other?.doc:doc,events=notifications?doc:other?.doc;
-  return project.projectPack([design||M.create(),...parked.map(s=>s.doc)],events,["design","alerts"].map(key=>localStorage.getItem("studio.obs.target."+key)));
+  return project.projectPack([design||M.create(),...parked.map(s=>s.doc)],events,["design","alerts"].map(key=>localStorage.getItem("studio.obs.target."+key)),includeShelf?JSON.parse(localStorage.getItem(shelfKey)||"[]"):[]);
  }
  function queueRecovery(){
   clearTimeout(recoveryTimer);
@@ -2016,7 +2024,7 @@
   busy=true;
   try{
    if(!restore){
-    const text=packWorkspace();
+    const text=packWorkspace(el("archiveAssets").checked);
     const saved=await window.studioDesktop.workspaceArchive(text);
     if(saved){
      for(const state of parked)state.dirty=false;
@@ -2026,12 +2034,19 @@
    }
    const text=local?null:await window.studioDesktop.workspaceArchive();
    if(!local&&!text)return false;
-   const {scenes,collection,report,fallback}=local?await readRecovery():project.projectRead(text);
+   const {scenes,collection,report,fallback,assets:restoredAssets}=local?await readRecovery():project.projectRead(text);
    await refreshFontFamilies();
    const installed=window.studioFontFamilies?.()||[];
    const missing=report.fonts.filter(font=>!installed.some(name=>name.toLowerCase()===font.toLowerCase()));
-   const warnings=[fallback?"Latest draft unavailable. Using previous recovery copy.":"",report.unresolved.length?"Unresolved links will keep their last appearance.":"",missing.length?"Verify fonts — "+missing.join(", "):"",report.targets.length?"Previous OBS targets — "+report.targets.join(", "):""].filter(Boolean);
+   const warnings=[report.legacy?"Earlier backup without an integrity check.":"",fallback?"Latest draft unavailable. Using previous recovery copy.":"",report.unresolved.length?"Unresolved links will keep their last appearance.":"",missing.length?"Verify fonts — "+missing.join(", "):"",report.targets.length?"Previous OBS targets — "+report.targets.join(", "):""].filter(Boolean);
    if(!confirm(["Restore "+scenes.length+" design scene(s) and "+(collection?.alert?1+collection.variants.length:0)+" event(s)?",...warnings,"This replaces all open visual scenes and events. Reconnect Twitch and remap OBS sources before publishing."].join("\n")))return false;
+   if(restoredAssets.length&&confirm("Merge "+restoredAssets.length+" saved entries into My assets? Cancel keeps your shelf unchanged.")){
+    const existing=JSON.parse(localStorage.getItem(shelfKey)||"[]");
+    const seen=new Set(existing.map(item=>JSON.stringify(item)));
+    const merged=[...existing,...restoredAssets.filter(item=>!seen.has(JSON.stringify(item)))];
+    project.cleanShelf(merged);
+    localStorage.setItem(shelfKey,JSON.stringify(merged));
+   }
    clearTimeout(recoveryTimer);
    const states=scenes.map(stateFor),events=collection?stateFor(collection):null;
    if(notifications){busy=false;switchWorkspace("overlays");busy=true}
@@ -2041,17 +2056,47 @@
   }catch(e){msg.textContent=e.message;note(e.message);return false}
   finally{busy=false;actions();if(restore)paintInspector()}
  }
+ const imports=el("chooseScenes"),importList=el("importSceneList");
+ let candidates=[];
+ function clearImports(){imports.hidden=true;candidates=[];importList.replaceChildren()}
+ folders.addEventListener("close",clearImports);
+ el("cancelScenes").onclick=clearImports;
+ el("importScenes").onclick=async()=>{
+  if(busy)return;
+  clearImports();
+  const msg=el("archiveNote");
+  if(notifications||mode!=="visual"){msg.textContent="Open Design Studio to import scenes.";return}
+  busy=true;
+  try{
+   const text=await window.studioDesktop.workspaceArchive();
+   if(!text||!folders.open)return;
+   const {scenes,report}=project.projectRead(text);
+   candidates=scenes;imports.hidden=false;
+   for(const scene of scenes){
+    const row=document.createElement("label"),check=document.createElement("input");
+    check.type="checkbox";row.append(check,scene.name+" · "+scene.width+" × "+scene.height);importList.append(row);
+   }
+   msg.textContent=report.unresolved.length?"Unresolved links keep their last saved appearance.":"Choose the designs to import.";
+  }catch(e){msg.textContent=e.message}finally{busy=false}
+ };
+ el("insertScenes").onclick=()=>{
+  const chosen=candidates.filter((_,i)=>importList.children[i].firstChild.checked);
+  if(!chosen.length||parked.length+chosen.length>=24){el("archiveNote").textContent="Choose at least one scene, up to 24 scenes total.";return}
+  parked.push(...chosen.map(d=>stateFor(project.duplicate(d,false))));
+  clearImports();sceneControls();queueRecovery();el("sceneManager").open=true;
+  el("archiveNote").textContent="Added "+chosen.length+" independent scene(s). Back up the project to keep them together.";
+ };
  el("archiveSave").onclick=()=>archive();
  el("archiveLoad").onclick=()=>archive(true);
  const linksMenu=el("sharedSource"),families=el("sharedFields");
  let available=[];
  function showLinks(){
   const target=current();
-  available=documents().flatMap(d=>[d,...d.variants].flatMap(scene=>scene.layers
-   .filter(l=>!l.inherit&&l!==target).map(l=>({d,l,event:scene.alert?.type}))));
+  const graph=project.index(documents());
+  available=graph.items.filter(({l})=>l!==target);
   linksMenu.replaceChildren(...available.map(({d,l,event},i)=>new Option(d.name+" / "+(event?event+" / ":"")+l.name,i)));
   const link=target?.inherit;
-  const match=available.findIndex(({d,l})=>d.sourceId===link?.scene&&l.id===link?.layer);
+  const match=available.findIndex(({l})=>l===graph.find(link));
   if(match>=0)linksMenu.selectedIndex=match;
   families.replaceChildren();
   for(const k of Object.keys(M.families)){
@@ -2071,15 +2116,15 @@
   if(!copy&&keys.includes("content")&&current()?.type!==l.type){assetNote.textContent="Content needs matching layer types.";return}
   const target=copy?M.layer(l.type,{...l,id:undefined,group:undefined,parents:undefined,locked:false,x:l.x+24,y:l.y+24}):current();
   if(!target)return;
-  if(documents().some(s=>[s,...s.variants].some(v=>v.layers.some(a=>a.inherit?.scene===doc.sourceId&&a.inherit.layer===target.id)))){
-   assetNote.textContent="This layer supplies other links. Detach its copies first.";return;
+  if(!project.canLink(documents(),target,l)){
+   assetNote.textContent="Choose a different source to avoid a circular link.";return;
   }
   if(copy&&new Blob([exportVisualOverlay({...doc,layers:[...doc.layers,target]})]).size>limit){assetNote.textContent="Copy exceeds 128 MiB.";return}
   shelf.close();
   change(()=>{
    if(copy)doc.layers.push(target);
    selected=target.id;extras.clear();selectedPart="";project.relink(target);
-   target.inherit={scene:d.sourceId,layer:l.id,keys};
+   target.inherit={scene:d.sourceId,layer:l.id,...(source.event?{event:source.event}:{}),keys};
   },"Linked properties updated.");
  }
  el("linkCopy").onclick=()=>connectLayer(true);
@@ -2140,6 +2185,19 @@
   const f=direction<0?frames.findLast(f=>f.time<here)||frames[0]:frames.find(f=>f.time>here)||frames.at(-1);
   loadFrame(f);seekMotion(f.time);
  };
+ const previewRate=el("previewRate");
+ const storedRate=localStorage.getItem("studio.previewFps");
+ if([...previewRate.options].some(o=>o.value===storedRate))previewRate.value=storedRate;
+ previewRate.onchange=()=>localStorage.setItem("studio.previewFps",previewRate.value);
+ for(const [key,delta] of [["frameNext",1],["framePrevious",-1]])el(key).onclick=()=>{
+  pauseTrack();
+  const slider=el("motionTime");
+  const time=M.stepFrame(+slider.value,+previewRate.value,delta,+slider.max);
+  const pose=current()?.motion.frames.find(f=>f.time===time);
+  if(pose)loadFrame(pose);else frameInputs[0].value=time;
+  seekMotion(time);
+  el("motionReadout").textContent=time.toFixed(4)+" s · "+Math.floor(time*previewRate.value+1e-7)+"f";
+ };
  el("posePlay").onclick=()=>{
   if(playingTrack)return pauseTrack();
   const slider=el("motionTime"),end=Number(slider.max);if(!end||busy||drag)return;
@@ -2147,7 +2205,7 @@
   seekMotion(start);const epoch=performance.now();el("posePlay").textContent="Pause";
   function play(now){
    const t=Math.min(end,start+Math.max(0,now-epoch)/1000);
-   seekMotion(t);frameInputs[0].value=t.toFixed(2);
+   seekMotion(t);frameInputs[0].value=M.poseTime(t);
    if(t<end)playingTrack=requestAnimationFrame(play);else pauseTrack();
   }
   playingTrack=requestAnimationFrame(play);
@@ -2188,7 +2246,7 @@
      let time=f.time;
      mark.setPointerCapture(e.pointerId);
      mark.onpointermove=ev=>{
-      time=Math.min(end,Math.max(0,Math.round((f.time+(ev.clientX-start)*end/w)*100)/100));
+      time=Math.min(end,Math.max(0,M.poseTime(f.time+(ev.clientX-start)*end/w)));
       mark.style.left=time/end*100+"%";mark.title=time+"s";el("motionReadout").textContent=time.toFixed(2)+" s";
      };
      mark.onlostpointercapture=()=>{
@@ -2219,7 +2277,7 @@
  el("duplicatePose").onclick=()=>{
   const l=current(),frames=l?.motion.frames;if(!frames?.length||l.locked||busy)return;
   const f=frames.find(k=>k.time===+frameInputs[0].value)||frames.at(-1);
-  const time=Math.round((f.time+1)*100)/100;
+  const time=M.poseTime(f.time+1);
   if(time>60||frames.some(k=>k.time===time)||frames.length>=60)return note("Choose a free time under 60 seconds.");
   loadFrame({...f,time});editFrame(false);
  };
@@ -2269,11 +2327,11 @@
   // Without keyframes, make the time ruler available for standalone
   // countdowns, entrance/exit timing and one cycle of ambient motion.
   const framesEnd=Math.max(0,...doc.layers.map(layer=>layer.motion.frames.at(-1)?.time||0));
-  const duration=framesEnd||Math.max(0,...doc.layers.filter(layer=>layer.visible).map(layer=>{
+  const duration=Math.max(framesEnd,...doc.layers.filter(layer=>layer.visible).map(layer=>{
    const t=layer.timer,m=layer.motion;
    const clock=t?.target?Math.max(0,Math.ceil((t.target-Date.now())/1000)):t?.seconds||0;
    const start=m.entrance==="none"?0:m.transition;
-   return Math.min(60,Math.max(clock,m.kind==="static"?0:m.seconds,start+(m.exit!=="none"&&m.hold?m.hold+m.transition:0)));
+   return Math.min(60,Math.max(clock,m.kind==="static"||m.frames.length?0:m.seconds,start+(m.exit!=="none"&&m.hold?m.hold+m.transition:0)));
   }));
   for(const b of el("posePresets").children)b.disabled=locked;
   el("motionScrub").hidden=locked||!duration;
@@ -2285,7 +2343,7 @@
   el("reversePoses").disabled=locked||l?.motion.frames.length<2;
   drawTimeline(duration);
   const track=el("frameTrack");track.replaceChildren();
-  for(const f of l?.motion.frames||[])track.append(button(f.time+"s","alt",()=>{loadFrame(f);if(!locked&&duration)seekMotion(f.time)},"Load keyframe at "+f.time+" seconds"));
+  for(const f of l?.motion.frames||[])track.append(button(Number(f.time.toFixed(4))+"s","alt",()=>{loadFrame(f);if(!locked&&duration)seekMotion(f.time)},"Load keyframe at "+f.time+" seconds"));
   el("poseEase").disabled=locked;
   for(const input of frameInputs)input.disabled=locked;
   el("setFrame").disabled=locked;el("removeFrame").disabled=locked||!l.motion.frames.length;
@@ -2294,6 +2352,7 @@
   const l=current();if(!l||busy||l.locked||selectedPart)return;
   const frame={ease:el("poseEase").value};
   for(const input of frameInputs){input.required=true;if(!input.reportValidity())return;frame[input.dataset.frame]=Number(input.value)}
+  frame.time=M.poseTime(frame.time);
   const frames=l.motion.frames.filter(f=>f.time!==frame.time);
   if(remove&&frames.length===l.motion.frames.length)return note("Select an existing keyframe time to delete.");
   if(!remove&&frames.length>=60)return note("Use up to 60 keyframes per layer.");
@@ -2818,7 +2877,7 @@
  }
  el("motionTime").oninput=e=>{
   pauseTrack();
-  const time=Number(e.target.value);
+  const time=M.poseTime(e.target.value);
   const f=current()?.motion.frames.find(k=>k.time===time);
   if(f)loadFrame(f);else frameInputs[0].value=time;
   seekMotion(time);

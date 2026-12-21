@@ -3,15 +3,7 @@
 const StudioORA=(()=>{
  const decode=bytes=>new TextDecoder("utf-8",{fatal:true}).decode(bytes);
  const check=(ok,reason)=>{if(!ok)throw Error("OpenRaster: "+reason)};
- const table=Uint32Array.from({length:256},(_,v)=>{
-  for(let i=0;i<8;i++)v=v&1?(v>>>1)^0xedb88320:v>>>1;
-  return v;
- });
- function crc(bytes){
-  let c=-1;
-  for(const b of bytes)c=table[(c^b)&255]^(c>>>8);
-  return (c^-1)>>>0;
- }
+ const crc=typeof module!=="undefined"&&module.exports?require("./archive-check.js"):StudioCRC;
  function archive(bytes,limit){
   const length=bytes.length;
   check(length>=22&&length<=limit,"invalid archive size");

@@ -10,21 +10,57 @@ function createSceneProject(M){
    else if(key==="content")delete target[prop];
   }
  }
- function synchronize(docs,only){
-  const roots=new Map(),pending=[],unresolved=[];
+ // Index by document, event and layer. A legacy unqualified reference may
+ // resolve only when it identifies one layer across all event variants.
+ function index(docs){
+  const map=new Map(),items=[];
+  const key=(scene,id,event)=>JSON.stringify([scene,id,event||""]);
+  function put(k,l){map.set(k,map.has(k)?null:l)}
   for(const d of docs)for(const scene of [d,...d.variants]){
-   for(const layer of scene.layers){
-    const id=JSON.stringify([d.sourceId,layer.id]);
-    if(layer.inherit){if(!only||only===d)pending.push(layer)}
-    else roots.set(id,layer);
+   for(const l of scene.layers){
+    items.push({d,l,event:scene.alert?.type});
+    put(key(d.sourceId,l.id),l);
+    if(scene.alert)put(key(d.sourceId,l.id,scene.alert.type),l);
    }
   }
-  for(const layer of pending){
-   const {scene,layer:id,keys}=layer.inherit,origin=roots.get(JSON.stringify([scene,id]));
-   if(origin)follow(layer,origin,keys);
-   else unresolved.push(layer.name);
+  return {items,find:ref=>ref&&map.get(key(ref.scene,ref.layer,ref.event))};
+ }
+ function canLink(docs,target,source){
+  const {find}=index(docs),seen=new Set([target]);
+  for(let l=source;l;l=find(l.inherit)){
+   if(seen.has(l))return false;
+   seen.add(l);
+  }
+  return true;
+ }
+ function synchronize(docs,only){
+  const {items,find}=index(docs),unresolved=[];
+  // Resolve independently per family. An intermediate scene may override
+  // typography while continuing to inherit its palette. Never edit parked
+  // scenes when evaluating the active one. Cycles retain the baked values.
+  for(const {d,l} of items){
+   if(!l.inherit||only&&d!==only)continue;
+   let missing=false;
+   for(const family of l.inherit.keys){
+    const seen=new Set([l]);
+    let origin=find(l.inherit);
+    while(origin&&!seen.has(origin)&&origin.inherit?.keys.includes(family)){
+     seen.add(origin);origin=find(origin.inherit);
+    }
+    if(!origin||seen.has(origin)||family==="content"&&origin.type!==l.type){missing=true;continue}
+    follow(l,origin,[family]);
+   }
+   if(missing)unresolved.push(l.name);
   }
   return unresolved;
+ }
+ function duplicate(scene,linked){
+  const copy=M.normalize({...scene,sourceId:null,name:scene.name.slice(0,100)+(linked?" linked":" copy")});
+  for(const l of copy.layers){
+   if(linked)l.inherit={scene:scene.sourceId,layer:l.id,keys:Object.keys(families)};
+   else delete l.inherit;
+  }
+  return copy;
  }
  function validated(designs,events){
   if(!Array.isArray(designs)||!designs.length||designs.length>24)throw Error("Choose 1–24 visual scenes.");
@@ -63,7 +99,20 @@ function createSceneProject(M){
  function mapping(raw){
   return ["design","alerts"].map((_,i)=>["matching","receiver"].includes(raw?.[i])?raw[i]:null);
  }
- function projectPack(designs,events,targets=[]){
+ const crc=typeof module!=="undefined"&&module.exports?require("./archive-check.js"):StudioCRC;
+ function cleanShelf(entries){
+  if(!Array.isArray(entries)||new TextEncoder().encode(JSON.stringify(entries)).length>2*1024*1024)throw Error("My assets exceeds the local shelf budget.");
+  return entries.map(item=>{
+   if(!item?.name||typeof item.name!=="string"||!Array.isArray(item.layers)||!item.layers.length||item.layers.length>100)throw Error("Invalid asset.");
+   return {name:item.name.slice(0,60),layers:item.layers.map(raw=>{
+    const layer=M.normalizeLayer(raw);
+    if(["image","video"].includes(layer.type)&&!layer.source)throw Error("Invalid shelf media.");
+    delete layer.inherit;
+    return layer;
+   })};
+  });
+ }
+ function projectPack(designs,events,targets=[],assets=[]){
   const {scenes,collection}=validated(designs,events);
   const sources=[],index=new Map();
   const data=JSON.stringify({format:"Overlay Studio",version:1,scenes,collection,targets:mapping(targets)},(key,v)=>{
@@ -71,13 +120,17 @@ function createSceneProject(M){
    if(!index.has(v)){index.set(v,sources.length);sources.push(v)}
    return index.get(v);
   });
-  const text=JSON.stringify({data:JSON.parse(data),sources});
+  const body=JSON.stringify({data:JSON.parse(data),sources,assets:cleanShelf(assets)});
+  const sum=crc(new TextEncoder().encode(body));
+  const text=body.slice(0,-1)+',"crc32":'+sum+'}';
   if(new TextEncoder().encode(text).length>128*1024*1024)throw Error("Backup exceeds 128 MiB.");
   return text;
  }
  function projectRead(text){
   if(typeof text!=="string"||new TextEncoder().encode(text).length>128*1024*1024)throw Error("Invalid backup size.");
-  const {data,sources}=JSON.parse(text);
+  const {crc32,...body}=JSON.parse(text);
+  if(crc32!==undefined&&crc32!==crc(new TextEncoder().encode(JSON.stringify(body))))throw Error("Damaged project. Try a previous backup.");
+  const {data,sources,assets=[]}=body;
   if(!Array.isArray(sources)||sources.length>3200||data?.format!=="Overlay Studio"||data.version!==1||!Array.isArray(data.scenes)||data.scenes.length>24)throw Error("Unsupported project version.");
   const used=new Set();
   for(const doc of [...data.scenes,...(data.collection?[data.collection]:[])]){
@@ -92,6 +145,8 @@ function createSceneProject(M){
   if(used.size!==sources.length)throw Error("Unreferenced media.");
   // Reapply the allowlist before any document reaches the editor.
   const result=validated(data.scenes,data.collection);
+  result.report.legacy=crc32===undefined;
+  result.assets=cleanShelf(assets);
   result.report.targets=mapping(data.targets).map((v,i)=>v&&["design","alerts"][i]+" / "+v).filter(Boolean);
   return result;
  }
@@ -110,6 +165,6 @@ function createSceneProject(M){
   for(const l of links)if(l.inherit)lastResolved.set(l,new Map(l.inherit.keys.map(k=>[k,value(l,k)])));
   return missing;
  }
- return {projectPack,projectRead,synchronize,resolve,relink:layer=>lastResolved.delete(layer)};
+ return {projectPack,projectRead,cleanShelf,index,canLink,duplicate,synchronize,resolve,relink:layer=>lastResolved.delete(layer)};
 }
 if(typeof module!=="undefined"&&module.exports)module.exports=createSceneProject;

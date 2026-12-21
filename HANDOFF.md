@@ -1,6 +1,6 @@
 # Nightly handoff
 
-Nightly 63 verified. B04 resend and remote refresh plus F02 OpenRaster subset submitted for Windows tests. Check latest job, then continue the shared editor matrix including F02, A03 and S01. No promotion.
+Nightly 64 passed including ORA conversion. Next verify the shared scene, recovery and frame-step candidate. Use the execution index in EDITOR-ROADMAP.md. Continue B04 real-device gates, A03 nested tools, S01 repair, F02 PSD and T02 work range. Nightly only.
 Start with [the authoritative implementation matrix](EDITOR-ROADMAP.md#authoritative-implementation-matrix). Retain open criteria through every handoff and update evidence by ID.
 
 The baseline for the architectural review is Nightly 57 (ba8353a). The current changes include dynamic selection geometry and font reflow, Neon wipe, path editing, motion transfer, equal gaps, Halo, media limits, pen pressure in Retouch, timer seeking, live ad timing and reuse of saved media. Verify the latest commit in Actions before relying on its build. Confirm the Windows job reports all seven effects and all four placements for arc, straight, arrow, path, ring, mask and typePath. See QA.md for remaining physical checks. Keep QA.md open until actual results are recorded.

@@ -282,6 +282,9 @@ app.whenReady().then(async()=>{
   check(el("motionReadout").textContent==="0.50 s","Wrong preview time");
   const paused=el("suiteCanvasSpace").lastElementChild.getAnimations({subtree:true});
   check(paused.some(a=>a.currentTime===500&&a.playState==="paused"),"Motion did not seek");
+  el("previewRate").value="60";el("framePrevious").click();
+  check(Math.abs(+time.value-29/60)<.00001,"Frame step rounded to hundredths");
+  el("frameNext").click();check(+time.value===.5,"Frame steps drifted");
   el("suiteMotionStop").click();
   check(el("suiteCanvasSpace").children.length===1,"Preview was not removed");
   el("suiteMotionPreview").click();
@@ -759,7 +762,15 @@ app.whenReady().then(async()=>{
    check(canvas.querySelector(".suiteArc")&&row().querySelector("button").draggable,"Restored copy cannot be edited");
    await el("folderOpen").onclick();el("sceneList").firstElementChild.click();
    check(row().textContent.includes("Caption"),"Lost original scene");
-   console.log("Editor geometry verified scene switching, linking and project restore");
+   await el("folderOpen").onclick();
+   await el("importScenes").onclick();
+   const picks=el("importSceneList").querySelectorAll("input");
+   check(picks.length===2,"Selective scene list missing");
+   picks[1].checked=true;el("insertScenes").click();
+   check(el("sceneList").children.length===2,"Selective import lost parked scene");
+   el("linkScene").click();await frame();
+   check(canvas.querySelector(".suiteArc"),"Linked scene copy lost artwork");
+   console.log("Editor geometry verified scene switching, linking, selective import and project restore");
   }
 
   {
