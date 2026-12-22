@@ -60,8 +60,12 @@ require("./async-completion.js")("update-install 1",async()=>{
  // Run the actual native update-install IPC body. It has two asynchronous
  // boundaries: network recheck and installer hashing. Neither can close a
  // newly opened native picker or act on another channel's staged installer.
- const mainSource=fs.readFileSync(require('node:path').join(__dirname,'../desktop/main.cjs'),'utf8');
- const installCode=mainSource.slice(mainSource.indexOf(" handler('update-install',"),mainSource.indexOf("\n}\nfunction configureUpdater"));
+ const rawMain=fs.readFileSync(require('node:path').join(__dirname,'../desktop/main.cjs'),'utf8');
+ function installerSource(raw){
+  const mainSource=raw.replace(/\r\n/g,'\n'),start=mainSource.indexOf(" handler('update-install',"),end=mainSource.indexOf("\n}\nfunction configureUpdater",start);
+  assert(start>=0&&end>start,"Missing native installer test boundary");return mainSource.slice(start,end);
+ }
+ const installCode=installerSource(rawMain);assert.equal(installerSource(rawMain.replace(/\r?\n/g,'\r\n')),installCode,"Windows CRLF extraction must match LF");
  let nativeInstall,closeScheduled=0,networkOpen=false,hashOpen=false;
  const nativeState={handler:(name,fn)=>nativeInstall=fn,ready:true,picking:false,checking:false,downloading:false,installing:false,restarting:false,changingChannel:false,installingCLI:false,status:{version:'1.2.0'},updateChannel:'release',lastCheckVerified:true,stagedVersion:'1.2.0',expectedReleaseVersion:'1.2.0',nightlyDownload:null,nightlyCandidate:null,releaseFile:'fixture.exe',releaseCandidate:{},canInstallStaged:()=>true,checkForUpdates:async()=>{if(networkOpen)nativeState.picking=true},verifyRelease:async()=>{if(hashOpen)nativeState.picking=true;return {}},releaseChecksum:()=>({}),publishReady:()=>{},publish:()=>{},stagedIntegrity:()=>({}),setImmediate:()=>closeScheduled++};
  vm.runInNewContext(installCode,nativeState);
