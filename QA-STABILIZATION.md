@@ -108,6 +108,10 @@ Open PSD in separate-pixel and merged modes. Edit, click Finish editing, then Di
 
 On an unmodified Windows install from the exact successful Nightly, click Verify Install Now; record exact logical version, official and installed SHA-256, result and file count. Check for Updates must not change verification status or trigger hashing; Verify Install must not check/download an update. On a spare test installation only, validate mismatch by modifying a harmless packaged resource; restore clean copy before use. Missing/expired GitHub manifest and unavailable GitHub authentication must fail safely, not report a match. Never modify the production installation. Account-free distribution/verification and feedback remain Issue #2.
 
+## Video playback continuity (T07)
+
+Use a longer visible video with distinctive time progression. While editing another layer or moving the video in Live sync, watch both Studio and actual OBS: video must not jump back to the beginning on each edit. Replace the clip, switch event/session, click Stop and replay; each must use the correct source/clock, not carry the wrong video across. Use the updated exported HTML/receiver. Confirm animation and audio-independent timing separately.
+
 ## Update/restart close guard
 
 On a spare Windows install, cancel an open/import, update and graphics restart while an unsaved draft is open. Save cancellation must preserve edits; a late new edit or file operation must veto close without losing other previews. Complete an update and a graphics restart with clean documents only, verify Settings and the expected version. Do not test against actual streaming sources.

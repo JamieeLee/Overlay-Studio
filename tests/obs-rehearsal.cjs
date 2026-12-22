@@ -64,6 +64,19 @@ real({user_name:'Broken'},'cheer');
 context.renderOverlayDocument=render;
 real({user_name:'AfterFailure'},'cheer');assert.equal(name(),'AfterFailure');tick(6000);
 assert.equal(last(),null);
+// Media continuation is scoped to the same session, source and event.
+// Real events, repetitions, stop and session changes must restart media.
+timers.clear();frames.length=0;
+const continuation=[];context.renderOverlayDocument=(_stage,design,_edit,_origins,keep)=>{frames.push(design);continuation.push(keep)};
+context.runStudioOutput(stage,project,M,(_p,_t,fn)=>real=fn);
+live({design:draft,revision:1});assert.equal(continuation.at(-1),false);
+live({design:changed,revision:2});assert.equal(continuation.at(-1),true);
+tick(6000);assert.equal(continuation.at(-1),false);
+live({design:adDraft,revision:3});assert.equal(continuation.at(-1),false);
+live({design:adDraft,session:'another',revision:1});assert.equal(continuation.at(-1),false);
+real({user_name:'RealNew',bits:1},'cheer');assert.equal(continuation.at(-1),false);
+tick(6000);assert.equal(continuation.at(-1),false);
+context.renderOverlayDocument=render;
 console.log('OBS continuous alert and ad rehearsal: matching/receiver targeting, repeat, priority FIFO, live edits, stop and lease expiration passed.');
 
 // A clean editor document may be newer than the HTML already loaded in OBS.

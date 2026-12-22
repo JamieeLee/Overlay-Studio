@@ -240,9 +240,10 @@
         "tests/overlay-suite.cjs",
         "tests/obs-size.cjs",
         "tests/obs-connection.cjs",
-        "tests/studio-electron.cjs"
+        "tests/studio-electron.cjs",
+        "tests/obs-rehearsal.cjs"
       ],
-      "remaining": "100-layer physical responsiveness/memory, stale receiver recovery and renderer lifecycle soak."
+      "remaining": "Same-document/session unchanged video continuity regression; native Windows and real OBS acceptance, full animation continuity, 100-layer physical responsiveness/memory, stale receiver recovery and renderer lifecycle soak remain."
     },
     "T08": {
       "status": "partial",

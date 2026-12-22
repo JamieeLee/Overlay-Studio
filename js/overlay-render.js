@@ -219,7 +219,7 @@ function studioCurve(layer,w,h){
  }
  return d+(closed?" Z":"");
 }
-function renderOverlayLayer(layer,editing=false){
+function renderOverlayLayer(layer,editing=false,existingVideo=null){
  const node=document.createElement("div");
  node.className="suite-layer"+(editing?" suite-edit-layer":"");
  node.dataset.layerId=layer.id;
@@ -341,12 +341,14 @@ function renderOverlayLayer(layer,editing=false){
  }else if(layer.type==="image"||layer.type==="video"){
   const video=layer.type==="video";
   if(layer.source&&(!video||/^data:video\/(webm|mp4);base64,[a-z0-9+/=]+$/i.test(layer.source))){
-   const img=document.createElement(video?"video":"img");
+   const img=video&&existingVideo||document.createElement(video?"video":"img");
    if(video){
     img.muted=img.defaultMuted=img.loop=img.playsInline=true;
     img.preload="auto";img.autoplay=!document.documentElement?.dataset?.suiteStill;
    }else img.alt="";
-   img.src=layer.source;img.draggable=false;
+   // Assigning an identical src still resets Chromium playback. Retain the
+   // decoded element only for a same-document/session, same-source edit.
+   if(!video||!existingVideo)img.src=layer.source;img.draggable=false;
    node.style.overflow="hidden";
    const masks={oval:"ellipse(50% 50% at center)",rounded:"inset(0 round 12%)",diamond:"polygon(50% 0,100% 50%,50% 100%,0 50%)"};
    if(masks[layer.mask])node.style.clipPath=masks[layer.mask];
@@ -442,8 +444,22 @@ function timerLabel(layer,now,origin){
  const time=(hours?pad(hours)+":":"")+pad(minutes)+":"+pad(left%60);
  return layer.text.includes("{timer}")?layer.text.replaceAll("{timer}",time):[layer.text,time].filter(Boolean).join(" ");
 }
-function renderOverlayDocument(stage,doc,editing=false,origins=new Map()){
- stage.stopTickers?.();
+function renderOverlayDocument(stage,doc,editing=false,origins=new Map(),continueMedia=false){
+ // Keep media identity scoped by document and event, never across real event
+ // playback, explicit repeat, opening another design or changed source bytes.
+ const mediaScope=JSON.stringify([doc.sourceId,doc.alert?.type||null]),previousVideos=new Map(),resume=[];
+ if(continueMedia&&stage.mediaScope===mediaScope){
+  for(const node of stage.querySelectorAll(".suite-layer")){
+   const video=node.querySelector("video");if(video&&!video.error)previousVideos.set(node.dataset.layerId,{video,playing:!video.paused});
+  }
+ }
+ stage.stopTickers?.();stage.mediaScope=mediaScope;
+ const renderLayer=l=>{
+  const previous=l.type==="video"?previousVideos.get(l.id):null;
+  const retained=previous?.video.getAttribute("src")===l.source?previous:null;
+  if(retained?.playing)resume.push(retained.video);
+  return renderOverlayLayer(l,editing,retained?.video);
+ };
  const clockStart=Date.now(),clocks=[];
  if(doc.layers.some(l=>l.timer&&l.visible)){
   doc={...doc,layers:doc.layers.map((layer,index)=>{
@@ -467,13 +483,13 @@ function renderOverlayDocument(stage,doc,editing=false,origins=new Map()){
    while(end<doc.layers.length&&doc.layers[end].group===first.group&&JSON.stringify(doc.layers[end].effects)===key)end++;
   }
   if(end===start+1){
-   const node=renderOverlayLayer(first,editing);nodes.push(node);stack.push(node);
+   const node=renderLayer(first);nodes.push(node);stack.push(node);
   }else{
    const group=document.createElement("div");
    group.dataset.effectGroup=first.group;
    Object.assign(group.style,{position:"absolute",left:"0",top:"0",width:doc.width+"px",height:doc.height+"px",pointerEvents:"none"});
    for(const l of doc.layers.slice(start,end)){
-    const node=renderOverlayLayer({...l,effects:[]},editing);
+    const node=renderLayer({...l,effects:[]});
     if(editing)node.style.pointerEvents="auto";
     nodes.push(node);group.append(node);
    }
@@ -483,6 +499,7 @@ function renderOverlayDocument(stage,doc,editing=false,origins=new Map()){
   start=end;
  }
  stage.replaceChildren(...stack);
+ for(const video of resume)if(video.autoplay)video.play().catch(()=>{});
  // Measure in layer axes before starting motion. Batch writes and reads so
  // an entire scene needs one layout, independent of the number of letters.
  // Use local coordinates so zoom and rotation never inflate the handles.
@@ -678,21 +695,21 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
  let playing=false;
  const savedOrigins=new Map();
  let liveOrigins=new Map();
- function render(design,event,origins){
+ function render(design,event,origins,continueMedia=false){
   stage.style.width=design.width+"px";stage.style.height=design.height+"px";
   fit(design);
-  renderOverlayDocument(stage,eventDesign(design,event),false,origins);
+  renderOverlayDocument(stage,eventDesign(design,event),false,origins,continueMedia);
  }
  // Rehearsal is a leased, independent visual state. The published event
  // queue always has priority and never receives synthetic endless events.
  let session=null,expiry,revision,rehearsal,cancelRepeat;
  function clearRehearsal(){cancelRepeat?.();cancelRepeat=null}
  function clearFrame(){stage.stopTickers?.();stage.replaceChildren()}
- function paintRehearsal(){
+ function paintRehearsal(continueMedia=false){
   clearRehearsal();
   if(playing||!session||!rehearsal)return;
   const design=rehearsal;
-  try{render(design,design.alert?alertSample(design.alert.type):null,liveOrigins)}catch{console.warn("Could not render Studio rehearsal");stopSession();return}
+  try{render(design,design.alert?alertSample(design.alert.type):null,liveOrigins,continueMedia)}catch{console.warn("Could not render Studio rehearsal");stopSession();return}
   if(design.alert){
    cancelRepeat=afterAlert(stage,design,()=>{
     if(!playing&&rehearsal===design){liveOrigins.clear();paintRehearsal()}
@@ -770,10 +787,11 @@ function runStudioOutput(stage,project,model,listen,fit=()=>{}){
    if(d.design&&(session!==d.session||revision!==d.revision)){
     if(d.design.sourceId!==project.sourceId&&project.layers.length)return;
     const design=restoreMedia(d.design);
-    if(session!==d.session||rehearsal?.alert?.type!==design.alert?.type)liveOrigins.clear();
+    const sameSession=session===d.session&&rehearsal?.alert?.type===design.alert?.type&&rehearsal?.sourceId===design.sourceId;
+    if(!sameSession)liveOrigins.clear();
     for(const id of liveOrigins.keys())if(!design.layers.some(l=>l.id===id&&l.timer))liveOrigins.delete(id);
     session=d.session;revision=d.revision;rehearsal=design;
-    if(!playing)paintRehearsal();
+    if(!playing)paintRehearsal(sameSession);
    }
    if(session!==d.session)return;
    clearTimeout(expiry);expiry=setTimeout(stopSession,20000);

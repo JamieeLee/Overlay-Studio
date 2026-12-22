@@ -295,5 +295,21 @@
       "tests/studio-electron.cjs"
     ],
     "reason": "Fix erase reframe at exact 8px lower dimension boundary without moving retained dot, index editor stroke-hit lookup once per layer rather than quadratic scanning, enforce canonical drawing point budget when links grow and while connecting/copying links. Preserve baked strokes when inherited growth will exceed scene budget; retry when capacity returns; verify archive restore and inactive variants count."
+  },
+  {
+    "id": "scoped-video-continuity",
+    "kind": "behavior",
+    "areas": [
+      "T07",
+      "A09",
+      "B03",
+      "B04",
+      "F05"
+    ],
+    "tests": [
+      "tests/obs-rehearsal.cjs",
+      "tests/studio-electron.cjs"
+    ],
+    "reason": "Reproduce playback reset on unrelated editor change; preserve decoded video element and media clock only for same document/event/layer/unchanged source and same rehearsal session revision. Keep real FIFO, explicit repeat, session switch, source replacement and Stop as fresh playback. Actual editor and standalone receiver tests assert identity, time, playing state and replaced media; mock test asserts continuation scope."
   }
 ]

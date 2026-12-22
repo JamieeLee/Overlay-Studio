@@ -482,7 +482,7 @@
  function paintCanvas(){
   project.resolve(doc,documents());
   clearStroke();
-  stopMotion();renderOverlayDocument(stage,eventDesign(doc,alertSample(doc.alert?.type)),true);
+  stopMotion();renderOverlayDocument(stage,eventDesign(doc,alertSample(doc.alert?.type)),true,new Map(),true);
   collectBounds();
   selectionBox=null;paintTool();paintSelection();fit();
  }
@@ -810,7 +810,7 @@
    if(!project&&file.size>smallLimit)throw Error("Custom HTML is limited to 2 MiB.");
    const target=!!(project?.alert||project?.collection);
    if((target===notifications?dirty():other?.dirty)&&!confirm("Replace the unsaved "+(target?"alert collection":"design")+"?"))return;
-   stopDesign();cancelDrawing();busy=false;switchWorkspace(target?"notifications":"overlays");busy=true;
+   stopDesign();cancelDrawing();busy=false;switchWorkspace(target?"notifications":"overlays");busy=true;stage.mediaScope=null;
    layerView=freshView();extras.clear();selectedPart="";pointLayer=null;el("keyframeEditor").open=false;
    if(project){waitingForViewer=false;mode="visual";doc=project;field.value="";selected=null;if(target)focusEvent();note("Visual overlay opened. All editable layers restored.")}
    else{mode="custom";doc=M.create();field.value=html;selected=null;note("Custom HTML opened. Export a new copy to preserve the original.")}
@@ -2114,7 +2114,7 @@
    layerView:freshView(),raw:"",group:"overview",timelineOpen:false,status:"Unpublished scene.",dirty:true};
  }
  function loadState(state){
-  stopDesign();stopMotion();cancelDrawing();extras.clear();pointLayer=null;waitingForViewer=false;
+  stage.mediaScope=null;stopDesign();stopMotion();cancelDrawing();extras.clear();pointLayer=null;waitingForViewer=false;
   ({doc,mode,selected,name,newDraft,undo,redo,baseline,savedFile,selectedPart,inspectorTab,layerView}=state);
   extras=new Set(state.multi||[]);
   field.value=state.raw;el("suitePropertyPage").value=state.group;el("keyframeEditor").open=!!state.timelineOpen;

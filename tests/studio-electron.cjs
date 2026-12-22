@@ -831,6 +831,7 @@ app.whenReady().then(async()=>{
   const brightness=document.querySelector('[data-suite-prop=brightness]');
   brightness.value="130";brightness.dispatchEvent(new Event("input"));brightness.dispatchEvent(new Event("change"));
   const edited=canvas.querySelector("video");
+  check(edited===video,"Editing mask or colors recreated the active video element");
   check(edited.parentElement.style.clipPath.startsWith("path(")&&edited.style.filter.includes("130%")&&edited.style.transform.includes("-1"),"Video adjustments missing");
   await window.overlaySuite.export();
   const mediaHtml=files.at(-1);
@@ -1203,6 +1204,12 @@ app.whenReady().then(async()=>{
   document.body.append(testStage);renderOverlayDocument(testStage,drawingDoc,true);
   const small=testStage.querySelector("video");if(small.readyState<2)await new Promise((resolve,reject)=>{small.onloadeddata=resolve;small.onerror=reject});
   await frame();
+  // Exact local media identity: a normal redraw keeps decoded video, a
+  // different document renders a fresh element even with identical layer IDs.
+  small.pause();small.currentTime=.15;
+  renderOverlayDocument(testStage,drawingDoc,true,new Map(),true);
+  check(testStage.querySelector("video")===small&&Math.abs(small.currentTime-.15)<.05,"Editor projection reset video on an unrelated edit");
+  small.play().catch(()=>{});await frame();
   return [files[0],files[2],exportVisualOverlay(sampleDoc),combined,mediaHtml,glowProof,fireProof,titleProof,clockProof,exportVisualOverlay(drawingDoc)];
  })()`);
  {
@@ -1226,6 +1233,27 @@ app.whenReady().then(async()=>{
   return layer.querySelectorAll("path[data-stroke-id]").length===2&&stage.querySelectorAll(".suite-layer").length===3&&!stage.querySelector("[data-editor-hit]")&&getComputedStyle(document.body).backgroundColor==="rgba(0, 0, 0, 0)";
  })()`);
  assert(exported,"Self-contained HTML lost composition/alpha or leaked editor geometry");
+ await wc.executeJavaScript(`(async()=>{
+  const stage=document.getElementById("suite-output"),d=JSON.parse(document.getElementById("twitch-overlay-project").textContent);
+  const check=(ok,text)=>{if(!ok)throw Error(text)};
+  const emit=(session,revision,design=d,stop=false)=>dispatchEvent(new CustomEvent("OverlayStudioLive",{detail:{target:d.sourceId,session,revision,design,stop}}));
+  const wait=async test=>{for(let i=0;i<100;i++){if(test())return;await new Promise(r=>setTimeout(r,25))}throw Error("Video readiness timed out")};
+  const saved=stage.querySelector("video");emit("media-a",1);const v=stage.querySelector("video");check(v!==saved,"New live session reused published media");
+  await wait(()=>v.readyState>=2);v.pause();v.currentTime=.15;
+  const edit=structuredClone(d);edit.layers[0].x+=15;emit("media-a",2,edit);
+  check(stage.querySelector("video")===v&&Math.abs(v.currentTime-.15)<.05,"Live edit recreated or reset video");
+  await v.play();await wait(()=>!v.paused);emit("media-a",3,edit);await wait(()=>!v.paused);
+  check(stage.querySelector("video")===v,"Playing live video replaced by edit");
+  emit("media-b",1,edit);const next=stage.querySelector("video");check(next!==v,"New rehearsal reused previous video's element");
+  const changed=structuredClone(edit),layer=changed.layers.find(l=>l.type==="video");
+  // Different bytes, same source layer ID. A zero-length EBML Void is valid.
+  const bytes=Uint8Array.from(atob(layer.source.split(",")[1]),c=>c.charCodeAt(0)),padded=new Uint8Array(bytes.length+2);
+  padded.set(bytes);padded.set([0xec,0x80],bytes.length);new DataView(padded.buffer).setUint32(44,padded.length-48);
+  layer.source="data:video/webm;base64,"+btoa(String.fromCharCode(...padded));emit("media-b",2,changed);
+  const replaced=stage.querySelector("video");check(replaced!==next&&replaced.getAttribute("src")===layer.source,"Changed video bytes reused stale decoded media");
+  emit("media-b",2,changed,true);check(stage.querySelector("video")!==replaced&&stage.querySelector("video").getAttribute("src")===d.layers.find(l=>l.type==="video").source,"Stop failed to restore published video independently");
+ })()`);
+ console.log("Editor and self-contained OBS receiver retain video playback across same-session edits; replacement, new session and Stop reset independently");
  const cp=require("node:child_process"),encoder=cp.spawnSync("ffmpeg",["-hide_banner","-encoders"],{encoding:"utf8",windowsHide:true});
  if(encoder.status===0&&encoder.stdout.includes("libvpx-vp9")){
   const fs=require("node:fs/promises"),tmp=await fs.mkdtemp(path.join(require("node:os").tmpdir(),"studio-ink-clip-")),file=path.join(tmp,"drawing.webm");
