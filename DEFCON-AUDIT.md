@@ -1,5 +1,7 @@
 # DEFCON stabilization audit — Issue #1
 
+2026-12-22: [Nightly 85](https://github.com/JamieeLee/Overlay-Studio/actions/runs/51044831431), exact commit `6eac40abe3239f6343b3c75a00a437e2030018fe`, passed native Windows checks including scoped video continuity and all four artifacts. Maintainer authorized consolidated 1.4.0 Dev/Main publication of that application code as an exception to the promotion freeze. Audit and physical gates remain OPEN; see the current HANDOFF and [Issue #1](https://github.com/JamieeLee/Overlay-Studio/issues/1).
+
 Status: continue source cleanup before maintainer testing. Nightly 84 (raw 88, `6653c08d`, [run 51043466363](https://github.com/JamieeLee/Overlay-Studio/actions/runs/51043466363)) passed exact Windows source/coverage/installer/integrity/fixture/version artifacts; native drawing+video/PNG alpha, 3 MiB Live sync ink, all seven cold file sizes, actual PSD close IPC, 8 surfaces × 7 effects × 4 placements, and linked drawing budget regression. Windows FFmpeg unavailable; native clip gate remains. #7/#8 and P0 automated repairs retained; physical installed SHA and OBS remain open. New same-session video continuity correction locally green, Windows pending. Feature development/promotion remain frozen. [Manual checklist](QA-STABILIZATION.md) and [coverage inventory](tests/coverage-manifest.json) retain the full acceptance record.
 
 ## P0 baseline

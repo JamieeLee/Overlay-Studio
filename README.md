@@ -4,9 +4,9 @@
 
 Overlay Studio combines a visual graphics editor and a dedicated ad marquee designer for streamers. Create editable browser-source overlays for OBS Studio, or export transparent still images for use on stream and elsewhere.
 
-[What changed in 1.3.0](CHANGELOG.md) · [Report a problem](https://github.com/JamieeLee/Overlay-Studio/issues)
+[What changed in 1.4.0](CHANGELOG.md) · [Report a problem](https://github.com/JamieeLee/Overlay-Studio/issues)
 
-**Updating an existing OBS design?** For continuous previews, save the HTML again and refresh that browser source in OBS. Include your installed version and update channel when reporting an issue.
+**Updating an existing OBS design?** For continuous previews, save the HTML again and refresh that browser source in OBS. Include your installed version and update channel when reporting an issue. Back up editable projects before updating; new drawing layers cannot be edited by older versions. Physical OBS/LAN acceptance and the expanded editor audit remain in progress.
 
 ## Download
 
@@ -43,7 +43,7 @@ Run the installer and open **Overlay Studio** from the Start menu. OBS Studio is
 
 To revise an existing design, select **Open HTML** and choose its saved HTML file. Confirm replacement only when you intend to update that file. Preserve an HTML copy even when exporting still images.
 
-## Working on the canvas (nightly)
+## Working on the canvas
 
 Design Studio, alerts, layered ads and timed ad messages share the same viewport controls. Zoom under the pointer with the wheel. Zooming out stops at **Fit**, including after a window, dock or canvas resize. In Fit, scrolling messages travel across the full workspace. Choose **Output frame** to check the exact entry and exit points at the OBS aspect ratio. Drag empty space to move the view. Over artwork, choose **Pan**, hold Space while dragging, or drag with the middle mouse button. Press **Esc** to leave Pan and **Fit** to recenter. Zoom and pan leave layer positions and OBS output unchanged.
 
@@ -92,7 +92,7 @@ Use **Output frame** to check which parts of a rotated or oversized layer fall i
 - **Media → Mask** clips images and videos to a preset or a copy of a drawn path with three or more points. Use **Color and focus** for brightness, contrast, saturation, hue and blur. **Replace media** keeps the layer's position, mask and keyframes.
 - **Retouch** opens an image up to 16 megapixels for painting, erasing and restoring pixels. Pen pressure varies the brush diameter on supported tablets. Turn it off for a fixed width. Apply creates a still image, including when the source was animated. Studio may compress the copy as WebP. Undo in the main editor restores the previous layer. The source file stays untouched.
 
-## Alerts and motion (nightly)
+## Alerts and motion
 
 Use **Design Studio** for stream overlays and channel graphics. Try **Template → Chat · Pulse**, **Chat · Frost**, or **Chat · Voltage** and choose **New**. These animate the frame around your chat source. The transparent area leaves the messages visible.
 
@@ -122,7 +122,7 @@ Use **Alerts & Ads** for event graphics. **File → Open design** opens design H
 3. Select a diamond in the timeline to load a pose, or drag it to change its time within the current timeline. The time field can extend the animation up to 60 seconds. **Copy +1s** repeats a pose one second later. **Reverse** reverses the selected layer’s keyframe order.
 4. Scrub **Preview time** to see the composition. Use **Stop preview** to resume editing.
 
-### Projects and media (nightly)
+### Projects and media
 
 Video travels inside the HTML file, so moving it to a second PC requires no separate media folder. The media inspector shows the selected file size. My assets, custom HTML and standalone marquee files retain separate budgets. For local OBS, click Add to OBS after saving visual HTML to create a file-backed source in the current scene or refresh an exact match while offline. Dragging still works. For two PCs, use a synchronized file on the OBS machine. Live draft updates use the same authenticated socket across the LAN.
 
@@ -169,7 +169,7 @@ MIT License. Created by Jamie Linux.
 
 Independent software; not affiliated with, endorsed by, or sponsored by Twitch or OBS Studio.
 
-### Nightly visual projects
+### Visual projects
 
 Use **Project folder → Design scenes** to keep a second scene open alongside the first. In **Layers → Arrange → My assets**, expand sharing, choose an original layer and select which properties should follow it. Insert a linked copy or link the selection. Moving a copy leaves its source in place. Edit an inherited category to make it local or use Detach. Republish changed scenes before going live.
 

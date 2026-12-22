@@ -104,7 +104,7 @@ Run the repository checks on the exact Nightly commit. Record follow-ups before 
 
 ### Stabilization regression contract
 
-For new or updated behavior, map every affected production module and acceptance area in tests/coverage-manifest.json; amend the corresponding regression tests, then append a uniquely identified record in tests/change-coverage.json. A maintenance-only record requires a factual rationale. Run `node tests/coverage-contract.cjs --base <prior-commit-sha>` on the committed candidate; Nightly checks this against the actual push base. A passed inventory is not proof of coverage quality. Review failure-path assertions, verify regressions red on old code when feasible, and retain independent Windows Electron and physical QA. Issue #1 currently freezes functionality and promotion. Issue #2 is deferred.
+For new or updated behavior, map every affected production module and acceptance area in tests/coverage-manifest.json; amend the corresponding regression tests, then append a uniquely identified record in tests/change-coverage.json. A maintenance-only record requires a factual rationale. Run `node tests/coverage-contract.cjs --base <prior-commit-sha>` on the committed candidate; Nightly checks this against the actual push base. A passed inventory is not proof of coverage quality. Review failure-path assertions, verify regressions red on old code when feasible, and retain independent Windows Electron and physical QA. Issue #1 currently freezes functionality and promotion outside the explicitly approved Nightly 85 → 1.4.0 consolidation. Keep the audit and physical QA open. Issue #2 is deferred.
 
 ### Nightly numbering (effective after workflow run 77)
 
