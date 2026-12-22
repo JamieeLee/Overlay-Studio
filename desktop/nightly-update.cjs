@@ -30,6 +30,17 @@ const numberOf=version=>Number(/-nightly\.(\d+)$/.exec(version)?.[1]||0);
 function selectRuns(runs,current){
  return runs.filter(r=>r.head_branch==='nightly'&&r.status==='completed'&&r.conclusion==='success'&&Number.isSafeInteger(r.id)&&r.id>0&&Number.isSafeInteger(r.run_number)&&r.run_number>current&&/^[0-9a-f]{40}$/.test(r.head_sha)).sort((a,b)=>b.run_number-a.run_number||b.id-a.id);
 }
+// Same resolver for available updates AND installed-build verification.
+function logicalNightlyNumber(run,artifacts){
+ if(!Number.isSafeInteger(run.run_number)||run.run_number<1)return null;
+ if(run.run_number<NUMBERING_START_RUN)return run.run_number;
+ const markers=artifacts.filter(a=>typeof a.name==="string"&&a.name.startsWith(VERSION_MARKER)&&!a.expired&&a.size_in_bytes>0);
+ if(markers.length!==1)return null;
+ const value=markers[0].name.slice(VERSION_MARKER.length);
+ if(!/^\d+$/.test(value))return null;
+ const number=Number(value);
+ return Number.isSafeInteger(number)&&number>=77&&number<=run.run_number?number:null;
+}
 async function findNightly(version,command=gh){
  // GitHub's filtered workflow listing can lag behind completed runs.
  const {workflow_runs:runs}=JSON.parse(await command(['api','repos/'+REPO+'/actions/workflows/nightly.yml/runs?per_page=100','-H','Cache-Control: no-cache'],30000));
@@ -38,15 +49,8 @@ async function findNightly(version,command=gh){
   const {artifacts}=JSON.parse(await command(['api','repos/'+REPO+'/actions/runs/'+run.id+'/artifacts?per_page=100','-H','Cache-Control: no-cache'],30000));
   if(!Array.isArray(artifacts))throw Error('Invalid Nightly artifact response.');
   if(!artifacts.some(a=>a.name===ARTIFACT&&!a.expired&&a.size_in_bytes>0))continue;
-  let number=run.run_number;
-  if(run.run_number>=NUMBERING_START_RUN){
-   const markers=artifacts.filter(a=>typeof a.name==="string"&&a.name.startsWith(VERSION_MARKER)&&!a.expired&&a.size_in_bytes>0);
-   if(markers.length!==1)continue;
-   const value=markers[0].name.slice(VERSION_MARKER.length);
-   if(!/^\d+$/.test(value))continue;
-   number=Number(value);
-   if(!Number.isSafeInteger(number)||number<77||number>run.run_number||number<=numberOf(version))continue;
-  }
+  const number=logicalNightlyNumber(run,artifacts);
+  if(number===null||number<=numberOf(version))continue;
   return {id:run.id,number,runNumber:run.run_number,sha:run.head_sha};
  }
  return null;
@@ -102,4 +106,4 @@ async function installNightly(download,installDir){
  const child=spawn(download.file,installerArgs(installDir),{detached:true,stdio:'ignore',windowsHide:true});
  await new Promise((resolve,reject)=>{child.once('error',reject);child.once('spawn',resolve)});child.unref();
 }
-module.exports={gh,numberOf,selectRuns,validateManifest,findNightly,downloadNightly,installNightly,installerArgs,cleanNightlyCache,replaceNightly,prerequisites,installCLI};
+module.exports={gh,numberOf,selectRuns,logicalNightlyNumber,validateManifest,findNightly,downloadNightly,installNightly,installerArgs,cleanNightlyCache,replaceNightly,prerequisites,installCLI};

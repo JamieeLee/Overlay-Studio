@@ -98,7 +98,7 @@
   finally{verify.disabled=false}
  }
  verify.onclick=verifyInstalled;
- check.onclick=()=>{void verifyInstalled();return native.updateCheck().catch(()=>{message.textContent='Update check failed.'})};
+ check.onclick=()=>native.updateCheck().catch(()=>{message.textContent='Update check failed.'});
  channel.onchange=async()=>{
   if(busy){channel.value=savedChannel;return}
   const value=channel.value;

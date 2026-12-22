@@ -8,7 +8,8 @@
  const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; media-src data:; form-action \'none\'; base-uri \'none\'; frame-src \'none\'; object-src \'none\'">';
  let alertTimer,testCanvas,cancelAlert,scrubbing=false;
  let doc=M.create(),mode="visual",selected=null,name="Overlay Studio.html",busy=false,newDraft=false,scale=1,drag=null,undo=[],redo=[],selectionBox=null;
- const snap=()=>M.snapshot({mode,doc,raw:mode==="custom"?field.value:""});
+ const documentSnapshot=(mode,doc,raw="")=>M.snapshot({mode,doc,raw:mode==="custom"?raw:""});
+ const snap=()=>documentSnapshot(mode,doc,field.value);
  let baseline=snap(),savedFile=null,selectedPart="",inspectorTab="properties",motionPreview=[];
  const partNames={border:"Frame border",corners:"Corner accents",nameplate:"Nameplate",title:"Title text",panel:"Panel",subtitle:"Subtitle",leftScore:"Left score",rightScore:"Right score",rightTitle:"Right team",value:"Value",accent:"Accent",track:"Progress track",progress:"Progress fill"};
  const partTextKeys={title:"text",subtitle:"subtitle",leftScore:"value",rightScore:"rightValue",rightTitle:"right",value:"value"};
@@ -40,7 +41,7 @@
   el("addTimer").disabled=busy||mode!=="visual"||doc.layers.length>=100||(notifications&&(!doc.alert||waitingForViewer));
   el("suiteImport").disabled=busy||mode!=="visual"||(notifications&&!doc.alert);
   for(const id of ["startThumbnail","suiteNew","suiteOpen","suiteMode","suiteTemplate","suiteAddImage"])el(id).disabled=busy;for(const card of el("suiteComponents").children)card.disabled=busy;
-  field.readOnly=busy;paintHistory();
+  field.readOnly=busy;paintHistory();if(el("finishDialog").open)paintFinishDialog();
  }
  function pushUndo(before){queueRecovery();undo.push(before);if(undo.length>25)undo.shift();redo=[]}
  const drafts=createStudioDrafts(M,()=>({doc,target:current(),part:selectedPart,history:undo,revision:undo.at(-1)}),
@@ -664,7 +665,7 @@
    if(media)await importMedia(files,null,replace);
    else await importFile(files[0],item.id);
   }catch(error){note("Could not open file. "+error.message)}
-  finally{picking=false}
+  finally{picking=false;if(el("finishDialog").open)paintFinishDialog()}
  }
  function open(){return chooseArtwork()}
  function fileCommand(cmd){
@@ -2054,7 +2055,7 @@
  }
  function stateFor(d){
   return {doc:d,mode:"visual",selected:null,name:d.name+".html",newDraft:true,undo:[],redo:[],
-   baseline:M.snapshot({doc:d,mode:"visual",raw:""}),savedFile:null,selectedPart:"",inspectorTab:"properties",
+   baseline:documentSnapshot("visual",d),savedFile:null,selectedPart:"",inspectorTab:"properties",
    layerView:freshView(),raw:"",group:"overview",timelineOpen:false,status:"Unpublished scene.",dirty:true};
  }
  function loadState(state){
@@ -2287,7 +2288,7 @@
       if(!M.readVisual(text))throw Error("Choose a visual design. Open saved ad messages through Settings → Overlay file.");
       folders.close();await importFile(new File([text],file.name,{type:"text/html"}),id);
      }catch(e){el("folderLocation").textContent=e.message}
-     finally{picking=false}
+     finally{picking=false;if(el("finishDialog").open)paintFinishDialog()}
     }));
    }
    if(!files.length)folderList.textContent="No HTML designs yet.";
@@ -2729,7 +2730,7 @@
    receiverFile=file;el("dragReceiver").hidden=false;el("testReceiver").disabled=false;
    result.textContent="Drag "+file.name+" to OBS as a Browser source.";
   }catch(e){result.textContent=e.message}
-  finally{creatingReceiver=false;el("createReceiver").disabled=false}
+  finally{creatingReceiver=false;el("createReceiver").disabled=false;if(el("finishDialog").open)paintFinishDialog()}
  };
  el("dragReceiver").ondragstart=e=>{e.preventDefault();if(receiverFile)window.studioDesktop.dragOverlay(receiverFile.id)};
  el("testReceiver").onclick=()=>sendDraft(receiverId());

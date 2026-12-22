@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Fix Discard & exit after opening PSD, SVG or OpenRaster and when switching between new/parked scenes. Keep the unsaved-change guard and explain save or exit failures in the dialog.
+- Verify the installed Nightly against its exact successful build version, including retry builds. Check for Updates and Verify Install Now are independent actions.
 - Make thin vector strokes selectable with a small screen-pixel tolerance at Fit and other zoom levels, including rotated artwork. Hit testing follows the actual curve, leaves transparent areas accessible to underlying layers, and never changes exported artwork.
 - Move animation into a dedicated canvas-bottom dock with all layer tracks, time ruler, playhead and pose properties. Preview controls sample the same segment easing as playback; retime the last pose later without changing the full preview range until committed. Preserve exact capture time, undo/redo and saved HTML.
 - Keep Draw armed between strokes with dedicated Select/Draw/Path controls, editable smoothed curves, dots, independent stroke color and width, and one undo per committed stroke. Cancel a pending stroke without moving existing art.

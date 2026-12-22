@@ -195,5 +195,33 @@
       "tests/studio-electron.cjs"
     ],
     "reason": "Native SVG painted-path selection was subpixel-strict at Fit and grouped effect wrappers could accept empty path rectangle hits. Add a transparent editor-only curve target with a constant screen-pixel allowance, preserve underlying layer picking outside the curve, and test actual hit routing, zoom, rotated move, undo, lock, hidden layers, saved source and reopen."
+  },
+  {
+    "id": "finish-transaction-import-snapshot",
+    "kind": "behavior",
+    "areas": [
+      "A01",
+      "A02",
+      "S02",
+      "F02",
+      "F03"
+    ],
+    "tests": [
+      "tests/studio-electron.cjs"
+    ],
+    "reason": "Canonical imported-document snapshot order fixes Discard & exit dirty-state false positive for PSD, ORA, SVG and new scenes. Real dialog tests cover layered/merged PSD, visual/custom HTML, thumbnail, parked and inactive drafts, linked marquee, save cancellation/failure, clean exit rejection and native picker busy recovery; actual preload and close gate exercise native X, cancel and discard."
+  },
+  {
+    "id": "nightly-installed-logical-version-verification",
+    "kind": "behavior",
+    "areas": [
+      "R01"
+    ],
+    "tests": [
+      "tests/install-integrity.cjs",
+      "tests/nightly-update.cjs",
+      "tests/update-install.cjs"
+    ],
+    "reason": "Resolve installed Nightly using the same logical marker as update discovery, not the raw workflow attempt; enforce exact manifest version, expiry and ambiguity handling. Separate update check and file verification operations; exercise success, mismatch, missing and failure independently."
   }
 ]

@@ -1,6 +1,6 @@
 'use strict';
 // Offline integration test for the actual DOM, generated output and native capture.
-const {app,BrowserWindow,session}=require('electron');
+const {app,BrowserWindow,session,ipcMain}=require('electron');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {renderRaster,loadArtwork,renderURL}=require('../desktop/overlay-raster.cjs');
@@ -12,6 +12,82 @@ app.whenReady().then(async()=>{
  wc.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:d.url!==renderURL&&/^https?:/.test(d.url)}));
  wc.on('console-message',event=>{if(event.level==='error')console.error(event.message);else if(event.message?.startsWith('Editor geometry'))console.log(event.message)});
  await win.loadFile(path.join(__dirname,'../Setup.html'));
+ // Exit is a cross-document transaction. Run the real DOM controls against
+ // each kind of dirty draft, not just the native close-gate unit test.
+ await wc.executeJavaScript(`(async()=>{
+  const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+  const wait=async test=>{for(let i=0;i<200;i++){if(test())return;await new Promise(r=>setTimeout(r,25))}throw Error("Exit workflow timed out")};
+  document.documentElement.classList.add("studio-desktop");el("legacyEditorNotice").hidden=true;StudioView.mount();switchWorkspace("overlays");
+  window.confirm=()=>true;
+  let exits=0,writes=0,saveResult="ok",nativeResult=true;
+  window.studioDesktop={
+   confirmExit:async()=>{if(nativeResult===false)return false;exits++;return true},
+   exportOverlay:async(name,html)=>{if(saveResult==="cancel")return null;if(saveResult==="error")throw Error("Disk fixture error");writes++;return {name,id:"finish-"+writes,kind:"html"}},
+   workspaceArchive:async()=>{writes++;return true}
+  };
+  const load=async file=>{const t=new DataTransfer();t.items.add(file);el("suiteFile").files=t.files;return el("suiteFile").onchange({target:el("suiteFile")})};
+  const psd=()=>new File([Uint8Array.from(atob("${require('./psd-import.cjs').styledFixture().toString('base64')}"),c=>c.charCodeAt(0))],"Styled.psd");
+  for(const mode of ["Layers","Merged"]){
+   const pending=load(psd());await wait(()=>el("psdImportDialog").open);el("psdOpen"+mode).click();await pending;
+   check(window.overlaySuite.dirty(),"Imported PSD did not require saving");
+   await discard("PSD "+mode);
+  }
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="32" height="32" fill="blue"/></svg>';
+  await load(new File([svg],"Artwork.svg"));await discard("editable SVG");
+  await load(new File([Uint8Array.from(atob("${require('./open-raster.cjs')()}"),c=>c.charCodeAt(0))],"Artwork.ora"));await discard("OpenRaster");
+  el("suiteNew").click();await discard("new blank");
+  el("startThumbnail").click();await discard("thumbnail");
+  const edit=()=>{document.querySelector('[data-suite-add="rectangle"]').click();check(window.overlaySuite.dirty(),"Edit not dirty")};
+  await load(new File([exportVisualOverlay(OverlayModel.create("brb"))],"Saved.html"));check(!window.overlaySuite.dirty(),"HTML opened dirty");edit();await discard("editable HTML");
+  await load(new File(["<p>original</p>"],"Custom.html"));
+  el("suiteCode").value="<p>changed</p>";el("suiteCode").dispatchEvent(new Event("input"));await discard("custom HTML");
+  el("suiteNew").click();switchWorkspace("notifications");el("alertType").value="cheer";el("alertType").dispatchEvent(new Event("change"));edit();
+  switchWorkspace("overlays");await discard("inactive alert and active design");
+  switchWorkspace("notifications");el("notificationEditor").value="ads";el("notificationEditor").dispatchEvent(new Event("change"));el("adTemplate").value="ad";el("adTemplate").dispatchEvent(new Event("change"));
+  if(!window.overlaySuite.dirty())edit();await discard("layered Ads");
+  switchWorkspace("overlays");el("suiteNew").click();edit();el("addScene").click();await discard("parked scene");
+  // Linked marquee is a separate persistence system; both must be clean.
+  const original=config(),source=render(newLocalTicket(),original);
+  await readSource(new File([source],"Linked.html"));
+  el("autoSave").checked=false;el("message").value="Unsaved linked marquee";projectChanged();
+  check(dirtyProject(),"Linked marquee edit not dirty");el("suiteNew").click();
+  await discard("simultaneous linked marquee and visual draft");check(config().message===original.message,"Linked marquee not restored");
+  el("suiteNew").click();edit();
+  requestFinish();check(el("finishDialog").open&&!el("finishDiscard").hidden,"Dirty dialog missing");
+  const beforeCancel=exits;el("finishCancel").click();check(!el("finishDialog").open&&window.overlaySuite.dirty()&&exits===beforeCancel,"Keep editing discarded or exited");
+  requestFinish();saveResult="cancel";await el("finishSave").onclick();
+  check(el("finishDialog").open&&window.overlaySuite.dirty()&&exits===beforeCancel,"Cancelled Save & exit lost changes");
+  saveResult="error";await el("finishSave").onclick();
+  check(el("finishDialog").open&&window.overlaySuite.dirty()&&exits===beforeCancel,"Failed Save & exit lost changes");
+  saveResult="ok";const previousWrites=writes;await el("finishSave").onclick();
+  check(exits===beforeCancel+1&&writes===previousWrites+1&&!window.overlaySuite.dirty()&&!el("finishDialog").open,"Save & exit did not save once and exit");
+  closing=false;
+  requestFinish();check(!el("finishExit").hidden&&el("finishDiscard").hidden,"Clean exit offered discard");
+  nativeResult=false;await finishEditor();check(el("finishDialog").open&&!closing&&el("finishNote").textContent.includes("Could not close"),"Rejected native exit could not retry");
+  nativeResult=true;await finishEditor();check(exits===beforeCancel+2&&!el("finishDialog").open,"Clean exit retry failed");closing=false;
+  // Native picker busy while X is clicked: refusal must clear when picker cancels.
+  let release;
+  window.studioDesktop.openArtwork=()=>new Promise(r=>release=r);
+  const pending=window.overlaySuite.open();requestFinish();
+  check(el("finishExit").disabled&&el("finishDiscard").disabled,"Exit enabled during native file picker");
+  release(null);await pending;check(!el("finishExit").disabled,"Finish dialog remained disabled after picker returned");
+  el("finishCancel").click();
+  localStorage.clear();await projectRecord("readwrite",null);
+  console.log("Editor geometry verified actual Finish dialog: PSD layers/merged, SVG, ORA, blank, thumbnail, editable/custom HTML, inactive alerts, ads, parked scenes, linked marquee, save/cancel/failure/busy and native refusal retry");
+  async function discard(label){
+   const before=exits,previous=writes;
+   check(window.overlaySuite.dirty()||dirtyProject(),label+" not dirty");
+   el("finishProject").click();
+   check(el("finishDialog").open&&!el("finishDiscard").hidden&&!el("finishDiscard").disabled,label+" discard unavailable");
+   el("finishDiscard").click();
+   await new Promise(r=>setTimeout(r,20));
+   check(exits===before+1&&!el("finishDialog").open&&!window.overlaySuite.dirty()&&!dirtyProject(),label+" refused exit after discard: "+el("finishNote").textContent);
+   check(writes===previous,label+" discard modified an existing file");
+   closing=false; // Test double did not destroy the native window.
+  }
+ })()`);
+ await win.loadFile(path.join(__dirname,'../Setup.html'));
+
  // A complete user journey is separate from the geometry/unit cases below.
  // Route pointer events through actual hit targets, not a direct add-layer call.
  await wc.executeJavaScript(`(async()=>{
@@ -1337,5 +1413,45 @@ app.whenReady().then(async()=>{
    }finally{cold.destroy()}
   }
  }finally{await fs.rm(dir,{recursive:true,force:true})}
+ // Native X / Alt+F4: actual preload channel and production close gate,
+ // with a native import response and no write permission/real file writes.
+ const nativeWindow=new BrowserWindow({show:false,width:1280,height:800,webPreferences:{partition:'studio-finish-native',preload:path.join(__dirname,'../desktop/preload.cjs'),sandbox:true,nodeIntegration:false,contextIsolation:true,backgroundThrottling:false}});
+ const nativeWC=nativeWindow.webContents;
+ nativeWC.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:/^https?:/.test(d.url)}));
+ require('../desktop/close-gate.cjs').installCloseGate(nativeWindow,()=>false);
+ let approvals=0,nativeWrites=0;
+ const handlers={
+  'version':()=> '1.3.0-nightly.82',
+  'fullscreen':()=>false,
+  'preferences-get':()=>({scale:1,rememberWindow:true,graphicsBackend:'auto',platform:process.platform}),
+  'font-families':()=>[], 'graphics-info':()=>({}),
+  'update-status':()=>({kind:'idle',channel:'nightly'}), 'update-check':()=>true,
+  'suite-open':()=>({name:'Styled.psd',type:'image/vnd.adobe.photoshop',bytes:require('./psd-import.cjs').styledFixture()}),
+  'suite-export':()=>{nativeWrites++;throw Error('Discard must not save')},
+  'confirm-exit':()=>{approvals++;setImmediate(()=>{if(!nativeWindow.isDestroyed())nativeWindow.confirmStudioExit()});return true}
+ };
+ try{
+  for(const [name,fn] of Object.entries(handlers))ipcMain.handle('studio:'+name,fn);
+  await nativeWindow.loadFile(path.join(__dirname,'../Setup.html'));
+  await nativeWC.executeJavaScript('window.confirm=()=>true;switchWorkspace("overlays");el("suiteOpen").click()');
+  const waitNative=async expr=>{for(let i=0;i<200;i++){if(await nativeWC.executeJavaScript(expr))return;await new Promise(r=>setTimeout(r,20))}throw Error("Native exit workflow timed out")};
+  await waitNative('el("psdImportDialog").open');
+  await nativeWC.executeJavaScript('el("psdOpenLayers").click()');
+  await waitNative('!overlaySuite.busy()&&overlaySuite.dirty()');
+  nativeWindow.close();
+  await waitNative('el("finishDialog").open&&!el("finishDiscard").disabled');
+  await nativeWC.executeJavaScript('el("finishCancel").click()');
+  assert(!nativeWindow.isDestroyed()&&await nativeWC.executeJavaScript('overlaySuite.dirty()'),"Native close cancellation lost PSD draft");
+  nativeWindow.close();
+  await waitNative('el("finishDialog").open');
+  const closed=new Promise(resolve=>nativeWindow.once('closed',resolve));
+  await nativeWC.executeJavaScript('el("finishDiscard").click()').catch(e=>{if(!nativeWindow.isDestroyed())throw e});
+  await closed;
+  assert.equal(approvals,1,"Native exit approval must occur exactly once");assert.equal(nativeWrites,0);
+  console.log("Native close gate, real preload IPC, cancel and PSD Discard & exit verified");
+ }finally{
+  for(const name of Object.keys(handlers))ipcMain.removeHandler('studio:'+name);
+  if(!nativeWindow.isDestroyed())nativeWindow.destroy();
+ }
  win.destroy();clearTimeout(timer);app.exit(0);
 }).catch(error=>{console.error(error);app.exit(1)});

@@ -201,14 +201,21 @@ function requestFinish(){
 }
 function cancelFinish(){el("finishDialog").close();projectChanged()}
 async function finishEditor(){
- if(projectBusy()||closing||dirtyProject()||window.overlaySuite?.dirty()||window.overlaySuite?.busy())return;
+ if(closing)return;
+ if(projectBusy()||window.overlaySuite?.busy()||dirtyProject()||window.overlaySuite?.dirty()){
+  paintFinishDialog();
+  el("finishNote").textContent="Studio cannot exit while changes or an operation remain pending. Keep editing or retry.";
+  return;
+ }
  closing=true;el("finishDialog").close();clearTimeout(autoTimer);
- if(popupPreview&&!popupPreview.closed)popupPreview.close();
- clearLocalPreview();
  try{
-  if(window.studioDesktop?.confirmExit){await window.studioDesktop.confirmExit();return}
+  if(popupPreview&&!popupPreview.closed)popupPreview.close();
+  clearLocalPreview();
+  if(window.studioDesktop?.confirmExit){if(await window.studioDesktop.confirmExit()===false)throw Error("Exit was not accepted.");return}
   projectStatus("Finished. You can close this tab; OBS keeps running.");window.close();
- }catch(e){projectStatus("Could not close Studio: "+e.message)}
+ }catch(e){
+  closing=false;requestFinish();el("finishNote").textContent="Could not close Studio: "+e.message;return;
+ }
  closing=false;
 }
 function dragURL(){
@@ -230,8 +237,20 @@ el("saveProject").onclick=()=>saveLinked();el("createOffline").onclick=async()=>
 el("discardProject").onclick=()=>{if(confirm("Discard unsaved changes?"))discardEdits()};
 el("autoSave").onchange=()=>{storeProjectPrefs();projectChanged()};
 el("finishProject").onclick=requestFinish;
-el("finishSave").onclick=async()=>{if(projectBusy()||window.overlaySuite?.busy())return;if(window.overlaySuite?.dirty()&&!await window.overlaySuite.export())return;if(dirtyProject()&&!await saveLinked())return;await finishEditor()};
-el("finishDiscard").onclick=()=>{if(projectBusy()||window.overlaySuite?.busy())return;discardEdits();window.overlaySuite?.discard();void finishEditor()};
+el("finishSave").onclick=async()=>{
+ if(projectBusy()||window.overlaySuite?.busy())return;
+ try{
+  if(window.overlaySuite?.dirty()&&!await window.overlaySuite.export()||dirtyProject()&&!await saveLinked()){
+   paintFinishDialog();el("finishNote").textContent="Save was cancelled or failed. Your remaining edits are still open.";return;
+  }
+  await finishEditor();
+ }catch(e){paintFinishDialog();el("finishNote").textContent="Could not save before exiting: "+e.message}
+};
+el("finishDiscard").onclick=()=>{
+ if(projectBusy()||window.overlaySuite?.busy())return;
+ try{discardEdits();window.overlaySuite?.discard();void finishEditor()}
+ catch(e){paintFinishDialog();el("finishNote").textContent="Could not discard edits: "+e.message}
+};
 el("finishExit").onclick=()=>void finishEditor();
 el("finishCancel").onclick=cancelFinish;
 el("finishDialog").addEventListener("cancel",e=>{e.preventDefault();cancelFinish()});

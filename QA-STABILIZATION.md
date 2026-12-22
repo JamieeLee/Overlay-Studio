@@ -100,9 +100,13 @@ Current Nightly acquisition/updater still uses GitHub Actions artifacts/authenti
 | F11 | Media-heavy design, several edits/undo/redo then switch designs; observe CPU/GPU/memory and responsiveness. | No crash, unbounded obvious growth or lingering playback. | |
 | F12 | Review distinct presets (camera, chat, intro/BRB/end, alerts), custom dimensions and export; linked marquee copy/cancel. | Usable presets, consistent positioning, no regression of existing paired settings. | |
 
-## P0 exit regression — Issue #7 (blocked until fixed)
+## P0 exit regression — Issue #7 (local automated pass; native CI and physical QA pending)
 
-Open PSD in separate-pixel and merged modes. Edit, click Finish editing, then Discard and Exit. Verify actual exit and unchanged source. Repeat for saved/reopened/new HTML, thumbnails, SVG/ORA, layered Ads/Alerts, linked marquee, parked/inactive dirty scene; exercise native X, Save and Exit, Cancel, save cancellation/failure and busy dialogs. The reported PSD no-op is not yet fixed.
+Open PSD in separate-pixel and merged modes. Edit, click Finish editing, then Discard and Exit. Verify actual exit and unchanged source. Repeat for saved/reopened/new HTML, thumbnails, SVG/ORA, layered Ads/Alerts, linked marquee, parked/inactive dirty scene; exercise native X, Save and Exit, Cancel, save cancellation/failure and busy dialogs. The reported PSD no-op was reproduced and fixed locally; verify actual exit and preserved files on the exact candidate.
+
+## Installation integrity — Issue #8
+
+On an unmodified Windows install from the exact successful Nightly, click Verify Install Now; record exact logical version, official and installed SHA-256, result and file count. Check for Updates must not change verification status or trigger hashing; Verify Install must not check/download an update. On a spare test installation only, validate mismatch by modifying a harmless packaged resource; restore clean copy before use. Missing/expired GitHub manifest and unavailable GitHub authentication must fail safely, not report a match. Never modify the production installation. Account-free distribution/verification and feedback remain Issue #2.
 
 ## Reporting and stop/resume record
 

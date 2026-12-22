@@ -6,6 +6,7 @@ const {createReadStream}=disk;
 const fs=disk.promises;
 const path=require('node:path');
 const os=require('node:os');
+const {logicalNightlyNumber,selectRuns}=require('./nightly-update.cjs');
 const BASE='https://github.com/JamieeLee/Overlay-Studio/releases/download/';
 const REPO='JamieeLee/Overlay-Studio',ARTIFACT='Twitch-Overlay-Installation-Manifest';
 const HEX=/^[a-f0-9]{64}$/;
@@ -56,19 +57,26 @@ async function fetchReleaseManifest(version,request=fetch){
 }
 async function fetchNightlyManifest(version,command){
  const number=Number(/-nightly\.(\d+)$/.exec(version)?.[1]);
+ if(!Number.isSafeInteger(number)||number<1)throw Error('Invalid installed Nightly version.');
  const {workflow_runs:runs}=JSON.parse(await command(['api','repos/'+REPO+'/actions/workflows/nightly.yml/runs?per_page=100','-H','Cache-Control: no-cache'],30000));
  if(!Array.isArray(runs))throw Error('Invalid workflow listing.');
- const run=runs.find(r=>r.head_branch==='nightly'&&r.status==='completed'&&r.conclusion==='success'&&r.run_number===number&&Number.isSafeInteger(r.id)&&r.id>0);
+ let run=null;
+ for(const candidate of selectRuns(runs,number-1)){
+  // Pre-transition builds used the raw attempt number; afterward only the
+  // published logical marker identifies the installed build.
+  const {artifacts}=JSON.parse(await command(['api','repos/'+REPO+'/actions/runs/'+candidate.id+'/artifacts?per_page=100','-H','Cache-Control: no-cache'],30000));
+  if(!Array.isArray(artifacts))throw Error('Invalid artifact listing.');
+  if(logicalNightlyNumber(candidate,artifacts)!==number)continue;
+  if(run)throw Error('Ambiguous installed Nightly version.');
+  if(artifacts.some(a=>a.name===ARTIFACT&&!a.expired&&a.size_in_bytes>0&&a.size_in_bytes<1024*1024))run=candidate;
+ }
  if(!run)return null;
- const {artifacts}=JSON.parse(await command(['api','repos/'+REPO+'/actions/runs/'+run.id+'/artifacts?per_page=100','-H','Cache-Control: no-cache'],30000));
- if(!Array.isArray(artifacts))throw Error('Invalid artifact listing.');
- if(!artifacts.some(a=>a.name===ARTIFACT&&!a.expired&&a.size_in_bytes>0&&a.size_in_bytes<1024*1024))return null;
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'studio-integrity-'));
  try{
   await command(['run','download',String(run.id),'--repo',REPO,'--name',ARTIFACT,'--dir',dir],30000);
   const file=await safeFile(dir,'installation-manifest.json');
   if((await fs.stat(file)).size>1024*1024)throw Error('Installation manifest too large.');
-  return JSON.parse(await fs.readFile(file,'utf8'));
+  const manifest=JSON.parse(await fs.readFile(file,'utf8'));validateManifest(manifest,version);return manifest;
  }finally{await fs.rm(dir,{recursive:true,force:true})}
 }
 function releaseChecksum(info){
