@@ -119,6 +119,7 @@ app.whenReady().then(async()=>{
    stroke(i===4?[[.4,.35]]:[[.26+i*.013,.45],[.54,.29+i*.009],[.29+i*.016,.62]]);
   }
   check(layers().length===1&&inkPaths().length===20&&armed()&&!canvas.querySelector(".suiteSelection"),"20 pen releases must produce ONE drawing layer");
+  check(inkPaths().every(path=>path.nextElementSibling?.dataset.drawingHit==="true"&&path.nextElementSibling.dataset.strokeId===path.dataset.strokeId&&path.nextElementSibling.getAttribute("d")===path.getAttribute("d")&&path.nextElementSibling.getAttribute("transform")===path.getAttribute("transform")&&Number(path.nextElementSibling.getAttribute("stroke-width"))>Number(path.getAttribute("stroke-width"))),"Drawing hit paths must map to their own geometry and width");
   check(layers()[0].dataset.layerId===first&&inkPaths()[0].getAttribute("d")===firstPath&&anchor().every((n,i)=>Math.abs(n-start[i])<.2),"Existing ink moved as layer bounds grew");
   el("suiteUndo").click();check(layers().length===1&&inkPaths().length===19&&armed(),"Undo removed the layer rather than one stroke");
   el("suiteRedo").click();check(layers().length===1&&inkPaths().length===20&&armed(),"Redo did not restore one stroke");

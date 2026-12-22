@@ -85,7 +85,9 @@ const StudioTools=(()=>{
    if(inkBox.w<minW){inkBox.x-=(minW-inkBox.w)/2;inkBox.w=minW}
    if(inkBox.h<minH){inkBox.y-=(minH-inkBox.h)/2;inkBox.h=minH}
   }
-  const w=existing?l.w*inkBox.w/l.inkBox.w:inkBox.w,h=existing?l.h*inkBox.h/l.inkBox.h:inkBox.h;
+  // Padding above established the minimum in intrinsic units. Clamp the
+  // converted dimensions against floating-point undershoot at that boundary.
+  const w=existing?Math.max(8,l.w*inkBox.w/l.inkBox.w):inkBox.w,h=existing?Math.max(8,l.h*inkBox.h/l.inkBox.h):inkBox.h;
   const [cx,cy]=existing?inkPoint(l,[inkBox.x+inkBox.w/2,inkBox.y+inkBox.h/2]):[inkBox.x+w/2,inkBox.y+h/2];
   const x=cx-w/2,y=cy-h/2;
   if(w<8||h<8||w>7680||h>7680||Math.abs(x)>7680||Math.abs(y)>7680)throw Error("Drawing would exceed the supported layer bounds.");

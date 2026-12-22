@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Keep very small resized drawings editable when erasing strokes, avoid repeated stroke hit lookups, and preserve a linked scene’s last saved drawing when inherited growth would exceed its point limit. Reconnect the link automatically once room is available.
 - Keep drawing endpoints valid after fractional transforms and preserve existing marks when adding strokes. Prevent updating or restarting Studio during a pending project open, save or import; respect any late editor veto without closing previews.
 - Draw on a real drawing layer with many separately editable strokes. Create another layer explicitly; change color, width and stroke style, edit curve points or erase a chosen stroke. Move, resize, hide, lock, duplicate and animate the whole drawing layer. Save/reopen without flattening, and preserve older individual Path artwork.
 - Fix Discard & exit after opening PSD, SVG or OpenRaster and when switching between new/parked scenes. Keep the unsaved-change guard and explain save or exit failures in the dialog.

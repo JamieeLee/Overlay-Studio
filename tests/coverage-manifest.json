@@ -89,7 +89,7 @@
         "tests/studio-electron.cjs",
         "tests/suite-isolation.cjs"
       ],
-      "remaining": "Keyboard, screen reader, contrast, focus rings and 100–150% DPI acceptance."
+      "remaining": "Keyboard, screen reader, contrast, focus rings and 100\u2013150% DPI acceptance."
     },
     "G01": {
       "status": "partial",
@@ -122,7 +122,7 @@
         "tests/studio-electron.cjs",
         "tests/editor-tools.cjs"
       ],
-      "remaining": "Genuine retained stroke model, 20-stroke DOM, affine reframe, stroke-local edit/erase, legacy paths, linked scenes/backup and compositor regression added; Windows native pass, pressure-sensitive painting, precise compound path operations, partial pixel erase and physical OBS acceptance remain."
+      "remaining": "Genuine stroke model, affine boundary precision, stroke-local edit/erase, legacy paths, linked scene point-budget protection/backup and compositor regression; native Windows and physical gates, pressure-sensitive painting, compound paths and partial raster erase remain."
     },
     "G05": {
       "status": "partial",
@@ -251,13 +251,14 @@
         "tests/studio-electron.cjs",
         "tests/molten.cjs"
       ],
-      "remaining": "7 surfaces × 7 effects × 4 placements pixel checks; native FFmpeg/OBS GPU and complex combinations."
+      "remaining": "7 surfaces \u00d7 7 effects \u00d7 4 placements pixel checks; native FFmpeg/OBS GPU and complex combinations."
     },
     "S01": {
       "status": "partial",
       "tests": [
         "tests/overlay-suite.cjs",
-        "tests/studio-electron.cjs"
+        "tests/studio-electron.cjs",
+        "tests/editor-tools.cjs"
       ],
       "remaining": "Fresh profile, actual scene links after cross-PC backups, all override/missing-source combinations."
     },
@@ -269,7 +270,8 @@
         "tests/studio-electron.cjs",
         "tests/desktop.cjs",
         "tests/media-probe.cjs",
-        "tests/editor.cjs"
+        "tests/editor.cjs",
+        "tests/editor-tools.cjs"
       ],
       "remaining": "Native backup recovery/clean profile upgrade and republish; malformed formats rejected."
     },

@@ -279,5 +279,21 @@
       "tests/update-install.cjs"
     ],
     "reason": "Use shared linked project busy state for restart/install, guard asynchronous network and hash boundaries and picker activity, respect late beforeunload veto without an override prompt. Close the main editor before previews, preserve retry and test cancellation, file-open guards and native IPC reentry."
+  },
+  {
+    "id": "drawing-refit-budget-audit",
+    "kind": "behavior",
+    "areas": [
+      "A07",
+      "G04",
+      "S01",
+      "S02",
+      "T07"
+    ],
+    "tests": [
+      "tests/editor-tools.cjs",
+      "tests/studio-electron.cjs"
+    ],
+    "reason": "Fix erase reframe at exact 8px lower dimension boundary without moving retained dot, index editor stroke-hit lookup once per layer rather than quadratic scanning, enforce canonical drawing point budget when links grow and while connecting/copying links. Preserve baked strokes when inherited growth will exceed scene budget; retry when capacity returns; verify archive restore and inactive variants count."
   }
 ]

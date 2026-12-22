@@ -81,8 +81,13 @@ function createSceneProject(M){
   if(!origin||seen.has(origin)||!canShare(l,origin,family))return null;
   return origin;
  }
+ function canFitDrawing(doc,target,origin){
+  return M.drawingPointsIn(doc,target)+M.drawingPointCount(origin)<=M.drawingProjectPointLimit;
+ }
  function brokenLinks(graph,active){
-  return active.layers.filter(l=>l.inherit?.keys.some(k=>!sourceFor(l,k,graph.find)));
+  return active.layers.filter(l=>l.inherit?.keys.some(k=>{
+   const origin=sourceFor(l,k,graph.find);return !origin||k==="drawing"&&!canFitDrawing(active,l,origin);
+  }));
  }
  function canLink(docs,target,source){
   const {find}=index(docs),seen=new Set([target]);
@@ -93,7 +98,7 @@ function createSceneProject(M){
   return true;
  }
  function synchronize(docs,only){
-  const {items,find}=index(docs),unresolved=[];
+  const {items,find}=index(docs),unresolved=[],points=new Map();
   // Resolve independently per family. An intermediate scene may override
   // typography while continuing to inherit its palette. Never edit parked
   // scenes when evaluating the active one. Cycles retain the baked values.
@@ -103,6 +108,13 @@ function createSceneProject(M){
    for(const family of l.inherit.keys){
     const origin=sourceFor(l,family,find);
     if(!origin){missing=true;continue}
+    // A source may grow after the link was created. Do not let inherited
+    // ink invalidate the receiver's otherwise valid project/save boundary.
+    if(family==="drawing"){
+     const total=(points.has(d)?points.get(d):M.drawingPointsIn(d))-M.drawingPointCount(l)+M.drawingPointCount(origin);
+     if(total>M.drawingProjectPointLimit){missing=true;continue}
+     points.set(d,total);
+    }
     follow(l,origin,[family]);
    }
    if(missing)unresolved.push(l.name);
@@ -220,6 +232,6 @@ function createSceneProject(M){
   for(const l of links)if(l.inherit)lastResolved.set(l,new Map(l.inherit.keys.map(k=>[k,value(l,k)])));
   return missing;
  }
- return {projectPack,projectRead,cleanShelf,layerKey:key,canShare,index,tree,relocate,brokenLinks,canLink,duplicate,synchronize,resolve,relink:layer=>lastResolved.delete(layer)};
+ return {projectPack,projectRead,cleanShelf,layerKey:key,canShare,canFitDrawing,index,tree,relocate,brokenLinks,canLink,duplicate,synchronize,resolve,relink:layer=>lastResolved.delete(layer)};
 }
 if(typeof module!=="undefined"&&module.exports)module.exports=createSceneProject;

@@ -449,8 +449,11 @@
  function installDrawingHits(node,l){
   node.style.pointerEvents="none";
   if(!l.visible||!l.opacity)return;
+  // A drawable can contain hundreds of strokes. Index once, not a linear
+  // search for every visible/hit path on each paint.
+  const strokes=new Map(l.strokes.map(s=>[s.id,s]));
   for(const path of node.querySelectorAll("path[data-stroke-id]:not([data-editor-hit])")){
-   const stroke=l.strokes.find(s=>s.id===path.dataset.strokeId);
+   const stroke=strokes.get(path.dataset.strokeId);
    if(!stroke)continue;
    let hit=path.nextElementSibling;
    if(!hit?.dataset.drawingHit){hit=path.cloneNode(false);path.after(hit)}
@@ -2298,7 +2301,7 @@
   el("linkRemove").disabled=!link;
   el("linkCopy").disabled=!available.length||doc.layers.length>=100;
   el("linkApply").textContent=repair?"Repair link":"Link selected";
-  el("linkHint").textContent=repair?"Source unavailable. Keeping the last appearance.":"Edit a linked property to make its category local. Each part’s appearance is independent; position, size, part visibility and opacity stay local.";
+  el("linkHint").textContent=repair?"Source unavailable or drawing exceeds the project limit. Keeping the last appearance. Reduce drawing detail, unlink or choose another source.":"Edit a linked property to make its category local. Each part’s appearance is independent; position, size, part visibility and opacity stay local.";
  }
  function connectLayer(copy){
   const source=linksMenu.value===""?null:available[Number(linksMenu.value)],keys=[...families.querySelectorAll("input:checked")].map(b=>b.value);
@@ -2310,7 +2313,8 @@
   if(!project.canLink(documents(),target,l)){
    assetNote.textContent="Choose a different source to avoid a circular link.";return;
   }
-  if(copy&&new Blob([exportVisualOverlay({...doc,layers:[...doc.layers,target]})]).size>limit){assetNote.textContent="Copy exceeds 128 MiB.";return}
+  if((copy||keys.includes("drawing"))&&!project.canFitDrawing(doc,target,keys.includes("drawing")?l:target)){assetNote.textContent="Linked drawing would exceed the project point limit. Reduce drawing detail or create a separate scene.";return}
+  try{if(copy&&new Blob([exportVisualOverlay({...doc,layers:[...doc.layers,target]})]).size>limit){assetNote.textContent="Copy exceeds 128 MiB.";return}}catch(e){assetNote.textContent="Cannot copy this layer: "+e.message;return}
   shelf.close();
   change(()=>{
    if(copy)doc.layers.push(target);
@@ -3011,8 +3015,7 @@
   const strokes=[...target.strokes,{...props,id:g.strokeId,cap:g.cap,dash:g.dash}];
   const layer=M.normalizeLayer(StudioTools.refitDrawing(target,strokes));
   // Count the other layers / event variants before mutating the document.
-  const count=items=>items.filter(l=>l.type==="drawing"&&l!==g.target).reduce((n,l)=>n+l.strokes.reduce((p,s)=>p+s.points.length,0),0);
-  if(count(doc.layers)+doc.variants.reduce((n,v)=>n+count(v.layers),0)+layer.strokes.reduce((n,s)=>n+s.points.length,0)>200000)throw Error("Project drawing point budget exceeded.");
+  if(M.drawingPointsIn(doc,g.target)+M.drawingPointCount(layer)>M.drawingProjectPointLimit)throw Error("Project drawing point budget exceeded.");
   return layer;
  }
  function startStroke(pointer){

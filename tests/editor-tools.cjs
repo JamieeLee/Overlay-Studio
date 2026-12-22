@@ -65,6 +65,19 @@ console.log("Persistent tool, independent pointer transaction, curve geometry, d
   const next=M.normalizeLayer(Tools.refitDrawing(old,[...old.strokes,s]));
   assert(Tools.inkPoint(next,point).every((v,j)=>Math.abs(v-world[j])<1e-8));
  }
+ // Erase down to a tiny dot after resizing a drawable to its allowed minimum.
+ // Reframing can produce 7.999999999999999 due to IEEE rounding; never refuse
+ // a valid deletion or shift the surviving dot.
+ const wide={...Tools.geometry({tool:"pencil",points:[[100,100],[500,500]],width:5,color:"#ff0000"}),id:"wide"};
+ const tiny={...Tools.geometry({tool:"pencil",points:[[300,300]],width:5,color:"#ff0000"}),id:"tiny"};
+ const two=M.normalizeLayer(Tools.refitDrawing(M.layer("drawing"),[wide,tiny]));
+ for(let i=0;i<70;i++){
+  const small={...two,x:100,y:110,w:8+(i%3)*.1,h:8+(i%7)*.1,rotation:i};
+  const pos=[tiny.x,tiny.y],before=Tools.inkPoint(small,pos);
+  const after=M.normalizeLayer(Tools.refitDrawing(small,[tiny]));
+  assert(after.w>=8&&after.h>=8&&after.strokes.length===1);
+  assert(Tools.inkPoint(after,pos).every((v,j)=>Math.abs(v-before[j])<1e-8));
+ }
  const oldFrame=Tools.strokeFrame(old,old.strokes[0]);assert.equal(oldFrame.rotation,37);
  const doc=M.create("blank");doc.layers=[after,M.layer("path",{name:"Legacy Freehand",points:[[0,0],[10000,10000]]})];
  const reopened=M.normalize(JSON.parse(M.encode(doc)));assert.deepEqual(reopened,doc);
@@ -90,4 +103,35 @@ console.log("Persistent tool, independent pointer transaction, curve geometry, d
  assert.deepEqual(restored.scenes[2].layers[0].strokes,third.layers[0].strokes);
  assert.equal(restored.scenes[2].layers[0].x,66);
  console.log("Real multi-stroke drawing layer, stable affine refit, schema refusal, legacy paths, independent linked overrides and backup passed.");
+}
+
+// Linked drawing growth must not turn a valid destination into an oversized
+// project that cannot subsequently be saved. Retain baked strokes until room
+// is available, just as for a missing source.
+{
+ const project=require("../js/scene-project.js")(M);
+ const stroke=(id,n)=>({id,x:0,y:0,w:64,h:64,border:1,stroke:"#ff0000",points:Array.from({length:n},(_,i)=>[i%10000,i%10000])});
+ const make=(id,n)=>M.layer("drawing",{id,inkBox:{x:0,y:0,w:64,h:64},strokes:Array.from({length:n},(_,i)=>stroke(id+"-"+i,4000))});
+ const source=M.create("blank"),dest=M.create("blank");source.layers=[make("source-ink",1)];
+ dest.layers=[make("local-one",24),make("local-two",24),make("linked-ink",1)];
+ dest.layers[2].inherit={scene:source.sourceId,layer:source.layers[0].id,keys:["drawing"]};
+ const docs=[source,dest];project.resolve(dest,docs);
+ source.layers[0]=make("source-ink",24);
+ const previous=JSON.stringify(dest.layers[2].strokes);
+ assert.deepEqual(project.resolve(dest,docs),[dest.layers[2].name]);
+ assert.equal(JSON.stringify(dest.layers[2].strokes),previous,"Oversized linked growth must preserve saved appearance");
+ assert.deepEqual(project.brokenLinks(project.index(docs),dest),[dest.layers[2]]);
+ assert.doesNotThrow(()=>M.normalize(dest));
+ assert(!project.canFitDrawing(dest,dest.layers[2],source.layers[0]));
+ // Archive synchronization uses the same boundary; no invalid linked model
+ // reaches Restore. Exercise this with bounded numeric fixture data.
+ const restore=project.projectRead(project.projectPack(docs,null));
+ assert.equal(restore.scenes[1].layers[2].strokes.length,1);
+ assert(restore.report.unresolved.includes(dest.layers[2].name));
+ dest.layers.splice(0,1);project.resolve(dest,docs);assert.equal(dest.layers[1].strokes.length,24);
+ assert.deepEqual(project.brokenLinks(project.index(docs),dest),[]);
+ const collection=M.create("blank");collection.alert={type:"follow",seconds:5,client:""};collection.layers=[make("active",24)];collection.variants=[{alert:{type:"raid",seconds:5,client:""},layers:[make("inactive",24)]}];
+ assert.equal(M.drawingPointsIn(collection),192000);
+ assert(!project.canFitDrawing(collection,null,source.layers[0]),"Inactive event strokes count toward the same limit");
+ console.log("Linked drawing point budget and retry passed.");
 }

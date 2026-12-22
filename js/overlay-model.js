@@ -92,7 +92,9 @@ function createOverlayModel(){
  }
  // One drawing layer owns its strokes. No child stroke is a top-level
  // layer, event, animation track or scene identity.
- const strokeLimit=1024,drawingPointLimit=100000;
+ const strokeLimit=1024,drawingPointLimit=100000,drawingProjectPointLimit=200000;
+ const drawingPointCount=l=>l?.type==="drawing"?l.strokes.reduce((n,s)=>n+s.points.length,0):0;
+ function drawingPointsIn(doc,except){return [doc,...doc.variants].reduce((n,d)=>n+d.layers.reduce((sum,l)=>sum+(l===except?0:drawingPointCount(l)),0),0)}
  function drawingData(a){
   const raw=a.strokes??[];
   if(!Array.isArray(raw)||raw.length>strokeLimit)throw Error("Drawing layer exceeds its stroke limit.");
@@ -238,7 +240,7 @@ function createOverlayModel(){
   const normalizeLayers=items=>{
    if(!Array.isArray(items)||items.length>100)throw Error("Unsupported alert layers");
    const seen=new Set();
-   return items.map(a=>{const l=normalizeLayer(a);if(l.type==="drawing"&&(drawingPoints+=l.strokes.reduce((n,s)=>n+s.points.length,0))>200000)throw Error("Project drawing point budget exceeded.");if(seen.has(l.id))l.id=id();seen.add(l.id);return l});
+   return items.map(a=>{const l=normalizeLayer(a);if(l.type==="drawing"&&(drawingPoints+=drawingPointCount(l))>drawingProjectPointLimit)throw Error("Project drawing point budget exceeded.");if(seen.has(l.id))l.id=id();seen.add(l.id);return l});
   };
   const layers=normalizeLayers(doc.layers),alert=normalizeAlert(doc.alert),variants=[];
   if(alert&&Array.isArray(doc.variants)){
@@ -439,7 +441,7 @@ function createOverlayModel(){
   return result;
  }
  function decode(html){try{return readVisual(html)}catch{return null}}
- return {strokeLimit,drawingPointLimit,poseTime,previewRange,stepFrame,timelineTime,families,linkKeys,partFields,titleStack,imageBytes,videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,readVisual,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
+ return {strokeLimit,drawingPointLimit,drawingProjectPointLimit,drawingPointCount,drawingPointsIn,poseTime,previewRange,stepFrame,timelineTime,families,linkKeys,partFields,titleStack,imageBytes,videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,readVisual,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
 }
 const OverlayModel=createOverlayModel();
 if(typeof module!=="undefined"&&module.exports)module.exports=OverlayModel;
