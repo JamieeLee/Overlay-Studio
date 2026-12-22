@@ -89,7 +89,7 @@
         "tests/studio-electron.cjs",
         "tests/suite-isolation.cjs"
       ],
-      "remaining": "Keyboard, screen reader, contrast, focus rings and 100\u2013150% DPI acceptance."
+      "remaining": "Keyboard, screen reader, contrast, focus rings and 100–150% DPI acceptance."
     },
     "G01": {
       "status": "partial",
@@ -252,7 +252,7 @@
         "tests/studio-electron.cjs",
         "tests/molten.cjs"
       ],
-      "remaining": "7 surfaces \u00d7 7 effects \u00d7 4 placements pixel checks; native FFmpeg/OBS GPU and complex combinations."
+      "remaining": "7 surfaces × 7 effects × 4 placements pixel checks; native FFmpeg/OBS GPU and complex combinations."
     },
     "S01": {
       "status": "partial",
@@ -373,9 +373,10 @@
         "tests/obs-size.cjs",
         "tests/obs-connection.cjs",
         "tests/obs-rehearsal.cjs",
-        "tests/studio-electron.cjs"
+        "tests/studio-electron.cjs",
+        "experiments/presentation/proof.py"
       ],
-      "remaining": "Seven simulated transfers and seven Windows cold renders; physical 1/2/5/10/25/50/100 MiB local+two-PC and silent receiver cache recovery."
+      "remaining": "Seven simulated transfers and seven Windows cold renders; physical 1/2/5/10/25/50/100 MiB local+two-PC and silent receiver cache recovery. Isolated native RGBA loopback proof is not an OBS source; Electron paint/GPU, LAN delta codec, authenticated pairing, source lifecycle/fallback, actual OBS and throughput gates remain."
     },
     "B05": {
       "status": "deferred",
@@ -404,7 +405,8 @@
       "R01"
     ],
     ".github/workflows/nightly.yml": [
-      "R01"
+      "R01",
+      "B04"
     ],
     ".github/workflows/prune-ptr.yml": [
       "R01"

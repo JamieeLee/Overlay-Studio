@@ -10,7 +10,19 @@ concurrency:
   group: studio-nightly
   cancel-in-progress: false
 jobs:
+  presentation-protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile isolated proof receiver and verify native frame boundaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror experiments/presentation/receiver.cpp -lz -o "$RUNNER_TEMP/presentation-receiver"
+          python3 experiments/presentation/proof.py --protocol-only --receiver "$RUNNER_TEMP/presentation-receiver"
   nightly:
+    needs: presentation-protocol
     if: github.ref == 'refs/heads/nightly'
     runs-on: windows-latest
     timeout-minutes: 25

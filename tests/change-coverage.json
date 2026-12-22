@@ -324,5 +324,17 @@
       "tests/install-integrity.cjs"
     ],
     "reason": "Maintainer-approved Dev and Main consolidation of exact verified Nightly 85 application code; update version metadata and regenerate bundled changelog only. No runtime, test behavior or installer identity change. Require independent channel CI and preserve remaining audit and physical acceptance gates."
+  },
+  {
+    "id": "native-presentation-protocol-proof",
+    "kind": "behavior",
+    "areas": [
+      "B04",
+      "R01"
+    ],
+    "tests": [
+      "experiments/presentation/proof.py"
+    ],
+    "reason": "Isolated native loopback protocol proof now executes before Nightly Windows packaging; validate complete RGBA frame integrity, dimensions, stale sequences, reconnect, malformed/truncated and trailing payloads. Manual browser fixture verifies canonical projection and independent export; no application live transport or installer payload changed."
   }
 ]
