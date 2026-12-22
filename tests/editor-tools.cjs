@@ -35,3 +35,51 @@ for(const zoom of [.0375,.25,.5,1,2,4]){
 }
 assert.equal(Tools.selectionStrokeWidth(0,1),10);
 console.log("Persistent tool, independent pointer transaction, curve geometry, dot, cancellation, stale scope, long-stroke and screen-pixel hit tolerance passed.");
+
+// One drawable owns many paths; test reframe under a rotated/nonuniform
+// affine transform without moving any of its existing paint.
+{
+ let drawing=M.layer("drawing",{id:"ink",w:8,h:8});
+ for(let i=0;i<20;i++){
+  const g={tool:"pencil",points:i===7?[[120,240]]:[[100+i*8,200],[220,300-i*3],[120+i*9,450]],width:i%2?8:15,color:i%2?"#ff0000":"#00ff00"};
+  const stroke={...Tools.geometry(g),id:"stroke-"+i,dash:i%2?"dashed":"solid"};
+  drawing=M.normalizeLayer(Tools.refitDrawing(drawing,[...drawing.strokes,stroke]));
+ }
+ assert.equal(drawing.strokes.length,20);assert.equal(drawing.strokes[7].points.length,2);
+ assert.equal(drawing.strokes[0].border,15);assert.equal(drawing.strokes[1].dash,"dashed");
+ const old={...drawing,x:390,y:100,w:drawing.w*1.5,h:drawing.h*.65,rotation:37};
+ const point=[old.strokes[0].x,old.strokes[0].y],world=Tools.inkPoint(old,point);
+ const inverse=Tools.inkPoint(old,world,true);assert(inverse.every((v,i)=>Math.abs(v-point[i])<1e-9));
+ const before=JSON.stringify(old.strokes[0]);
+ const newStroke={...Tools.geometry({tool:"pencil",points:[[600,700],[650,760]],width:10,color:"#ffffff"}),id:"extra"};
+ const after=M.normalizeLayer(Tools.refitDrawing(old,[...old.strokes,newStroke]));
+ assert.equal(JSON.stringify(after.strokes[0]),before);
+ assert(Tools.inkPoint(after,point).every((v,i)=>Math.abs(v-world[i])<1e-8),"Adding ink shifted prior rotated/resized marks");
+ const shrunk=M.normalizeLayer(Tools.refitDrawing(after,after.strokes.slice(0,-1)));
+ assert(Tools.inkPoint(shrunk,point).every((v,i)=>Math.abs(v-world[i])<1e-8),"Erasing stroke shifted prior marks");
+ const oldFrame=Tools.strokeFrame(old,old.strokes[0]);assert.equal(oldFrame.rotation,37);
+ const doc=M.create("blank");doc.layers=[after,M.layer("path",{name:"Legacy Freehand",points:[[0,0],[10000,10000]]})];
+ const reopened=M.normalize(JSON.parse(M.encode(doc)));assert.deepEqual(reopened,doc);
+ assert.equal(reopened.layers[1].type,"path","Legacy individual paths must stay editable");
+ assert.throws(()=>M.normalizeLayer({...after,strokes:[after.strokes[0],after.strokes[0]]}),/identity/);
+ assert.throws(()=>M.normalizeLayer({...after,strokes:[{...after.strokes[0],points:[[0,0]]}]}),/stroke/);
+ assert.throws(()=>M.normalizeLayer({...after,inkBox:{x:0,y:0,w:0,h:8}}),/frame/);
+ assert.throws(()=>M.normalizeLayer({...after,inkBox:undefined}),/frame/);
+ assert.throws(()=>M.normalizeLayer({...after,strokes:[{...after.strokes[0],handles:{999:[0,0,0,0]}}]}),/controls/);
+ assert.throws(()=>M.normalizeLayer({...after,strokes:Array.from({length:M.strokeLimit+1},(_,i)=>({...after.strokes[0],id:"large"+i}))}),/limit/);
+ const scene=require("../js/scene-project.js")(M),receiver=scene.duplicate(doc,true),third=scene.duplicate(receiver,true);
+ receiver.layers[0].x=55;third.layers[0].x=66;
+ const all=[doc,receiver,third];
+ scene.resolve(receiver,all);scene.resolve(third,all);
+ doc.layers[0].strokes[0].stroke="#112233";
+ scene.resolve(third,all);
+ assert.equal(third.layers[0].strokes[0].stroke,"#112233");assert.equal(third.layers[0].x,66);
+ scene.resolve(receiver,all);receiver.layers[0].strokes[0].border=22;scene.resolve(receiver,all);
+ assert(!receiver.layers[0].inherit.keys.includes("drawing"),"Local stroke edit should release only the drawing content family");
+ doc.layers[0].strokes[0].stroke="#998877";scene.resolve(third,all);
+ assert.equal(third.layers[0].strokes[0].border,22);assert.equal(third.layers[0].strokes[0].stroke,"#112233");
+ const restored=scene.projectRead(scene.projectPack(all,null));
+ assert.deepEqual(restored.scenes[2].layers[0].strokes,third.layers[0].strokes);
+ assert.equal(restored.scenes[2].layers[0].x,66);
+ console.log("Real multi-stroke drawing layer, stable affine refit, schema refusal, legacy paths, independent linked overrides and backup passed.");
+}

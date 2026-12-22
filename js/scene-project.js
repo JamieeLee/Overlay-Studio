@@ -4,7 +4,7 @@ function createSceneProject(M){
  const {normalize,projectBytes,families,partFields,linkKeys}=M;
  const lastResolved=new WeakMap();
  const partOf=key=>key.startsWith("part:")?key.slice(5):null;
- const requiresType=key=>key==="content"||!!partOf(key);
+ const requiresType=key=>["content","drawing"].includes(key)||!!partOf(key);
  const canShare=(target,origin,key)=>linkKeys(target.type).includes(key)&&(!requiresType(key)||target.type===origin.type);
  function follow(target,origin,keys){
   for(const key of keys){

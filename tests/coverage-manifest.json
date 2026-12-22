@@ -89,7 +89,7 @@
         "tests/studio-electron.cjs",
         "tests/suite-isolation.cjs"
       ],
-      "remaining": "Keyboard, screen reader, contrast, focus rings and 100\u2013150% DPI acceptance."
+      "remaining": "Keyboard, screen reader, contrast, focus rings and 100–150% DPI acceptance."
     },
     "G01": {
       "status": "partial",
@@ -122,7 +122,7 @@
         "tests/studio-electron.cjs",
         "tests/editor-tools.cjs"
       ],
-      "remaining": "Issue #6: genuine multi-stroke drawing layers, stroke-local editing with layer-scoped transforms and animation, model migration, compound paths and pixel parity."
+      "remaining": "Genuine retained stroke model, 20-stroke DOM, affine reframe, stroke-local edit/erase, legacy paths, linked scenes/backup and compositor regression added; Windows native pass, pressure-sensitive painting, precise compound path operations, partial pixel erase and physical OBS acceptance remain."
     },
     "G05": {
       "status": "partial",
@@ -251,7 +251,7 @@
         "tests/studio-electron.cjs",
         "tests/molten.cjs"
       ],
-      "remaining": "7 surfaces \u00d7 7 effects \u00d7 4 placements pixel checks; native FFmpeg/OBS GPU and complex combinations."
+      "remaining": "7 surfaces × 7 effects × 4 placements pixel checks; native FFmpeg/OBS GPU and complex combinations."
     },
     "S01": {
       "status": "partial",

@@ -24,7 +24,7 @@
  const note=t=>{status.textContent=t};
  let inspectorBusy=false;
  function actions(){
-  if(inspectorBusy!==busy){inspectorBusy=busy;if(mode==="visual"){paintLayers();paintInspector()}}
+  if(inspectorBusy!==busy){inspectorBusy=busy;if(mode==="visual"){paintLayers();paintInspector();paintTool()}}
   el("suiteProjectOBS").disabled=busy||onceInFlight||!previewAvailable();
   el("designSettings").disabled=!!liveDesign||busy||!previewAvailable();
   for(const id of ["designSyncToggle","designEndless"]){
@@ -170,7 +170,7 @@
   if(selectionBox)selectionGeometry();
  }
  function selectionGeometry(){
-  const l=extras.size?selectionBounds(selection()):pointLayer?current():artwork(current());if(!l||!selectionBox)return;
+  const l=extras.size?selectionBounds(selection()):pointLayer?curveFrame(current()):artwork(current());if(!l||!selectionBox)return;
   Object.assign(selectionBox.style,{left:l.x+"px",top:l.y+"px",width:l.w+"px",height:l.h+"px",transform:"rotate("+l.rotation+"deg)",borderWidth:(1.5/scale)+"px"});
   selectionBox.style.setProperty("--unit",1/scale+"px");
   const turn=selectionBox.querySelector('[data-side="rotate"]');
@@ -186,23 +186,52 @@
   selectionBox.classList.toggle("compact",Math.min(l.w,l.h)*scale<24);
  }
  // Curve data belongs to each layer. A template path can be hidden or deleted after use.
- let pointLayer=null,pointIndex=0,pointDrag=null;
+ let pointLayer=null,pointIndex=0,pointDrag=null,inkSelection=null;
+ const chosenStroke=l=>l?.type==="drawing"?(l.strokes.find(s=>inkSelection?.layer===l.id&&inkSelection.id===s.id)||l.strokes.at(-1)):null;
+ const curveTarget=l=>l?.type==="drawing"?chosenStroke(l):l;
+ const curveFrame=l=>l?.type==="drawing"&&chosenStroke(l)?StudioTools.strokeFrame(l,chosenStroke(l)):l;
+ function paintDrawingInspector(l){
+  const ink=l?.type==="drawing",stroke=chosenStroke(l),blocked=!ink||!stroke||l.locked||!l.visible||busy||extras.size>0;
+  el("drawingProps").hidden=!ink;
+  el("inkStroke").replaceChildren(...(ink?l.strokes.map((s,i)=>new Option("Stroke "+(i+1),s.id)):[]));
+  el("inkStroke").value=stroke?.id||"";
+  for(const id of ["inkStroke","inkColor","inkWidth","inkDash","eraseStroke"])el(id).disabled=!!blocked;
+  if(stroke){el("inkColor").value=stroke.stroke;el("inkWidth").value=String(stroke.border);el("inkDash").value=stroke.dash}
+ }
+ function updateInk(mut,msg){
+  const l=current(),stroke=chosenStroke(l);
+  if(!stroke||l.locked||!l.visible||busy||drag||pointDrag||extras.size)return;
+  try{
+   const copies=structuredClone(l.strokes),i=copies.findIndex(s=>s.id===stroke.id);
+   mut(copies,i);
+   const next=M.normalizeLayer(StudioTools.refitDrawing(l,copies));
+   change(()=>Object.assign(l,next),msg);
+  }catch(e){note(e.message);paintDrawingInspector(l)}
+ }
+ el("inkStroke").onchange=e=>{
+  const l=current();if(l?.type!=="drawing"||l.locked||busy)return;
+  pointLayer=null;pointIndex=0;inkSelection={layer:l.id,id:e.target.value};paintSelection();paintInspector();
+ };
+ el("inkColor").onchange=e=>updateInk((strokes,i)=>strokes[i].stroke=e.target.value,"Stroke color updated.");
+ el("inkWidth").onchange=e=>{if(e.target.reportValidity())updateInk((strokes,i)=>strokes[i].border=Number(e.target.value),"Stroke width updated.")};
+ el("inkDash").onchange=e=>updateInk((strokes,i)=>strokes[i].dash=e.target.value,"Stroke style updated.");
+ el("eraseStroke").onclick=()=>{pointLayer=null;updateInk((strokes,i)=>strokes.splice(i,1),"Stroke erased. Undo restores it.")};
  function curveCopy(l){
   return {points:structuredClone(l.points),handles:structuredClone(l.handles||{}),closed:l.closed};
  }
  function updateArtTools(l){
-  const hasPoints=l?.points?.length>=2;
-  const locked=!l||busy||l.locked||extras.size>0;
+  const curve=curveTarget(l),hasPoints=curve?.points?.length>=2;
+  const locked=!l||busy||l.locked||!l.visible||extras.size>0;
   if(!hasPoints||locked||pointLayer!==l.id)pointLayer=null;
   el("nodeTools").hidden=!hasPoints||!!l?.marquee;
   el("pointActions").hidden=!pointLayer;
   el("editNodes").setAttribute("aria-pressed",String(!!pointLayer));
   for(const b of el("nodeTools").querySelectorAll("button"))b.disabled=locked;
-  el("closeCurve").hidden=l?.type!=="text";
-  el("closeCurve").textContent=l?.closed?"Open path":"Close path";
-  el("closeCurve").disabled=locked||!hasPoints||l.points.length<3;
-  el("removeNode").disabled=locked||l?.points?.length<=2;
-  el("addNode").disabled=locked||l?.points?.length>=4096;
+  el("closeCurve").hidden=!["text","drawing"].includes(l?.type);
+  el("closeCurve").textContent=curve?.closed?"Open path":"Close path";
+  el("closeCurve").disabled=locked||!hasPoints||curve.points.length<3;
+  el("removeNode").disabled=locked||curve?.points?.length<=2;
+  el("addNode").disabled=locked||curve?.points?.length>=4096;
   el("typeOnPath").disabled=locked||!hasPoints||doc.layers.length>=100;
   el("arcPanel").hidden=!!hasPoints;
   const media=["image","video"].includes(l?.type);
@@ -261,17 +290,21 @@
   const dx=Math.round((next[0]-prev[0])/6),dy=Math.round((next[1]-prev[1])/6);
   return [p[0]-dx,p[1]-dy,p[0]+dx,p[1]+dy];
  }
- el("closeCurve").onclick=()=>modifyArt(l=>{if(l.points.length>=3)l.closed=!l.closed});
- el("reverseCurve").onclick=()=>modifyArt(l=>{
+ function modifyCurve(fn){
+  if(current()?.type==="drawing")return updateInk((strokes,i)=>fn(strokes[i]),"Stroke geometry updated.");
+  modifyArt(fn);
+ }
+ el("closeCurve").onclick=()=>modifyCurve(l=>{if(l.points.length>=3)l.closed=!l.closed});
+ el("reverseCurve").onclick=()=>modifyCurve(l=>{
   const last=l.points.length-1,handles={};
   for(const [index,h] of Object.entries(l.handles||{}))handles[last-index]=[...h.slice(2),...h.slice(0,2)];
   l.points.reverse();l.handles=handles;
   pointIndex=last-pointIndex;
  });
- el("smoothNodes").onclick=()=>modifyArt(l=>{l.points.forEach((_,i)=>l.handles[i]=tangent(l,i))});
- el("cornerNodes").onclick=()=>modifyArt(l=>l.handles={});
- el("smoothNode").onclick=()=>modifyArt(l=>l.handles[pointIndex]=tangent(l,pointIndex));
- el("cornerNode").onclick=()=>modifyArt(l=>delete l.handles[pointIndex]);
+ el("smoothNodes").onclick=()=>modifyCurve(l=>{l.points.forEach((_,i)=>l.handles[i]=tangent(l,i))});
+ el("cornerNodes").onclick=()=>modifyCurve(l=>l.handles={});
+ el("smoothNode").onclick=()=>modifyCurve(l=>l.handles[pointIndex]=tangent(l,pointIndex));
+ el("cornerNode").onclick=()=>modifyCurve(l=>delete l.handles[pointIndex]);
  el("editNodes").onclick=()=>{
   cancelDrawing();
   pointLayer=pointLayer?null:selected;pointIndex=0;paintSelection();updateArtTools(current());
@@ -295,12 +328,12 @@
   l.handles={};handles.forEach((item,j)=>{if(item)l.handles[j]=item});
   pointIndex=Math.min(i,l.points.length-1);
  }
- el("addNode").onclick=()=>modifyArt(l=>insertPoint(l,true));
- el("removeNode").onclick=()=>modifyArt(l=>insertPoint(l,false));
+ el("addNode").onclick=()=>modifyCurve(l=>insertPoint(l,true));
+ el("removeNode").onclick=()=>modifyCurve(l=>insertPoint(l,false));
  function pointControls(l){
-  const box=selectionBox;
+  const curve=curveTarget(l),frame=curveFrame(l),box=selectionBox;
   box.dataset.points="true";
-  pointIndex=Math.min(pointIndex,l.points.length-1);
+  pointIndex=Math.min(pointIndex,curve.points.length-1);
   function grip(p,index,offset){
    const g=document.createElement("span");
    g.className="curveGrip";g.dataset.resize=l.id;g.dataset.active=String(index===pointIndex);
@@ -313,24 +346,24 @@
     e.preventDefault();e.stopPropagation();pointIndex=index;
     pointDrag={before:M.snapshot(doc),pointer:e.pointerId,layer:l,grip:g};
     g.setPointerCapture(e.pointerId);
-    const a=l.rotation*Math.PI/180,original=[...l.points[index]],h=l.handles[index]?.slice();
+    const a=frame.rotation*Math.PI/180,original=[...curve.points[index]],h=curve.handles[index]?.slice();
     const startX=e.clientX,startY=e.clientY;
     g.onpointermove=ev=>{
      if(pointDrag?.pointer!==ev.pointerId)return;
      const dx=(ev.clientX-startX)/scale,dy=(ev.clientY-startY)/scale;
-     const delta=[Math.round((dx*Math.cos(a)+dy*Math.sin(a))*10000/l.w),Math.round((-dx*Math.sin(a)+dy*Math.cos(a))*10000/l.h)];
+     const delta=[Math.round((dx*Math.cos(a)+dy*Math.sin(a))*10000/frame.w),Math.round((-dx*Math.sin(a)+dy*Math.cos(a))*10000/frame.h)];
      if(offset==null){
-      l.points[index]=original.map((n,j)=>Math.min(10000,Math.max(0,n+delta[j])));
-      if(h)l.handles[index]=h.map((n,j)=>n+l.points[index][j%2]-original[j%2]);
+      curve.points[index]=original.map((n,j)=>Math.min(10000,Math.max(0,n+delta[j])));
+      if(h)curve.handles[index]=h.map((n,j)=>n+curve.points[index][j%2]-original[j%2]);
      }else{
       const out=h.slice();
       for(let j=0;j<2;j++){
        out[offset+j]=Math.max(-20000,Math.min(30000,h[offset+j]+delta[j]));
        if(!ev.altKey)out[2-offset+j]=2*original[j]-out[offset+j];
       }
-      l.handles[index]=out;
+      curve.handles[index]=out;
      }
-     const pos=offset==null?l.points[index]:l.handles[index].slice(offset);
+     const pos=offset==null?curve.points[index]:curve.handles[index].slice(offset);
      g.style.left=pos[0]/100+"%";g.style.top=pos[1]/100+"%";
      const node=[...stage.querySelectorAll(".suite-layer")].find(n=>n.dataset.layerId===l.id);
      const next=renderOverlayLayer(eventDesign(doc,alertSample(doc.alert?.type)).layers[doc.layers.indexOf(l)],true);
@@ -341,11 +374,11 @@
    };
   }
   // Freehand strokes can contain thousands of samples. Show a navigable subset.
-  const stride=Math.ceil(l.points.length/256);
-  l.points.forEach((p,i)=>{if(i%stride===0||i===pointIndex||i===l.points.length-1)grip(p,i)});
-  const p=l.points[pointIndex],handles=l.handles[pointIndex];
+  const stride=Math.ceil(curve.points.length/256);
+  curve.points.forEach((p,i)=>{if(i%stride===0||i===pointIndex||i===curve.points.length-1)grip(p,i)});
+  const p=curve.points[pointIndex],handles=curve.handles[pointIndex];
   if(handles)for(const off of [0,2]){
-   const q=handles.slice(off),dx=(q[0]-p[0])*l.w/10000,dy=(q[1]-p[1])*l.h/10000;
+   const q=handles.slice(off),dx=(q[0]-p[0])*frame.w/10000,dy=(q[1]-p[1])*frame.h/10000;
    const arm=document.createElement("span");arm.className="curveArm";
    Object.assign(arm.style,{left:p[0]/100+"%",top:p[1]/100+"%",width:Math.hypot(dx,dy)+"px",transform:"rotate("+Math.atan2(dy,dx)+"rad)"});
    box.prepend(arm);grip(q,pointIndex,off);
@@ -356,6 +389,7 @@
   pointDrag=null;
   if(cancel)doc=M.restore(d.before);
   else if(!M.sameSnapshot(d.before,M.snapshot(doc))){
+   if(d.layer.type==="drawing"){try{Object.assign(d.layer,M.normalizeLayer(StudioTools.refitDrawing(d.layer,d.layer.strokes)))}catch(e){doc=M.restore(d.before);paint(e.message);return}}
    pushUndo(d.before);
   }
   paint();
@@ -368,7 +402,7 @@
   if(selectedPart){const node=[...stage.querySelectorAll(".suite-layer")].find(n=>n.dataset.layerId===l.id);for(const n of node?.querySelectorAll("[data-suite-part]")||[])if(n.dataset.suitePart===selectedPart)n.dataset.partSelected="true";return}
   selectionBox=document.createElement("div");selectionBox.className="suiteSelection";
   if(!selection().some(t=>t.locked)&&!busy&&!stage.dataset.dragging){
-   if(pointLayer===l.id&&!extras.size&&l.points?.length>=2){
+   if(pointLayer===l.id&&!extras.size&&curveTarget(l)?.points?.length>=2){
     pointControls(l);stage.append(selectionBox);selectionGeometry();return;
    }
    const handles=extras.size?["se","sw","ne","nw","rotate"]:["se","sw","ne","nw","n","s","w","e","rotate"];
@@ -391,7 +425,7 @@
  // Transparent hit paths never enter model snapshots, previews or OBS exports.
  function sizePathHits(){
   for(const hit of stage.querySelectorAll("[data-editor-hit]")){
-   const width=String(StudioTools.selectionStrokeWidth(+hit.dataset.stroke,scale));
+   const width=String(StudioTools.selectionStrokeWidth(+hit.dataset.stroke,scale*(+hit.dataset.drawingScale||1)));
    if(hit.getAttribute("stroke-width")!==width)hit.setAttribute("stroke-width",width);
   }
  }
@@ -412,11 +446,29 @@
   hit.setAttribute("d",path.getAttribute("d")||"");
   hit.setAttribute("stroke-width",StudioTools.selectionStrokeWidth(l.border,scale));
  }
+ function installDrawingHits(node,l){
+  node.style.pointerEvents="none";
+  if(!l.visible||!l.opacity)return;
+  for(const path of node.querySelectorAll("path[data-stroke-id]:not([data-editor-hit])")){
+   const stroke=l.strokes.find(s=>s.id===path.dataset.strokeId);
+   if(!stroke)continue;
+   let hit=path.nextElementSibling;
+   if(!hit?.dataset.drawingHit){hit=path.cloneNode(false);path.after(hit)}
+   hit.dataset.editorHit="true";hit.dataset.drawingHit="true";
+   // Keep the stroke's native local geometry (and dash gaps). Convert
+   // picking tolerance to the intrinsic plane, not to the layer rectangle.
+   hit.dataset.stroke=String(stroke.border);
+   hit.dataset.drawingScale=String(Math.min(l.w/l.inkBox.w,l.h/l.inkBox.h));
+   hit.setAttribute("aria-hidden","true");hit.setAttribute("fill","none");
+   hit.setAttribute("stroke","transparent");hit.setAttribute("stroke-opacity","0");
+   hit.style.pointerEvents="stroke";
+  }
+ }
  function collectBounds(){
   artFrames.clear();
   for(const node of stage.querySelectorAll(".suite-layer")){
    const l=doc.layers.find(a=>a.id===node.dataset.layerId);
-   if(l){node.dataset.locked=String(l.locked);if(l.type==="path")installPathHit(node,l)}
+   if(l){node.dataset.locked=String(l.locked);if(l.type==="path")installPathHit(node,l);else if(l.type==="drawing")installDrawingHits(node,l)}
    if(node.artBounds&&(l?.type==="text"||node.artBounds.x||node.artBounds.y||node.artBounds.w!==1||node.artBounds.h!==1))artFrames.set(node.dataset.layerId,node.artBounds);
   }
  }
@@ -545,7 +597,7 @@
   const l=current(),list=el("suiteLayers");list.replaceChildren();el("suiteLayerCount").textContent=count>1?count+"/"+doc.layers.length:doc.layers.length;
   for(const item of [...doc.layers].reverse()){
    const row=document.createElement("div");row.className="suiteLayerRow";row.dataset.selected=String(item.id===selected||extras.has(item.id));row.dataset.visible=String(item.visible);row.setAttribute("role","listitem");
-   const names={text:"T",rectangle:"▭",ellipse:"○",line:"―",triangle:"△",diamond:"◇",hexagon:"⬡",arrow:"➜",ring:"◉",camera:"▣",image:"▧",video:"▶",path:"✎",lowerthird:"▰",social:"@",scoreboard:"▥",goal:"▤",banner:"▱",chatframe:"▯",screen:"▣"};
+   const names={text:"T",rectangle:"▭",ellipse:"○",line:"―",triangle:"△",diamond:"◇",hexagon:"⬡",arrow:"➜",ring:"◉",camera:"▣",image:"▧",video:"▶",path:"◇",drawing:"✎",lowerthird:"▰",social:"@",scoreboard:"▥",goal:"▤",banner:"▱",chatframe:"▯",screen:"▣"};
    const nameButton=button((item.group?"⛓ ":"")+names[item.type]+"  "+item.name,"suiteLayerName",e=>labelClick(item,e),item.name);
    if(item.parents?.length){
     nameButton.style.paddingInlineStart=Math.min(36,10+item.parents.length*7)+"px";
@@ -607,7 +659,7 @@
    input.disabled=busy||!l?.marquee;
    if(l?.marquee)input.value=l.marquee[input.dataset.ticker];
   }
-  updateArtTools(l);
+  updateArtTools(l);paintDrawingInspector(l);
   el("pathProps").hidden=l?.type!=="path";
   el("closePath").checked=!!l?.closed;el("closePath").disabled=busy||!l||l.locked;
   canvasLabel();el("suiteDocumentName").textContent=doc.name;
@@ -1298,7 +1350,7 @@
    for(const key of [l.group,...(l.parents||[])])if(key&&!groups.has(key))groups.set(key,crypto.randomUUID());
    return M.layer(l.type,{...l,id:undefined,inherit:undefined,group:groups.get(l.group),parents:l.parents?.map(k=>groups.get(k)),name:l.name+" copy",x:l.x+24,y:l.y+24,locked:false});
   });
-  if(new Blob([exportVisualOverlay({...doc,layers:[...doc.layers,...copies]})]).size>limit){note("Copies would exceed the 128 MiB project limit.");return}
+  try{if(new Blob([exportVisualOverlay({...doc,layers:[...doc.layers,...copies]})]).size>limit){note("Copies would exceed the 128 MiB project limit.");return false}}catch(e){note("Could not insert layers. "+e.message);return false}
   change(()=>{
    doc.layers.push(...copies);selected=copies.at(-1).id;selectedPart="";
    extras=new Set(copies.slice(0,-1).map(l=>l.id));
@@ -2228,7 +2280,7 @@
   if(repair){
    linksMenu.prepend(new Option("Choose replacement…",""));linksMenu.selectedIndex=0;
   }else if(match>=0)linksMenu.selectedIndex=match;
-  const selectedKeys=link?link.keys:Object.keys(M.families).filter(k=>!["content","motion"].includes(k));
+  const selectedKeys=link?link.keys:M.linkKeys(target?.type).filter(k=>!["content","motion","drawing"].includes(k));
   function paintSharedFields(keys){
    const source=linksMenu.value===""?null:available[Number(linksMenu.value)]?.l;
    const options=new Set([...M.linkKeys(target?.type),...M.linkKeys(source?.type)]);
@@ -2236,7 +2288,7 @@
    for(const k of options){
     const label=document.createElement("label"),box=document.createElement("input");
     box.type="checkbox";box.value=k;box.checked=keys.includes(k);
-    label.append(box,k.startsWith("part:")?(partNames[k.slice(5)]||k.slice(5))+" appearance":k);
+    label.append(box,k.startsWith("part:")?(partNames[k.slice(5)]||k.slice(5))+" appearance":k==="drawing"?"Drawing strokes":k);
     families.append(label);
    }
   }
@@ -2254,7 +2306,7 @@
   const {d,l}=source;
   const target=copy?M.layer(l.type,{...l,id:undefined,group:undefined,parents:undefined,locked:false,x:l.x+24,y:l.y+24}):current();
   if(!target)return;
-  if(keys.some(key=>!project.canShare(target,l,key))){assetNote.textContent="Content and component appearance need matching layer types and parts.";return}
+  if(keys.some(key=>!project.canShare(target,l,key))){assetNote.textContent="Content, drawing strokes and component appearance need matching layer types and parts.";return}
   if(!project.canLink(documents(),target,l)){
    assetNote.textContent="Choose a different source to avoid a circular link.";return;
   }
@@ -2651,9 +2703,14 @@
  };
  el("designEndless").onclick=()=>liveDesign?stopDesign():quickTest("hold");
  function previewDoc(){
-  if(!toolState.gesture||doc.layers.length>=100)return doc;
-  const geometry=StudioTools.geometry(toolState.gesture);
-  return geometry?{...doc,layers:[...doc.layers,M.layer("path",{...geometry,id:"draft-stroke"})]}:doc;
+  const g=toolState.gesture;if(!g)return doc;
+  const geometry=StudioTools.geometry(g);
+  if(!geometry)return doc;
+  if(g.tool!=="pencil")return doc.layers.length<100?{...doc,layers:[...doc.layers,M.layer("path",{...geometry,id:"draft-stroke"})]}:doc;
+  try{
+   const layer=drawingDraft(g,geometry);
+   return {...doc,layers:g.target?doc.layers.map(l=>l===g.target?layer:l):[...doc.layers,layer]};
+  }catch{return doc}
  }
  async function tickDesign(s){
   if(s!==liveDesign||s.pending||Date.now()<s.retry)return;
@@ -2918,7 +2975,9 @@
   const armed=toolState.drawing;
   for(const id of ["selectTool","pencil","pathTool"])el(id).setAttribute("aria-pressed",String(toolState.tool===id));
   el("strokeOptions").hidden=!armed;
-  el("drawHint").textContent=toolState.tool==="pencil"?"Draw multiple strokes. V selects; Esc cancels.":"Click points; Enter finishes; Backspace removes a point.";
+  el("newDrawingLayer").disabled=busy||mode!=="visual"||isMessage()||waitingForViewer||(notifications&&!doc.alert)||doc.layers.length>=100;
+  el("drawDash").disabled=toolState.tool!=="pencil";
+  el("drawHint").textContent=toolState.tool==="pencil"?"Draw on one layer. New drawing layer starts another. V selects; Esc cancels.":"Click points; Enter finishes; Backspace removes a point.";
   if(armed)stage.dataset.drawing=toolState.tool;else delete stage.dataset.drawing;
  }
  function clearStroke(){
@@ -2935,38 +2994,68 @@
   clearStroke();stopMotion();pointLayer=null;toolState.activate(tool);
   paintTool();paintSelection();paintInspector();
   well.focus({preventScroll:true});
-  note(tool==="pencil"?"Draw multiple strokes. Switch to Select (V) to move or resize.":tool==="pathTool"?"Click points; Enter or double-click finishes. Esc cancels.":"Select and transform layers.");
+  note(tool==="pencil"?"Draw on the selected drawing layer. Switch to Select (V) to transform the layer.":tool==="pathTool"?"Click points; Enter or double-click finishes. Esc cancels.":"Select and transform layers.");
  }
  for(const id of ["selectTool","pencil","pathTool"])el(id).onclick=()=>beginDrawing(id);
- const strokeStyle=()=>({color:el("drawColor").value,width:Math.max(1,Math.min(100,Number(el("drawWidth").value)||5))});
+ const strokeStyle=()=>({color:el("drawColor").value,width:Math.max(1,Math.min(100,Number(el("drawWidth").value)||5)),dash:toolState.tool==="pencil"?el("drawDash").value:"solid"});
  el("drawWidth").onchange=()=>el("drawWidth").value=strokeStyle().width;
+ const drawingTarget=()=>current()?.type==="drawing"?current():doc.layers.findLast(l=>l.type==="drawing");
+ el("newDrawingLayer").onclick=()=>{
+  if(busy||drag||pan||pointDrag||mode!=="visual"||isMessage()||waitingForViewer||(notifications&&!doc.alert)||doc.layers.length>=100)return;
+  add("drawing",{x:Math.round(doc.width/2),y:Math.round(doc.height/2),w:8,h:8},true);
+  beginDrawing("pencil");note("New drawing layer selected. Draw here.");
+ };
+ function drawingDraft(g,props){
+  const target=g.target||M.layer("drawing",{id:g.drawingId,name:"Drawing layer",w:8,h:8});
+  if(g.target&&!doc.layers.includes(g.target)||target.locked||!target.visible||target.strokes.length>=M.strokeLimit)throw Error("Select or create an unlocked drawing layer with room for more ink.");
+  const strokes=[...target.strokes,{...props,id:g.strokeId,cap:g.cap,dash:g.dash}];
+  const layer=M.normalizeLayer(StudioTools.refitDrawing(target,strokes));
+  // Count the other layers / event variants before mutating the document.
+  const count=items=>items.filter(l=>l.type==="drawing"&&l!==g.target).reduce((n,l)=>n+l.strokes.reduce((p,s)=>p+s.points.length,0),0);
+  if(count(doc.layers)+doc.variants.reduce((n,v)=>n+count(v.layers),0)+layer.strokes.reduce((n,s)=>n+s.points.length,0)>200000)throw Error("Project drawing point budget exceeded.");
+  return layer;
+ }
  function startStroke(pointer){
-  if(doc.layers.length>=100){note("Remove a layer before drawing more (100 layer limit).");return false}
-  if(notifications&&!doc.alert||!toolState.begin(pointer,doc,strokeStyle()))return false;
+  const pencil=toolState.tool==="pencil",target=pencil?drawingTarget():null,style=strokeStyle();
+  if(target&&(target.locked||!target.visible)){note("This drawing layer is locked or hidden. Unlock/show it or create a new drawing layer.");return false}
+  if(target&&target.strokes.length>=M.strokeLimit){note("Drawing layer stroke limit reached. Create a new drawing layer.");return false}
+  if(!target&&doc.layers.length>=100){note("Remove a layer before creating a new layer (100 layer limit).");return false}
+  const transformed=!!target?.strokes.length;
+  if(transformed){style.width=StudioTools.inkWidth(target,style.width);style.limit=30720;if(style.width>1000||style.width<=0){note("Drawing scale is too extreme for this brush. Adjust the layer size.");return false}}
+  if(notifications&&!doc.alert||!toolState.begin(pointer,doc,style))return false;
   drafts.flush();
+  const g=toolState.gesture;
+  if(pencil){
+   g.target=target;g.transformed=transformed;g.drawingId=target?.id||crypto.randomUUID();g.strokeId=crypto.randomUUID();
+   if(target){selected=target.id;selectedPart="";extras.clear();paintLayers();paintInspector()}
+  }
   inkPreview=document.createElementNS("http://www.w3.org/2000/svg","svg");
   inkPreview.dataset.inkPreview="true";
   const line=document.createElementNS(inkPreview.namespaceURI,"path");
-  line.setAttribute("fill","none");line.setAttribute("stroke",toolState.gesture.color);
-  line.setAttribute("stroke-width",toolState.gesture.width);
-  line.setAttribute("stroke-linejoin","round");line.setAttribute("stroke-linecap","round");
+  line.setAttribute("fill","none");line.setAttribute("stroke",g.color);
+  line.setAttribute("stroke-width",g.width);
+  line.setAttribute("stroke-linejoin","round");line.setAttribute("stroke-linecap",g.cap);
+  if(g.dash!=="solid")line.setAttribute("stroke-dasharray",g.dash==="dotted"?g.width*.1+" "+g.width*2:g.width*3+" "+g.width*2);
+  if(transformed)line.setAttribute("transform","matrix("+StudioTools.inkTransform(target).join(" ")+")");
   inkPreview.append(line);stage.append(inkPreview);return true;
  }
  function strokePoint(e){
-  const r=stage.getBoundingClientRect();
+  const r=stage.getBoundingClientRect(),g=toolState.gesture;
   const grid=toolState.tool==="pathTool"&&snapToggle.checked&&!e.altKey?+gridStep.value:1;
-  return [(e.clientX-r.left)/scale-originX,(e.clientY-r.top)/scale-originY].map(v=>Math.max(-7680,Math.min(7680,Math.round(v/grid)*grid)));
+  const p=[(e.clientX-r.left)/scale-originX,(e.clientY-r.top)/scale-originY].map(v=>Math.max(-7680,Math.min(7680,Math.round(v/grid)*grid)));
+  return g?.transformed?StudioTools.inkPoint(g.target,p,true):p;
  }
  function showStroke(cursor){
   const g=toolState.gesture;if(!g||!inkPreview)return;
   const points=cursor?[...g.points,cursor]:g.points;
-  const curve=StudioTools.curve(points,g.tool);
-  const local={points:curve.points,handles:curve.handles};
-  // Preview and published geometry use the same curve interpolation.
-  inkPreview.firstElementChild.setAttribute("d",curve.points.length>1?studioCurve(local,10000,10000):"");
+  const curve=StudioTools.curve(points,g.tool,g.limit);
+  // Preview and published geometry use the same curve interpolation and transform.
+  inkPreview.firstElementChild.setAttribute("d",curve.points.length>1?studioCurve(curve,10000,10000):"");
  }
  function addPoint(e,refresh=true,force=false){
-  toolState.point(strokePoint(e),scale,force);
+  const g=toolState.gesture;
+  const localScale=g?.transformed?scale*Math.min(g.target.w/g.target.inkBox.w,g.target.h/g.target.inkBox.h):scale;
+  toolState.point(strokePoint(e),localScale,force);
   if(refresh)showStroke();
  }
  function finishDrawing(){
@@ -2976,7 +3065,14 @@
   if(g.pointer!=null&&well.hasPointerCapture(g.pointer))well.releasePointerCapture(g.pointer);
   if(g.tool==="pathTool"){toolState.activate("selectTool");paintTool();paintSelection()}
   if(!props){note("Draw at least two distinct path points within the supported layer size.");return}
-  add("path",props,true);
+  if(g.tool!=="pencil")return add("path",props,true);
+  try{
+   const layer=drawingDraft(g,props);
+   change(()=>{
+    if(g.target)Object.assign(g.target,layer);else doc.layers.push(layer);
+    selected=layer.id;selectedPart="";extras.clear();inkSelection={layer:layer.id,id:g.strokeId};
+   },"Stroke added to "+layer.name+".");
+  }catch(e){note(e.message)}
  }
  el("panTool").onclick=()=>{
   cancelDrawing();

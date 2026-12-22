@@ -5,7 +5,7 @@ function createOverlayModel(){
  const str=(v,n=120)=>typeof v==="string"?v.slice(0,n):"";
  const components=["camera","lowerthird","social","scoreboard","goal","banner","chatframe","screen"];
  const shapes=["rectangle","ellipse","line","triangle","diamond","hexagon","arrow","ring"];
- const types=["text","image","video","path",...shapes,...components];
+ const types=["text","image","video","path","drawing",...shapes,...components];
  const materials=["classic","chrome","synth","gold","molten","aurora","comic","ice","vhs","neon","spectrum","toxic","carbon","vapor","ocean","contrast"];
  const imageBytes=8*1024*1024,videoBytes=16*1024*1024,projectBytes=128*1024*1024;
  function video(v){
@@ -39,7 +39,7 @@ function createOverlayModel(){
  const id=()=>globalThis.crypto?.randomUUID?.()||"layer-"+Math.random().toString(36).slice(2);
  function layer(type,props={}){
   type=types.includes(type)?type:"rectangle";
-  const a={id:id(),type,name:{text:"Text",rectangle:"Rectangle",ellipse:"Ellipse",line:"Divider",triangle:"Triangle",diamond:"Diamond",hexagon:"Hexagon",arrow:"Arrow",ring:"Ring",camera:"Camera frame",image:"Image",video:"Video",path:"Path",lowerthird:"Lower third",social:"Social card",scoreboard:"Scoreboard",goal:"Goal bar",banner:"Stream banner",chatframe:"Chat frame",screen:"Stream screen"}[type],x:100,y:100,w:type==="camera"?480:type==="line"?480:type==="ring"?160:360,h:type==="text"?110:type==="camera"?270:type==="line"?12:160,rotation:0,opacity:100,visible:true,locked:false,fill:"#24243b",stroke:"#a970ff",border:type==="camera"?8:type==="ring"?8:0,radius:type==="camera"?20:8,text:"Your text",font:"Arial",size:64,weight:"700",align:"center",material:"classic",source:"",subtitle:"",value:"0",target:"100",right:"AWAY",rightValue:"0",accent:"#a970ff",ink:"#ffffff",style:"classic",progress:50,layout:"standard"};
+  const a={id:id(),type,name:{text:"Text",rectangle:"Rectangle",ellipse:"Ellipse",line:"Divider",triangle:"Triangle",diamond:"Diamond",hexagon:"Hexagon",arrow:"Arrow",ring:"Ring",camera:"Camera frame",image:"Image",video:"Video",path:"Path",drawing:"Drawing layer",lowerthird:"Lower third",social:"Social card",scoreboard:"Scoreboard",goal:"Goal bar",banner:"Stream banner",chatframe:"Chat frame",screen:"Stream screen"}[type],x:100,y:100,w:type==="camera"?480:type==="line"?480:type==="ring"?160:360,h:type==="text"?110:type==="camera"?270:type==="line"?12:160,rotation:0,opacity:100,visible:true,locked:false,fill:"#24243b",stroke:"#a970ff",border:type==="camera"?8:type==="ring"?8:0,radius:type==="camera"?20:8,text:"Your text",font:"Arial",size:64,weight:"700",align:"center",material:"classic",source:"",subtitle:"",value:"0",target:"100",right:"AWAY",rightValue:"0",accent:"#a970ff",ink:"#ffffff",style:"classic",progress:50,layout:"standard"};
   return normalizeLayer({...a,...props,type});
  }
  const finishes=["classic","glass","neon","gold","carbon","ice","ocean","molten","chrome","minimal"];
@@ -90,6 +90,26 @@ function createOverlayModel(){
   }
   return {points,closed:a.closed===true,handles};
  }
+ // One drawing layer owns its strokes. No child stroke is a top-level
+ // layer, event, animation track or scene identity.
+ const strokeLimit=1024,drawingPointLimit=100000;
+ function drawingData(a){
+  const raw=a.strokes??[];
+  if(!Array.isArray(raw)||raw.length>strokeLimit)throw Error("Drawing layer exceeds its stroke limit.");
+  const b=a.inkBox??(raw.length?null:{x:0,y:0,w:8,h:8});
+  if(!b||!["x","y","w","h"].every(k=>typeof b[k]==="number"&&Number.isFinite(b[k]))||Math.abs(b.x)>30720||Math.abs(b.y)>30720||b.w<8||b.h<8||b.w>30720||b.h>30720)throw Error("Invalid drawing coordinate frame.");
+  const seen=new Set();let total=0;
+  const strokes=raw.map(s=>{
+   if(!s||typeof s.id!=="string"||!s.id||s.id.length>100||seen.has(s.id))throw Error("Invalid or duplicate drawing stroke identity.");
+   seen.add(s.id);
+   if(!["x","y","w","h","border"].every(k=>typeof s[k]==="number"&&Number.isFinite(s[k]))||Math.abs(s.x)>30720||Math.abs(s.y)>30720||s.w<=0||s.h<=0||s.w>30720||s.h>30720||s.border<=0||s.border>1000)throw Error("Invalid drawing stroke geometry.");
+   if(!Array.isArray(s.points)||s.points.length<2||s.points.length>4096||(total+=s.points.length)>drawingPointLimit||s.points.some(p=>!Array.isArray(p)||p.length!==2||p.some(v=>typeof v!=="number"||!Number.isFinite(v)||v<0||v>10000)))throw Error("Invalid or oversized drawing stroke.");
+   if(s.handles!==undefined&&(!s.handles||typeof s.handles!=="object"||Object.entries(s.handles).some(([k,h])=>!/^\d+$/.test(k)||String(Number(k))!==k||Number(k)>=s.points.length||!Array.isArray(h)||h.length!==4||h.some(v=>typeof v!=="number"||!Number.isFinite(v)||v< -20000||v>30000))))throw Error("Invalid drawing stroke controls.");
+   return {id:s.id,x:s.x,y:s.y,w:s.w,h:s.h,...geometryData(s),stroke:color(s.stroke),border:s.border,fill:color(s.fill,"#24243b"),
+    cap:["round","square","butt"].includes(s.cap)?s.cap:"round",dash:["solid","dashed","dotted"].includes(s.dash)?s.dash:"solid"};
+  });
+  return {inkBox:{x:b.x,y:b.y,w:b.w,h:b.h},strokes};
+ }
  function mediaData(a){
   return {
    mask:["oval","rounded","diamond","path"].includes(a.mask)?a.mask:"none",
@@ -128,12 +148,13 @@ function createOverlayModel(){
   typography:["font","size","weight","slant","align","arc","warp","strength"],
   finish:["style","material","finishSettings","effects","border","radius"],
   motion:["motion"],
+  drawing:["strokes","inkBox"],
   content:["text","subtitle","value","right","rightValue","progress","target","timer","marquee"]
  };
  // Component-part appearance can be shared independently; its local
  // visibility and opacity are always kept in the receiving scene.
  const partFields=["style","material","fill","accent","ink","font","weight","slant","size","border","radius","effects"];
- const linkKeys=type=>[...Object.keys(families),...(partMap[type]||[]).map(k=>"part:"+k)];
+ const linkKeys=type=>[...Object.keys(families).filter(k=>k!=="drawing"||type==="drawing"),...(partMap[type]||[]).map(k=>"part:"+k)];
  function inheritance(raw,type){
   if(!raw||!str(raw.scene,80)||!str(raw.layer,100)||!Array.isArray(raw.keys))return {};
   const keys=linkKeys(type).filter(k=>raw.keys.includes(k));
@@ -148,7 +169,7 @@ function createOverlayModel(){
    strength:clamp(a.strength,0,100,55),finishSettings:materialSettings(a.finishSettings),
    arc:clamp(a.arc,-180,180,0)
   }:{};
-  const drawing=a.type==="path"||a.type==="text"&&a.points?.length>=2?geometryData(a):{};
+  const drawing=a.type==="drawing"?drawingData(a):a.type==="path"||a.type==="text"&&a.points?.length>=2?geometryData(a):{};
   const media=["image","video"].includes(a.type)?mediaData(a):{};
   const parents=a.group&&Array.isArray(a.parents)?[...new Set(a.parents.map(k=>str(k,80)).filter(k=>k&&k!==a.group))].slice(0,15):[];
   const paint=a.type==="text"||shapes.includes(a.type)?{
@@ -213,10 +234,11 @@ function createOverlayModel(){
  }
  function normalize(doc){
   if(!doc||doc.version!==1||!Array.isArray(doc.layers)||doc.layers.length>100)throw Error("Unsupported overlay project");
+  let drawingPoints=0;
   const normalizeLayers=items=>{
    if(!Array.isArray(items)||items.length>100)throw Error("Unsupported alert layers");
    const seen=new Set();
-   return items.map(a=>{const l=normalizeLayer(a);if(seen.has(l.id))l.id=id();seen.add(l.id);return l});
+   return items.map(a=>{const l=normalizeLayer(a);if(l.type==="drawing"&&(drawingPoints+=l.strokes.reduce((n,s)=>n+s.points.length,0))>200000)throw Error("Project drawing point budget exceeded.");if(seen.has(l.id))l.id=id();seen.add(l.id);return l});
   };
   const layers=normalizeLayers(doc.layers),alert=normalizeAlert(doc.alert),variants=[];
   if(alert&&Array.isArray(doc.variants)){
@@ -417,7 +439,7 @@ function createOverlayModel(){
   return result;
  }
  function decode(html){try{return readVisual(html)}catch{return null}}
- return {poseTime,previewRange,stepFrame,timelineTime,families,linkKeys,partFields,titleStack,imageBytes,videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,readVisual,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
+ return {strokeLimit,drawingPointLimit,poseTime,previewRange,stepFrame,timelineTime,families,linkKeys,partFields,titleStack,imageBytes,videoBytes,projectBytes,snapshot,restore,sameSnapshot,resizeCanvas,alertLooks,alertPreset,triggers,normalizeAlert,activate,alertDesigns,create,layer,normalize,normalizeLayer,move,encode,decode,readVisual,materials,component,library,components,output,partMap,textParts,finishes,shapes,catalog,preset,effectKinds,normalizeEffects,normalizeMotion,place};
 }
 const OverlayModel=createOverlayModel();
 if(typeof module!=="undefined"&&module.exports)module.exports=OverlayModel;

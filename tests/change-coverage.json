@@ -223,5 +223,33 @@
       "tests/update-install.cjs"
     ],
     "reason": "Resolve installed Nightly using the same logical marker as update discovery, not the raw workflow attempt; enforce exact manifest version, expiry and ambiguity handling. Separate update check and file verification operations; exercise success, mismatch, missing and failure independently."
+  },
+  {
+    "id": "genuine-multi-stroke-drawing-layer",
+    "kind": "behavior",
+    "areas": [
+      "A01",
+      "A02",
+      "A03",
+      "A04",
+      "A07",
+      "A08",
+      "A09",
+      "G04",
+      "G05",
+      "G06",
+      "G08",
+      "S01",
+      "S02",
+      "T01",
+      "T02",
+      "B03",
+      "B04"
+    ],
+    "tests": [
+      "tests/editor-tools.cjs",
+      "tests/studio-electron.cjs"
+    ],
+    "reason": "One drawing layer owns independent vector strokes and intrinsic coordinate plane; reuse Fabric-adapted curve math and native SVG, transform/reframe without moving existing ink, explicit new layer, cancel, per-stroke style/nodes/erase/undo, layer transform/lock/hide/order/duplicate/clipboard/timeline, legacy Paths, scene link/backup, Ads/Alerts and self-contained output. Actual browser and native Windows journeys exercise 20 strokes, provisional/cancelled/resend with video, native PNG/HTML and optional FFmpeg WebM frame/alpha; include drawing in shared effect matrix."
   }
 ]

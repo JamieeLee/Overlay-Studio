@@ -306,6 +306,25 @@ function renderOverlayLayer(layer,editing=false){
   node.append(face);
  }else if(["camera","lowerthird","social","scoreboard","goal","banner","chatframe","screen"].includes(layer.type)){
   renderStreamComponent(node,layer,editing);
+ }else if(layer.type==="drawing"){
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),b=layer.inkBox;
+  svg.setAttribute("viewBox",[b.x,b.y,b.w,b.h].join(" "));
+  svg.setAttribute("preserveAspectRatio","none");
+  Object.assign(svg.style,{width:"100%",height:"100%",overflow:"visible",pointerEvents:"none"});
+  if(editing)node.style.pointerEvents="none";
+  for(const stroke of layer.strokes){
+   const path=document.createElementNS(svg.namespaceURI,"path");
+   path.dataset.strokeId=stroke.id;
+   path.setAttribute("d",studioCurve(stroke,stroke.w,stroke.h));
+   path.setAttribute("transform","translate("+stroke.x+" "+stroke.y+")");
+   path.setAttribute("fill",stroke.closed?stroke.fill:"none");path.setAttribute("stroke",stroke.stroke);
+   path.setAttribute("stroke-width",stroke.border);path.setAttribute("stroke-linecap",stroke.cap);
+   path.setAttribute("stroke-linejoin","round");
+   if(stroke.dash!=="solid")path.setAttribute("stroke-dasharray",stroke.dash==="dotted"?stroke.border*.1+" "+stroke.border*2:stroke.border*3+" "+stroke.border*2);
+   if(editing)path.style.pointerEvents="visiblePainted";
+   svg.append(path);
+  }
+  node.append(svg);
  }else if(layer.type==="path"){
   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
   const path=document.createElementNS(svg.namespaceURI,"path");
@@ -472,6 +491,7 @@ function renderOverlayDocument(stage,doc,editing=false,origins=new Map()){
  function measure(node,l){
   const frame=node.getBoundingClientRect(),face=node.firstElementChild;
   if(!frame.width||!frame.height||!face)return;
+  if(l.type==="drawing")return {x:0,y:0,w:1,h:1};
   const text=l.type==="text",path=l.type==="path";
   const parts=path?[node.querySelector("path")]:text?
    (face.matches(".suiteArc,.suitePathText")?face.children:[face]):node.querySelectorAll("[data-suite-part]");

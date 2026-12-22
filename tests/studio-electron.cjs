@@ -103,30 +103,94 @@ app.whenReady().then(async()=>{
   const point=(x,y)=>{const r=well.getBoundingClientRect();return [r.left+r.width*x,r.top+r.height*y]};
   const fire=(type,x,y)=>{const [clientX,clientY]=point(x,y);(document.elementFromPoint(clientX,clientY)||canvas).dispatchEvent(new PointerEvent(type,{pointerId:21,button:0,clientX,clientY,bubbles:true,cancelable:true}))};
   const stroke=(pts)=>{fire("pointerdown",...pts[0]);for(const p of pts.slice(1))fire("pointermove",...p);fire("pointerup",...pts.at(-1))};
-  // LEGACY schema preservation checks only: Issue #6 MUST replace the
-  // per-stroke top-level layer count with real multi-stroke drawing layers.
+  // A drawable is a real layer containing multiple independently editable
+  // strokes, not a hidden collection of top-level Paths.
+  const inkPaths=()=>[...canvas.querySelectorAll("path[data-stroke-id]:not([data-editor-hit])")];
+  const row=id=>el("suiteLayers").querySelector('[data-layer-key="'+id+'"]').closest(".suiteLayerRow");
+  const field=k=>document.querySelector('[data-suite-prop="'+k+'"]');
+  const set=(k,v)=>{const f=field(k);check(f&&!f.disabled,"Transform unavailable: "+k);f.value=String(v);f.dispatchEvent(new Event("change",{bubbles:true}))};
+  const anchor=()=>{const path=inkPaths()[0];const p=path.getPointAtLength(0).matrixTransform(path.getScreenCTM());return [p.x,p.y]};
   el("pencil").click();
   stroke([[.3,.3],[.4,.45],[.5,.3]]);
-  const first=layers()[0]?.dataset.layerId,firstPath=layers()[0]?.querySelector("path")?.getAttribute("d");
-  check(layers().length===1&&armed()&&!canvas.querySelector(".suiteSelection")&&firstPath?.includes("C"),"First freehand stroke unarmed tool or lacked curve");
-  stroke([[.3,.45],[.5,.3]]);stroke([[.4,.35]]);
-  check(layers().length===3&&armed()&&!canvas.querySelector(".suiteSelection"),"Overlapping strokes or dot hijacked by transform");
-  check(layers()[0].dataset.layerId===first&&layers()[0].querySelector("path").getAttribute("d")===firstPath,"Existing path changed during drawing");
-  el("suiteUndo").click();check(layers().length===2&&armed(),"Idle drawing blocked undo");
-  el("suiteRedo").click();check(layers().length===3&&armed(),"Idle drawing blocked redo");
+  const first=layers()[0]?.dataset.layerId,firstPath=inkPaths()[0]?.getAttribute("d"),start=anchor();
+  check(layers().length===1&&inkPaths().length===1&&armed()&&!canvas.querySelector(".suiteSelection")&&firstPath?.includes("C"),"First freehand stroke unarmed tool or lacked curve");
+  for(let i=1;i<20;i++){
+   if(i===7){el("drawColor").value="#ff0000";el("drawWidth").value="13";el("drawDash").value="dashed"}
+   stroke(i===4?[[.4,.35]]:[[.26+i*.013,.45],[.54,.29+i*.009],[.29+i*.016,.62]]);
+  }
+  check(layers().length===1&&inkPaths().length===20&&armed()&&!canvas.querySelector(".suiteSelection"),"20 pen releases must produce ONE drawing layer");
+  check(layers()[0].dataset.layerId===first&&inkPaths()[0].getAttribute("d")===firstPath&&anchor().every((n,i)=>Math.abs(n-start[i])<.2),"Existing ink moved as layer bounds grew");
+  el("suiteUndo").click();check(layers().length===1&&inkPaths().length===19&&armed(),"Undo removed the layer rather than one stroke");
+  el("suiteRedo").click();check(layers().length===1&&inkPaths().length===20&&armed(),"Redo did not restore one stroke");
   fire("pointerdown",.5,.5);fire("pointermove",.6,.55);fire("pointercancel",.6,.55);
-  check(layers().length===3&&armed()&&!canvas.querySelector("[data-ink-preview]"),"Pointer cancellation committed a draft");
+  check(inkPaths().length===20&&armed()&&!canvas.querySelector("[data-ink-preview]"),"Pointer cancellation committed a draft");
   let saved="";
   window.studioDesktop={exportOverlay:async(name,html)=>{saved=html;return {name:"Drawing.html",id:"drawing",kind:"html"}}};
-  check(await window.overlaySuite.export()&&OverlayModel.readVisual(saved).layers.length===3&&armed(),"Idle Draw blocked save");
-  el("selectTool").click();check(canvas.querySelector(".suiteSelection")&&!armed(),"Select did not restore transforms");
+  check(await window.overlaySuite.export()&&armed(),"Idle Draw blocked save");
+  let drawing=OverlayModel.readVisual(saved).layers[0];
+  check(drawing.type==="drawing"&&drawing.strokes.length===20&&drawing.strokes[0].border===5&&drawing.strokes[7].border===13&&drawing.strokes[7].stroke==="#ff0000"&&drawing.strokes[7].dash==="dashed","Saved drawing flattened or lost per-stroke style");
+  el("selectTool").click();check(canvas.querySelector(".suiteSelection")&&!armed(),"Select did not restore layer transform handles");
+  row(first).querySelector('[title="Lock position"]').click();el("pencil").click();stroke([[.4,.4],[.5,.5]]);
+  check(inkPaths().length===20&&layers().length===1,"Locked drawing accepted ink or silently created a new layer");
+  el("selectTool").click();row(first).querySelector('[title="Unlock position"]').click();row(first).querySelector('[title="Hide layer"]').click();el("pencil").click();stroke([[.4,.4],[.5,.5]]);
+  check(layers().length===1&&inkPaths().length===20&&layers()[0].style.display==="none","Hidden drawing accepted ink or created a layer");
+  el("selectTool").click();row(first).querySelector('[title="Show layer"]').click();
+  set("x",Number(field("x").value)+80);set("rotation",31);set("w",Number(field("w").value)*1.25);set("h",Number(field("h").value)*.85);
+  // Actual pointer drag must move the drawable and every child stroke.
+  canvas.setPointerCapture=()=>{};const beforeDrag=anchor(),startX=Number(field("x").value);
+  const target=inkPaths()[0],pt=target.getPointAtLength(target.getTotalLength()/2).matrixTransform(target.getScreenCTM());
+  for(const [type,clientX,clientY] of [["pointerdown",pt.x,pt.y],["pointermove",pt.x+23,pt.y+17],["pointerup",pt.x+23,pt.y+17]])(type==="pointerdown"?target:canvas).dispatchEvent(new PointerEvent(type,{pointerId:52,button:0,clientX,clientY,bubbles:true,altKey:true}));
+  check(Number(field("x").value)>startX&&anchor()[0]>beforeDrag[0]&&inkPaths().length===20,"Drag did not move entire drawing");
+  const transformed=anchor();el("pencil").click();stroke([[.6,.48],[.65,.5],[.68,.6]]);
+  check(inkPaths().length===21&&anchor().every((v,i)=>Math.abs(v-transformed[i])<.25),"New ink shifted existing transformed artwork");
+  el("selectTool").click();
+  el("inkStroke").value=drawing.strokes[1].id;el("inkStroke").dispatchEvent(new Event("change"));
+  el("inkColor").value="#0044ff";el("inkColor").dispatchEvent(new Event("change"));
+  el("inkWidth").value="19";el("inkWidth").dispatchEvent(new Event("change"));
+  el("inkDash").value="dotted";el("inkDash").dispatchEvent(new Event("change"));
+  el("editNodes").click();check(canvas.querySelector(".curveGrip"),"Stroke node editing unavailable");
+  // Cancel a real node gesture before changing the selected stroke's geometry.
+  const grip=canvas.querySelector(".curveGrip:not([data-handle])"),gripRect=grip.getBoundingClientRect();
+  grip.setPointerCapture=()=>{};
+  for(const [type,dx,dy] of [["pointerdown",0,0],["pointermove",10,14],["pointercancel",10,14]])grip.dispatchEvent(new PointerEvent(type,{pointerId:63,button:0,clientX:gripRect.x+dx,clientY:gripRect.y+dy,bubbles:true}));
+  el("reverseCurve").click();el("editNodes").click();
+  await window.overlaySuite.export();
+  const edited=OverlayModel.readVisual(saved).layers[0];
+  check(edited.strokes[1].stroke==="#0044ff"&&edited.strokes[1].border===19&&edited.strokes[1].dash==="dotted"&&JSON.stringify(edited.strokes[1].points)===JSON.stringify([...drawing.strokes[1].points].reverse())&&JSON.stringify(edited.strokes[0])===JSON.stringify(drawing.strokes[0]),"Stroke edits changed another stroke or lost geometry");
+  el("eraseStroke").click();check(inkPaths().length===20,"Stroke eraser deleted wrong entity");
+  el("suiteUndo").click();check(inkPaths().length===21,"Erase undo failed");
+  el("suiteRedo").click();check(inkPaths().length===20,"Erase redo failed");
+  el("suiteUndo").click();
+  el("newDrawingLayer").click();stroke([[.2,.2],[.23,.25],[.25,.33]]);
+  check(layers().length===2&&inkPaths().length===22&&armed(),"Explicit new layer failed");
+  el("selectTool").click();const second=layers()[1].dataset.layerId;
+  row(second).querySelector('[title="Hide layer"]').click();check(layers()[0].style.display!=="none"&&layers()[1].style.display==="none","Separate layer visibility not independent");
+  row(second).querySelector('[title="Show layer"]').click();
+  el("suiteDuplicate").click();check(layers().length===3&&inkPaths().length===23,"Duplicate did not retain whole ink layer");
+  el("layersCopy").click();el("layersPaste").click();check(layers().length===4&&inkPaths().length===24,"Copy/paste split or lost strokes");
+  el("suiteDown").click();check(layers().at(-1).dataset.layerId!==el("suiteLayers").querySelector('.suiteLayerRow[data-selected="true"] .suiteLayerName').dataset.layerKey,"Drawing layer order did not change");
+  el("suiteDelete").click();el("suiteUndo").click();check(layers().length===4,"Drawing layer deletion undo failed");
+  // Animate the original layer, not its individual strokes.
+  row(first).querySelector(".suiteLayerName").click();el("animateLayer").click();
+  const framesField=k=>document.querySelector('[data-frame="'+k+'"]');
+  framesField("time").value="0";framesField("x").value="0";el("setFrame").click();
+  framesField("time").value="1";framesField("x").value="100";el("setFrame").click();
+  check(el("layerTimeline").querySelectorAll(".animationRow").length===4,"Strokes became animation tracks");
+  el("suiteMotionStop").click();el("keyframeEditor").open=false;
+  check(await window.overlaySuite.export(),"Multi-layer animated drawing save failed");
+  const proof=OverlayModel.readVisual(saved);
+  check(proof.layers.find(l=>l.id===first).motion.frames.length===2&&proof.layers.every(l=>l.type==="drawing"),"Whole-layer animation not saved");
+  const drawingSaved=saved;
   const load=async (file)=>{const t=new DataTransfer();t.items.add(file);el("suiteFile").files=t.files;return el("suiteFile").onchange({target:el("suiteFile")})};
-  await load(new File([saved],"Drawing.html"));
-  check(layers().length===3&&layers()[0].querySelector("path").getAttribute("d")===firstPath,"Saved path changed on reopen");
+  await load(new File([drawingSaved],"Drawing.html"));
+  check(layers().length===4&&inkPaths().length===24&&inkPaths()[0].getAttribute("d")===firstPath,"Saved drawing layer changed on reopen");
   switchWorkspace("notifications");el("alertType").value="cheer";el("alertType").dispatchEvent(new Event("change"));
   const before=layers().length;el("pencil").click();stroke([[.3,.3],[.4,.45]]);stroke([[.4,.3],[.3,.45]]);
-  check(layers().length===before+2&&armed(),"Alerts do not share persistent drawing mode");
-  switchWorkspace("overlays");check(!armed()&&layers().length===3,"Tool or pending stroke leaked across workspaces");
+  check(layers().length===before+1&&inkPaths().length===2&&armed(),"Alerts do not share genuine drawing layers");
+  el("selectTool").click();el("notificationEditor").value="ads";el("notificationEditor").dispatchEvent(new Event("change"));el("adTemplate").value="ad";el("adTemplate").dispatchEvent(new Event("change"));
+  const adBefore=layers().length;el("pencil").click();stroke([[.3,.3],[.4,.45]]);stroke([[.4,.3],[.3,.45]]);
+  check(layers().length===adBefore+1&&inkPaths().length===2&&armed(),"Ads do not share genuine drawing layers");
+  switchWorkspace("overlays");check(!armed()&&layers().length===4,"Tool or drawing leaked across workspaces");
   // A real PSD descriptor with raster cache, text and effects. No private artwork.
   const fixture=Uint8Array.from(atob("${require('./psd-import.cjs').styledFixture().toString('base64')}"),c=>c.charCodeAt(0));
   const openPSD=()=>load(new File([fixture],"Styled.psd"));
@@ -233,7 +297,7 @@ app.whenReady().then(async()=>{
    console.log("Editor geometry verified thin path near hit, transparent overlap, zoom, rotation, drag, undo, lock, visibility and source isolation");
   }
   localStorage.clear();
-  console.log("Editor geometry verified persistent Draw with legacy path schema (Issue #6 open), cancel, undo/redo, save/reopen, Alerts and PSD layer/merged/error journeys");
+  console.log("Editor geometry verified genuine 20-stroke drawing layer, independent style/node/erase, transform, lock/hide, new layer, duplicate/clipboard/order/animation, save/reopen, Ads/Alerts and PSD layer/merged/error journeys");
  })()`);
  await win.loadFile(path.join(__dirname,'../Setup.html'));
 
@@ -262,7 +326,7 @@ app.whenReady().then(async()=>{
  assert(bright>50&&dark>200,"Grid at 5% or smaller not painted: "+bright+" bright, "+dark+" dark");
  await wc.executeJavaScript(`el("suiteCanvasWell").style.maxHeight="";el("suiteUndo").click();el("suiteGrid").click();el("suiteBackdrop").value="midnight";el("suiteBackdrop").onchange();el("suiteZoomFit").click();`);
  console.log("Editor geometry verified grid pixels at minimum zoom");
- const [html,thumbnail,clip,combined,artwork,glowProof,fireProof,titleProof,clockProof]=await wc.executeJavaScript(`(async()=>{
+ const [html,thumbnail,clip,combined,artwork,glowProof,fireProof,titleProof,clockProof,drawingProof]=await wc.executeJavaScript(`(async()=>{
   const check=(ok,msg)=>{if(!ok)throw Error(msg)};
   const pick=(id,value)=>{el(id).value=value;el(id).dispatchEvent(new Event('change'))};
   document.documentElement.classList.add("studio-desktop");StudioView.mount();
@@ -752,6 +816,7 @@ app.whenReady().then(async()=>{
   check(canvas.querySelector(".suitePathText"),"Path text lost on reopen");
   // Synthetic 32px blue VP8 swatch, no network or codecs installed on the runner.
   const bytes=Uint8Array.from(atob("GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAIXEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggIB7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAf0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WIzVF1Qod3zSWcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QO5rKA4JCwgSC6gSCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WIzVF1Qod3zSVnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjUwMDAwMDAwMAAfQ7Z12eeBAKO9gQAAgNACAJ0BKiAAIAAARwiFhYiFhIgCAgJ1qgP4AgghCD0A/v9NEv/8WFfxYV/FhX/xYV/8/M7txfzmAKOVgQD6ALEBAAUQrAAYABhYL/QACHAAHFO7a5G7j7OBALeK94EB8YIBo/CBAw=="),c=>c.charCodeAt(0));
+  const smallVideo="data:video/webm;base64,"+btoa(String.fromCharCode(...bytes));
   // Extend the WebM segment with a valid 3 MiB EBML Void, retaining the VP8 frame.
   const padding=new Uint8Array(3*1024*1024);
   const header=new Uint8Array([0xec,0x10,0x30,0,0]);
@@ -784,16 +849,32 @@ app.whenReady().then(async()=>{
    el("designSyncToggle").click();await new Promise(r=>setTimeout(r,450));
    const movieLayer=packets[0]?.data.design?.layers.find(l=>l.type==="video");
    check(movieLayer?.source===video.src&&!movieLayer.savedMedia,"Live sync must send current clip on first transmission; actual wire cache handles later deltas");
+   const drawingWell=el("suiteCanvasWell"),drawingRect=drawingWell.getBoundingClientRect();
+   const capture=drawingWell.setPointerCapture,has=drawingWell.hasPointerCapture;
+   drawingWell.setPointerCapture=()=>{};drawingWell.hasPointerCapture=()=>false;
+   const pen=(type,x,y)=>{const clientX=drawingRect.left+drawingRect.width*x,clientY=drawingRect.top+drawingRect.height*y;(document.elementFromPoint(clientX,clientY)||canvas).dispatchEvent(new PointerEvent(type,{pointerId:87,button:0,clientX,clientY,bubbles:true,cancelable:true}))};
+   el("pencil").click();pen("pointerdown",.3,.3);pen("pointermove",.45,.45);await new Promise(r=>setTimeout(r,450));
+   const provisional=packets.at(-1).data.design.layers.find(l=>l.type==="drawing");
+   check(provisional?.strokes.length===1&&packets.at(-1).data.design.layers.find(l=>l.type==="video").source===video.src,"Live sync omitted provisional drawing or current video");
+   pen("pointercancel",.45,.45);await new Promise(r=>setTimeout(r,450));
+   check(!packets.at(-1).data.design.layers.some(l=>l.type==="drawing"),"Cancelled drawing remained on OBS");
+   for(const points of [[[.3,.3],[.4,.4]],[[.5,.5],[.6,.6]]]){
+    pen("pointerdown",...points[0]);pen("pointermove",...points[1]);pen("pointerup",...points[1]);
+   }
+   await new Promise(r=>setTimeout(r,450));
+   check(packets.at(-1).data.design.layers.filter(l=>l.type==="drawing").length===1&&packets.at(-1).data.design.layers.find(l=>l.type==="drawing").strokes.length===2,"Live sync split strokes or lost committed ink");
+   drawingWell.setPointerCapture=capture;drawingWell.hasPointerCapture=has;
+   el("selectTool").click();
    el("designResend").click();await new Promise(r=>setTimeout(r,400));
-   check(packets.at(-1).data.design.layers.find(l=>l.type==="video").source===video.src,"Full resend omitted saved media");
+   check(packets.at(-1).data.design.layers.find(l=>l.type==="video").source===video.src&&packets.at(-1).data.design.layers.find(l=>l.type==="drawing").strokes.length===2,"Full resend omitted video or drawing");
    el("designSyncStop").click();await new Promise(r=>setTimeout(r,200));
    lockTop();el("suiteProjectOBS").click();await new Promise(r=>setTimeout(r,250));
    const last=packets.at(-1);
    check(last.event==="OverlayStudioPreview"&&last.data.design.layers.some(l=>l.type==="video"&&l.source===video.src&&!l.savedMedia),"One-click test missed current clip");
-   el("suiteUndo").click();
+   el("suiteUndo").click();el("suiteUndo").click();el("suiteUndo").click();
    window.obsEmit=emit;
   }
-  console.log("Editor geometry verified 3 MiB WebM import, save, history and reopen");
+  console.log("Editor geometry verified 3 MiB WebM import, save, history, reopen and live provisional/cancelled/committed drawing with video");
   const sampleDoc=OverlayModel.create("blank");
   sampleDoc.layers.push(OverlayModel.layer("video",{x:0,y:0,w:1920,h:1080,source:video.src,imageFit:"fill"}));
   const swatch=document.createElement("canvas");swatch.width=swatch.height=100;
@@ -1107,8 +1188,59 @@ app.whenReady().then(async()=>{
    console.log("Editor geometry verified OpenRaster editable groups and HTML round trip");
    console.log("Editor geometry verified editable SVG import, conversion refusal, save and scoped commands");
   }
-  return [files[0],files[2],exportVisualOverlay(sampleDoc),combined,mediaHtml,glowProof,fireProof,titleProof,clockProof];
+  // Exact small compositor fixture: two strokes share one layer, another
+  // drawing layer animates independently, video and alpha remain separate.
+  const M=OverlayModel,drawingDoc=M.create("blank");M.resizeCanvas(drawingDoc,320,180,false,false);
+  drawingDoc.output={width:320,height:180,fit:"fit"};
+  const makeStroke=(id,x,y,w,color)=>({id,x,y,w,h:8,points:[[0,0],[10000,0]],handles:{},stroke:color,border:12,cap:"round",dash:"solid"});
+  const ink=M.normalizeLayer(StudioTools.refitDrawing(M.layer("drawing",{id:"main-ink",w:8,h:8}),[makeStroke("red",30,30,120,"#ff0000"),makeStroke("green",30,65,120,"#00ff00")]));
+  const animation=M.normalizeLayer({...StudioTools.refitDrawing(M.layer("drawing",{id:"animated-ink",w:8,h:8}),[makeStroke("yellow",30,125,38,"#ffff00")]),motion:{frames:[{time:0,x:0,y:0,scale:100,angle:0,opacity:100},{time:1,x:100,y:0,scale:100,angle:0,opacity:100}]}});
+  drawingDoc.layers=[ink,animation,M.layer("video",{x:230,y:95,w:70,h:70,source:smallVideo,imageFit:"fill"})];
+  check(M.readVisual(exportVisualOverlay(drawingDoc)).layers[0].strokes.length===2,"Drawing compositor source round trip");
+  const testStage=document.createElement("div");
+  Object.assign(testStage.style,{position:"fixed",left:"0",top:"0",width:"320px",height:"180px",zIndex:2147483647,background:"#000",overflow:"hidden"});
+  document.body.append(testStage);renderOverlayDocument(testStage,drawingDoc,true);
+  const small=testStage.querySelector("video");if(small.readyState<2)await new Promise((resolve,reject)=>{small.onloadeddata=resolve;small.onerror=reject});
+  await frame();
+  return [files[0],files[2],exportVisualOverlay(sampleDoc),combined,mediaHtml,glowProof,fireProof,titleProof,clockProof,exportVisualOverlay(drawingDoc)];
  })()`);
+ {
+ // Sample identical artwork in the actual editor render, standalone
+ // output, native still export, and motion encoder (if installed).
+ let editorDrawing;
+ const pixelAt=(bytes,x,y)=>[...bytes.subarray((y*320+x)*4,(y*320+x)*4+4)];
+ const red=p=>p[2]>180&&p[1]<60&&p[0]<60,green=p=>p[1]>180&&p[2]<60&&p[0]<60,blue=p=>p[0]>180&&p[1]<60&&p[2]<60,yellow=p=>p[1]>180&&p[2]>180&&p[0]<60;
+ const samples=[[50,30,red],[50,65,green],[45,125,yellow],[260,120,blue]];
+ for(let i=0;i<20;i++){editorDrawing=(await wc.capturePage({x:0,y:0,width:320,height:180})).getBitmap();if(samples.every(([x,y,passes])=>passes(pixelAt(editorDrawing,x,y))))break;await new Promise(r=>setTimeout(r,25))}
+ for(const [x,y,passes] of samples)assert(passes(pixelAt(editorDrawing,x,y)),"Editor draw/video composite color at "+x+","+y+": "+pixelAt(editorDrawing,x,y));
+ const drawingPNG=require("electron").nativeImage.createFromBuffer(await renderRaster(drawingProof,{width:320,height:180},"png",{BrowserWindow,session})).getBitmap();
+ for(const [x,y,passes] of samples)assert(passes(pixelAt(drawingPNG,x,y))&&pixelAt(drawingPNG,x,y)[3]>240,"Native PNG drawing/video color differs at "+x+","+y);
+ assert(pixelAt(drawingPNG,10,10)[3]===0,"Drawing PNG transparent area became opaque");
+ await loadArtwork(wc,drawingProof);
+ const exported=await wc.executeJavaScript(`(async()=>{
+  const stage=document.getElementById("suite-output"),video=stage.querySelector("video");
+  if(video.readyState<2)await new Promise((resolve,reject)=>{video.onloadeddata=resolve;video.onerror=reject});
+  document.getAnimations().forEach(a=>{a.pause();a.currentTime=0});
+  const layer=stage.querySelector('[data-layer-id="main-ink"]');
+  return layer.querySelectorAll("path[data-stroke-id]").length===2&&stage.querySelectorAll(".suite-layer").length===3&&!stage.querySelector("[data-editor-hit]")&&getComputedStyle(document.body).backgroundColor==="rgba(0, 0, 0, 0)";
+ })()`);
+ assert(exported,"Self-contained HTML lost composition/alpha or leaked editor geometry");
+ const cp=require("node:child_process"),encoder=cp.spawnSync("ffmpeg",["-hide_banner","-encoders"],{encoding:"utf8",windowsHide:true});
+ if(encoder.status===0&&encoder.stdout.includes("libvpx-vp9")){
+  const fs=require("node:fs/promises"),tmp=await fs.mkdtemp(path.join(require("node:os").tmpdir(),"studio-ink-clip-")),file=path.join(tmp,"drawing.webm");
+  try{
+   await renderRaster(drawingProof,{width:320,height:180,seconds:1,fps:15},"webm",{BrowserWindow,session},file);
+   const decoded=cp.spawnSync("ffmpeg",["-v","error","-c:v","libvpx-vp9","-i",file,"-f","rawvideo","-pix_fmt","bgra","-"],{maxBuffer:10*1024*1024,windowsHide:true});
+   assert.equal(decoded.status,0,String(decoded.stderr));
+   const size=320*180*4,first=decoded.stdout.subarray(0,size),last=decoded.stdout.subarray(-size);
+   assert.equal(decoded.stdout.length,15*size,"Clip frame count");
+   assert(red(pixelAt(first,50,30))&&green(pixelAt(last,50,65))&&yellow(pixelAt(first,45,125))&&yellow(pixelAt(last,138,125))&&blue(pixelAt(last,260,120)),"Clip motion or drawing/video colors differ");
+   assert(pixelAt(last,10,10)[3]<10&&pixelAt(last,138,125)[3]>220,"Clip alpha not preserved");
+   console.log("Drawing WebM motion, video, independent strokes and alpha verified");
+  }finally{await fs.rm(tmp,{recursive:true,force:true})}
+ }else console.log("Drawing WebM encoder unavailable (manual clip gate remains)");
+ console.log("Drawing editor/PNG color, video and transparent alpha plus standalone HTML verified");
+ }
  for(const [source,kind] of [[glowProof,"glow"],[fireProof,"fire"]]){
   const pixels=require('electron').nativeImage.createFromBuffer(await renderRaster(source,{width:320,height:180},"png",{BrowserWindow,session})).getBitmap();
   let ink=0,stray=0;
@@ -1144,6 +1276,10 @@ app.whenReady().then(async()=>{
     shape==="mask"?model.layer("image",{x:160,y:240,w:1600,h:600,source:alphaImage,mask:"oval",imageFit:"fill"}):
     shape==="typePath"?model.layer("text",{x:160,y:360,w:1600,h:360,points:[[0,8000],[5000,2000],[10000,8000]],text:"OVERLAY STUDIO",size:170,fill:"#ffffff",weight:"900"}):
     shape==="path"?model.layer("path",{x:160,y:420,w:1600,h:240,points:[[0,5000],[2500,0],[7500,10000],[10000,5000]],stroke:"#ffffff",border:48}):
+    shape==="drawing"?model.layer("drawing",{x:160,y:300,w:1600,h:480,inkBox:{x:0,y:0,w:1600,h:480},strokes:[
+     {id:"a",x:24,y:50,w:1552,h:130,points:[[0,5000],[2500,0],[7500,10000],[10000,5000]],stroke:"#ffffff",border:48},
+     {id:"b",x:24,y:275,w:1552,h:130,points:[[0,5000],[2500,10000],[7500,0],[10000,5000]],stroke:"#ffffff",border:48}
+    ]}):
     shape==="ring"?model.layer("ring",{x:160,y:240,w:1600,h:600,stroke:"#ffffff",border:55}):
     model.layer("arrow",{x:160,y:240,w:1600,h:600,fill:"#ffffff"});
    layer.effects=kind?model.normalizeEffects([{kind,area,intensity:100,color:"#ff2030"}]):[];
@@ -1180,7 +1316,7 @@ app.whenReady().then(async()=>{
   throw Error("Missing compositor frame "+args);
  };
  const failures=[];
- for(const shape of ["arc","straight","arrow","path","ring","mask","typePath"]){
+ for(const shape of ["arc","straight","arrow","path","ring","mask","typePath","drawing"]){
   const plain=await captureEffect(shape,null,null,0);
   let left=640,right=0;
   for(let k=0;k<plain.length;k+=4)if(plain[k+1]>150){
