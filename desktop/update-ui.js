@@ -58,11 +58,12 @@
   });
  }
  async function install(){
-  if(writing||loading||window.overlaySuite?.busy()){message.textContent='Finish saving or importing before updating.';return}
+  if(projectBusy()||window.overlaySuite?.busy()){message.textContent='Finish saving or importing before updating.';return}
   if(window.overlaySuite?.dirty()||dirtyProject()){
    el("updateChoiceNote").textContent="You have unsaved design changes. Save them before updating, discard them, or cancel the update.";
    const choice=await askUpdateChoice();
    if(choice==="cancel"){message.textContent="Update postponed. Your edits are unchanged.";return}
+   if(projectBusy()||window.overlaySuite?.busy()){message.textContent="Finish saving or importing before updating.";return}
    if(choice==="save"){
     if(window.overlaySuite?.dirty()&&!await window.overlaySuite.export()){message.textContent="Save cancelled or failed. Update postponed.";return}
     if(dirtyProject()&&!await saveLinked()){message.textContent="Marquee save failed. Update postponed.";return}
@@ -71,8 +72,8 @@
     if(dirtyProject())discardEdits();
    }
   }
-  if(writing||loading||dirtyProject()||window.overlaySuite?.dirty()||window.overlaySuite?.busy()){message.textContent="Finish your edits before updating.";return}
-  try{await native.updateInstall()}catch{message.textContent="Update not ready or Studio could not close. Retry Close & update when ready."}
+  if(projectBusy()||dirtyProject()||window.overlaySuite?.dirty()||window.overlaySuite?.busy()){message.textContent="Finish your edits before updating.";return}
+  try{if(await native.updateInstall()===false)throw Error("Update not accepted")}catch{message.textContent="Update not ready or Studio could not close. Retry Close & update when ready."}
  }
  action.onclick=async()=>{
   if(busy||!['available','ready'].includes(current.kind))return;

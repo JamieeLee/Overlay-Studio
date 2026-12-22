@@ -57,6 +57,14 @@ console.log("Persistent tool, independent pointer transaction, curve geometry, d
  assert(Tools.inkPoint(after,point).every((v,i)=>Math.abs(v-world[i])<1e-8),"Adding ink shifted prior rotated/resized marks");
  const shrunk=M.normalizeLayer(Tools.refitDrawing(after,after.strokes.slice(0,-1)));
  assert(Tools.inkPoint(shrunk,point).every((v,i)=>Math.abs(v-world[i])<1e-8),"Erasing stroke shifted prior marks");
+ // Floating inverse coordinates must never produce an endpoint infinitesimally
+ // beyond the strict [0,10000] schema. This exact case previously refused ink.
+ for(let i=0;i<120;i++){
+  const points=[[600.123+i/13,400.456],[660.789,415.123+i/17],[680.234,500.987+i/19]];
+  const s={...Tools.geometry({tool:"pencil",points,width:5,color:"#ff0000"}),id:"fractional"};
+  const next=M.normalizeLayer(Tools.refitDrawing(old,[...old.strokes,s]));
+  assert(Tools.inkPoint(next,point).every((v,j)=>Math.abs(v-world[j])<1e-8));
+ }
  const oldFrame=Tools.strokeFrame(old,old.strokes[0]);assert.equal(oldFrame.rotation,37);
  const doc=M.create("blank");doc.layers=[after,M.layer("path",{name:"Legacy Freehand",points:[[0,0],[10000,10000]]})];
  const reopened=M.normalize(JSON.parse(M.encode(doc)));assert.deepEqual(reopened,doc);

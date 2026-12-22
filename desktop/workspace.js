@@ -149,15 +149,15 @@ function canvasZoomPercent(value){return Math.max(5,Math.min(400,Math.round(valu
  el("refreshGraphics").onclick=refreshGraphics;
  el("restartStudio").onclick=async()=>{
   if(restartBusy||prefBusy||!prefs.restartRequired)return;
-  if(writing||loading||window.overlaySuite?.busy()){el("graphicsRestartNote").textContent="Wait for the current save or load to finish.";return}
+  if(projectBusy()||window.overlaySuite?.busy()){el("graphicsRestartNote").textContent="Wait for the current save or load to finish.";return}
   if(!confirm((dirtyProject()||window.overlaySuite?.dirty())?"Save your changes and restart Studio?":"Restart Studio to apply graphics settings?"))return;
   restartBusy=true;el("restartStudio").disabled=true;
   try{
    if(window.overlaySuite?.dirty()&&!await window.overlaySuite.export())throw Error("Overlay export cancelled. Restart postponed.");
    if(dirtyProject()&&!await saveLinked())throw Error("Could not save marquee. Restart postponed.");
-   if(writing||loading||dirtyProject()||window.overlaySuite?.dirty()||window.overlaySuite?.busy())throw Error("Finish editing before restarting.");
+   if(projectBusy()||dirtyProject()||window.overlaySuite?.dirty()||window.overlaySuite?.busy())throw Error("Finish editing before restarting.");
    el("graphicsRestartNote").textContent="Restarting Studio…";
-   await native.restart();
+   if(await native.restart()===false)throw Error("Restart postponed.");
   }catch(e){restartBusy=false;paintPrefs();el("graphicsRestartNote").textContent=e.message||"Restart postponed."}
  };
  native.onRestartCancelled(()=>{restartBusy=false;paintPrefs();el("graphicsRestartNote").textContent="Restart cancelled. Your graphics preference will apply on the next launch."});

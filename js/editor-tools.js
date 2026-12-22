@@ -38,9 +38,12 @@ const StudioTools=(()=>{
   const x=Math.min(...xs,...points.map(p=>p[0])),y=Math.min(...ys,...points.map(p=>p[1]));
   const w=Math.max(8,Math.max(...xs,...points.map(p=>p[0]))-x),h=Math.max(8,Math.max(...ys,...points.map(p=>p[1]))-y);
   if(w>(gesture.limit||7680)||h>(gesture.limit||7680))return null;
-  const local=([a,b])=>[(a-x)*10000/w,(b-y)*10000/h];
+  // Divide first so the maximum endpoint is exactly 1, even for fractional
+  // inverse-transformed samples. Bound endpoints, not arbitrary Bézier handles.
+  const local=([a,b])=>[(a-x)/w*10000,(b-y)/h*10000];
+  const endpoint=p=>local(p).map(v=>Math.max(0,Math.min(10000,v)));
   const normalized=Object.fromEntries(Object.entries(handles).map(([i,c])=>[i,[...local(c.slice(0,2)),...local(c.slice(2))]]));
-  return {name:gesture.tool==="pencil"?"Freehand":"Path",x,y,w,h,border:gesture.width,stroke:gesture.color,points:points.map(local),handles:normalized};
+  return {name:gesture.tool==="pencil"?"Freehand":"Path",x,y,w,h,border:gesture.width,stroke:gesture.color,points:points.map(endpoint),handles:normalized};
  }
  // Map the drawable's intrinsic SVG coordinate plane into the existing
  // layer frame. Refit around new ink without moving any existing stroke,

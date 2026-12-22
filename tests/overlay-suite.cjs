@@ -168,9 +168,9 @@ for(const id of ["suiteTypeToolbar","suitePropertyPage","suiteQuickGallery","sui
 assert(setup.includes('data-workspace="connect" hidden'));assert(setup.includes('id="suiteAddToOBS" class="alt" hidden'));
 const updateSource=read("desktop/update-ui.js"),updateBlock=updateSource.slice(updateSource.indexOf(" async function install(){"),updateSource.indexOf(" action.onclick="));
 const runUpdate=new Function("choice","state",`
- let writing=false,loading=false;const message={textContent:""},el=()=>({textContent:""}),dirtyProject=()=>state.ad;
+ const projectBusy=()=>!!state.opening;const message={textContent:""},el=()=>({textContent:""}),dirtyProject=()=>state.ad;
  const window={overlaySuite:{busy:()=>false,dirty:()=>state.design,export:async()=>{state.saves++;if(state.fail)return false;state.design=false;return true},discard:()=>{state.discards++;state.design=false}}};
- const askUpdateChoice=async()=>{state.prompts++;return choice},saveLinked=async()=>{state.saves++;state.ad=false;return true},discardEdits=()=>{state.discards++;state.ad=false},native={updateInstall:async()=>{state.installs++}};
+ const askUpdateChoice=async()=>{state.prompts++;if(state.openDuringChoice)state.opening=true;return choice},saveLinked=async()=>{state.saves++;state.ad=false;return true},discardEdits=()=>{state.discards++;state.ad=false},native={updateInstall:async()=>{state.installs++}};
  ${updateBlock}
  return install().then(()=>state);
 `);
@@ -178,6 +178,7 @@ require("./async-completion.js")("overlay-suite 1",async()=>{const fresh=(design
 s=await runUpdate("discard",fresh());assert.equal(s.installs,1);assert.equal(s.discards,2);assert.equal(s.saves,0);
 s=await runUpdate("save",fresh());assert.equal(s.installs,1);assert.equal(s.saves,2);
 s=await runUpdate("save",fresh(true,true,true));assert.equal(s.installs,0);assert.equal(s.ad,true);
+s=await runUpdate("discard",{...fresh(),openDuringChoice:true});assert.equal(s.installs,0);assert.equal(s.discards,0);assert(s.design&&s.ad);
 s=await runUpdate("cancel",fresh(false,false));assert.equal(s.installs,1);assert.equal(s.prompts,0);console.log("Purpose-specific projects, motion, positioning and three-way update confirmation passed.")});
 
 assert(!setup.includes('id="notificationMode"')&&!setup.includes('id="alertStart"'));

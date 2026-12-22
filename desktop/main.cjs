@@ -176,10 +176,10 @@ function register(){
   return {requested:startupBackend,preference:startupPreference,gpuName:identity.name,gpuVendor:identity.vendor,active,recoveryMessage,enabled,summary:renderingSummary(enabled,active,features),renderer:String(glRenderer||gpu.deviceString||'Not reported').slice(0,500),driver:String(gpu.driverVersion||attributes.driverVersion||'Not reported').slice(0,120),compositing:featureLabel(features.gpu_compositing),webgl:featureLabel(features.webgl),rasterization:featureLabel(features.rasterization),electron:process.versions.electron};
  });
  handler('restart',()=>{
-  if(restarting||installing||checking||downloading||changingChannel||installingCLI)throw Error('Finish the current update or operation before restarting.');
+  if(picking||restarting||installing||checking||downloading||changingChannel||installingCLI)throw Error('Finish the current update or operation before restarting.');
   restarting=true;
   setImmediate(async()=>{
-   try{await closeForUpdate(BrowserWindow.getAllWindows());app.relaunch({args:process.argv.slice(1).filter(arg=>arg!=='--studio-safe-graphics')});app.quit()}
+   try{if(picking)throw Error("File operation in progress");await closeForUpdate([win,...BrowserWindow.getAllWindows().filter(w=>w!==win)]);app.relaunch({args:process.argv.slice(1).filter(arg=>arg!=='--studio-safe-graphics')});app.quit()}
    catch{restarting=false;if(!win||win.isDestroyed())createWindow();else win.webContents.send('studio:restart-cancelled')}
   });
   return true;
@@ -353,7 +353,7 @@ function register(){
   }finally{changingChannel=false}
  });
  handler('install-github-cli',async()=>{
-  if(process.platform!=='win32'||updateChannel!=='nightly'||installingCLI||checking||downloading||installing||ready||changingChannel||status.dependency!=='missing')throw Error('GitHub CLI setup unavailable.');
+  if(process.platform!=='win32'||updateChannel!=='nightly'||installingCLI||checking||downloading||installing||restarting||ready||changingChannel||status.dependency!=='missing')throw Error('GitHub CLI setup unavailable.');
   installingCLI=true;
   try{
    const choice=await dialog.showMessageBox(win,{type:'question',buttons:['Install GitHub CLI','Cancel'],defaultId:1,cancelId:1,message:'Install GitHub CLI (gh) using Windows Package Manager?',detail:'This installs the official GitHub CLI package and accepts its package/source agreements. You still sign in yourself. Studio does not receive your GitHub credentials.'});
@@ -363,25 +363,28 @@ function register(){
   finally{installingCLI=false}
  });
  handler('update-check',checkForUpdates);
- handler('update-download',async()=>{if(status.kind!=='available'||checking||downloading||ready||installing||changingChannel)return status;return downloadSelected()});
+ handler('update-download',async()=>{if(status.kind!=='available'||checking||downloading||ready||installing||changingChannel||restarting||installingCLI)return status;return downloadSelected()});
  handler('update-install',async()=>{
-  if(!ready||checking||downloading||installing||restarting||changingChannel||installingCLI)throw Error('No downloaded update available or update check in progress.');
+  if(!ready||picking||checking||downloading||installing||restarting||changingChannel||installingCLI)throw Error('No downloaded update available or update check in progress.');
   // Refresh immediately before installation as well as on the regular poll.
   // Never close Studio while a newer installer is still downloading.
   await checkForUpdates();
-  if(!ready||checking||downloading||installing||restarting)throw Error('Update not ready. Check for updates and retry.');
+  if(!ready||picking||checking||downloading||installing||restarting||changingChannel||installingCLI)throw Error('Update not ready. Check for updates and retry.');
   if(!canInstallStaged({channel:updateChannel,verified:lastCheckVerified,stagedVersion,expectedReleaseVersion,nightlyDownload,nightlyCandidate}))throw Error('Staged update could not be verified. Check again to retry.');
   // Lock the selected channel and installer before asynchronous file verification.
   installing=true;
   if(updateChannel!=='nightly'){
    try{releaseIntegrity=await verifyRelease(releaseFile,releaseChecksum(releaseCandidate))}catch{ready=false;releaseFile=null;releaseIntegrity=null;safeError();throw Error('Installer verification failed. Download the update again.')}
   }
+  // A dialog can start while the staged installer is being hashed. Do not close it.
+  if(picking){installing=false;publishReady('Finish the current save or import, then retry.');throw Error('A file operation is in progress.')}
   const version=status.version;
   publish({kind:'installing',version,integrity:stagedIntegrity(),message:'Closing Studio. The Windows installer will show installation progress.'});
   // Let IPC acknowledge the click before destroying its renderer.
   setImmediate(async()=>{
    try{
-    await closeForUpdate(BrowserWindow.getAllWindows());
+    if(picking)throw Error("File operation in progress");
+    await closeForUpdate([win,...BrowserWindow.getAllWindows().filter(w=>w!==win)]);
     if(updateChannel==='nightly'){await nightly.installNightly(nightlyDownload,path.dirname(process.execPath));app.quit()}
     else autoUpdater.quitAndInstall(false,true);
    }catch{
@@ -428,7 +431,7 @@ function createWindow(){
  win.webContents.on('will-navigate',(e,u)=>{if(u!==PAGE){e.preventDefault();if(allowedLink(u))void shell.openExternal(u)}});
  win.webContents.setWindowOpenHandler(({url})=>{if(url==='about:blank'||url===''){return {action:'allow',overrideBrowserWindowOptions:{autoHideMenuBar:true,webPreferences:{contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}}}}if(allowedLink(url))void shell.openExternal(url);return {action:'deny'}});
  win.webContents.on('did-create-window',child=>{child.webContents.on('will-navigate',e=>e.preventDefault());child.webContents.setWindowOpenHandler(()=>({action:'deny'}))});
- win.webContents.on('will-prevent-unload',e=>{const choice=dialog.showMessageBoxSync(win,{type:'warning',buttons:['Keep editing','Discard unsaved changes'],defaultId:0,cancelId:0,message:'There are unsaved overlay changes.'});if(choice===1)e.preventDefault()});
+ win.webContents.on('will-prevent-unload',e=>{if(installing||restarting)return;const choice=dialog.showMessageBoxSync(win,{type:'warning',buttons:['Keep editing','Discard unsaved changes'],defaultId:0,cancelId:0,message:'There are unsaved overlay changes.'});if(choice===1)e.preventDefault()});
  win.on('closed',()=>{updatePoll.stop();win=null});
  win.loadFile(path.join(ROOT,'Setup.html'));
  if(app.isPackaged&&process.platform==='win32')updatePoll.start();

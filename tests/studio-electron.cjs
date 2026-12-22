@@ -142,7 +142,7 @@ app.whenReady().then(async()=>{
   for(const [type,clientX,clientY] of [["pointerdown",pt.x,pt.y],["pointermove",pt.x+23,pt.y+17],["pointerup",pt.x+23,pt.y+17]])(type==="pointerdown"?target:canvas).dispatchEvent(new PointerEvent(type,{pointerId:52,button:0,clientX,clientY,bubbles:true,altKey:true}));
   check(Number(field("x").value)>startX&&anchor()[0]>beforeDrag[0]&&inkPaths().length===20,"Drag did not move entire drawing");
   const transformed=anchor();el("pencil").click();stroke([[.6,.48],[.65,.5],[.68,.6]]);
-  check(inkPaths().length===21&&anchor().every((v,i)=>Math.abs(v-transformed[i])<.25),"New ink shifted existing transformed artwork");
+  check(inkPaths().length===21&&anchor().every((v,i)=>Math.abs(v-transformed[i])<.25),"New ink shifted existing transformed artwork: "+JSON.stringify({count:inkPaths().length,before:transformed,after:anchor(),status:el("suiteStatus").textContent,viewport:[innerWidth,innerHeight,devicePixelRatio],layer:layers()[0].style.cssText}));
   el("selectTool").click();
   el("inkStroke").value=drawing.strokes[1].id;el("inkStroke").dispatchEvent(new Event("change"));
   el("inkColor").value="#0044ff";el("inkColor").dispatchEvent(new Event("change"));

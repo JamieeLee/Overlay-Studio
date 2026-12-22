@@ -251,5 +251,33 @@
       "tests/studio-electron.cjs"
     ],
     "reason": "One drawing layer owns independent vector strokes and intrinsic coordinate plane; reuse Fabric-adapted curve math and native SVG, transform/reframe without moving existing ink, explicit new layer, cancel, per-stroke style/nodes/erase/undo, layer transform/lock/hide/order/duplicate/clipboard/timeline, legacy Paths, scene link/backup, Ads/Alerts and self-contained output. Actual browser and native Windows journeys exercise 20 strokes, provisional/cancelled/resend with video, native PNG/HTML and optional FFmpeg WebM frame/alpha; include drawing in shared effect matrix."
+  },
+  {
+    "id": "drawing-fractional-endpoint-retry",
+    "kind": "behavior",
+    "areas": [
+      "G04",
+      "G05",
+      "A02"
+    ],
+    "tests": [
+      "tests/editor-tools.cjs",
+      "tests/studio-electron.cjs"
+    ],
+    "reason": "Reproduce strict endpoint validation refusal at 10000.000000000002 from fractional inverse-transformed coordinates. Divide before multiplying and bound generated endpoints only; strict saved-data checks remain. Keep the actual native transformed-ink anchor assertion and add failure details."
+  },
+  {
+    "id": "maintenance-close-transaction",
+    "kind": "behavior",
+    "areas": [
+      "R01",
+      "A01",
+      "S02",
+      "S04"
+    ],
+    "tests": [
+      "tests/update-install.cjs"
+    ],
+    "reason": "Use shared linked project busy state for restart/install, guard asynchronous network and hash boundaries and picker activity, respect late beforeunload veto without an override prompt. Close the main editor before previews, preserve retry and test cancellation, file-open guards and native IPC reentry."
   }
 ]
