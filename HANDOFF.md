@@ -6,6 +6,8 @@ B04 authorized isolated continuation: actual libobs SDK module now exists, one i
 
 **Logical 88 retry:** raw attempt 93 ([run 52386815499](https://github.com/JamieeLee/Overlay-Studio/actions/runs/52386815499), 1c5bfec) passed protocol/session/TLS but Ubuntu 26.04 SDK 32.1.0 pkg-config added C-only -std=gnu17 and failed to locate obs-module.h. Correct real SDK include discovery, keep entire libobs render/lifecycle gate unchanged. Windows skipped; no number consumed.
 
+**Logical 88 second retry:** raw attempt 94 ([run 52387084311](https://github.com/JamieeLee/Overlay-Studio/actions/runs/52387084311), 69d249a) compiled the native libobs 32.1 module against /usr/include/obs; smoke harness failed strict compile on unused deprecated obs_add_data_path. Remove optional path and strengthen active port-off assertion. Protocol passed; Windows skipped; no number consumed.
+
 # Native Live Sync paint boundary — isolated candidate, 2026-12-28
 
 **Verified baseline: logical Nightly 86**, exact commit `75560c8300088a0e14d16c1a444c7ad9e9879c69`, [run 51109458271](https://github.com/JamieeLee/Overlay-Studio/actions/runs/51109458271), raw attempt 90. Linux native wire job 157825619598 and Windows source, native Electron, NSIS and all four artifact jobs passed; installer 17568488212, integrity manifest 17570200732, QA fixtures 17568632970, version marker 17568973847. Seven-day retention (expires December 29). This is not physical OBS/DEFCON signoff.

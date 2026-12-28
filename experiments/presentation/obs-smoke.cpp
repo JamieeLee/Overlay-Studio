@@ -110,8 +110,10 @@ void test() {
   a.accept_peer(); a.send_frame(1,190);
   graphics.expect(one,visible(190),"reconnect after EOF");
   graphics.expect(one,empty,"idle expiry clears");
+  a.accept_peer(); a.send_frame(1,170);
+  graphics.expect(one,visible(170),"resume after idle expiry");
   one.port(0);
-  graphics.expect(one,empty,"port off clears");
+  graphics.expect(one,empty,"active source port off clears");
   one.port(c.port);
   c.accept_peer(); c.send_frame(1,120);
   graphics.expect(one,visible(120),"different port on same source identity");
@@ -123,9 +125,8 @@ void test() {
 int main(int argc,char **argv) {
   bool started=false;
   try {
-    require(argc>=3,"usage: obs-smoke MODULE GRAPHICS_MODULE [DATA_PATH]");
+    require(argc==3,"usage: obs-smoke MODULE GRAPHICS_MODULE");
     require(obs_startup("en-US",nullptr,nullptr),"actual libobs startup"); started=true;
-    if(argc>3) obs_add_data_path(argv[3]);
     obs_video_info video{};
     video.graphics_module=argv[2]; video.fps_num=30; video.fps_den=1;
     video.base_width=video.output_width=W; video.base_height=video.output_height=H;
