@@ -42,9 +42,18 @@ jobs:
         run: |
           set -euo pipefail
           pkg-config --modversion libobs
-          g++ -std=c++17 -O2 -Wall -Wextra -Werror -fPIC -shared -pthread $(pkg-config --cflags libobs) experiments/presentation/obs-source.cpp -o "$RUNNER_TEMP/overlay-studio-native-mirror.so" $(pkg-config --libs libobs) -lz
-          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread $(pkg-config --cflags libobs) experiments/presentation/obs-smoke.cpp -o "$RUNNER_TEMP/obs-smoke" $(pkg-config --libs libobs) -lz
-          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" "$RUNNER_TEMP/obs-smoke" "$RUNNER_TEMP/overlay-studio-native-mirror.so" libobs-opengl.so.1 | tee "$RUNNER_TEMP/obs-smoke.log"
+          # Ubuntu's libobs.pc can contain a C-only -std=gnu17 and an
+          # incorrect exported include path. Discover the real installed header
+          # from the signed SDK package; link the matching real library.
+          sdk_header=$(dpkg -L libobs-dev | grep '/obs-module.h$')
+          test -f "$sdk_header"
+          sdk_include=$(dirname "$sdk_header")
+          echo "OBS SDK headers: $sdk_include"
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -fPIC -shared -pthread -isystem "$sdk_include" experiments/presentation/obs-source.cpp -o "$RUNNER_TEMP/overlay-studio-native-mirror.so" $(pkg-config --libs libobs) -lz
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -isystem "$sdk_include" experiments/presentation/obs-smoke.cpp -o "$RUNNER_TEMP/obs-smoke" $(pkg-config --libs libobs) -lz
+          graphics_module=$(ldconfig -p | awk '/libobs-opengl.so/ && !seen {print $NF; seen=1}')
+          test -f "$graphics_module"
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" "$RUNNER_TEMP/obs-smoke" "$RUNNER_TEMP/overlay-studio-native-mirror.so" "$graphics_module" | tee "$RUNNER_TEMP/obs-smoke.log"
           grep -F "PASS: actual libobs native source render/lifecycle" "$RUNNER_TEMP/obs-smoke.log"
   nightly:
     needs: [presentation-protocol, presentation-obs-sdk]

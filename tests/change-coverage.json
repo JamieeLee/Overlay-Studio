@@ -376,5 +376,17 @@
       "experiments/presentation/shared-texture.cjs"
     ],
     "reason": "Real libobs SDK input source using validated straight RGBA with independent bounded loopback workers, fixed canvas and transparent disconnect; actual libobs module/pixel/lifecycle gate before Windows packaging. Compare acknowledged dirty tiles with full frames, exact decode and mutually authenticated TLS loopback; explicit Windows Electron NT texture import capability diagnostic with lifetime release. No installed Studio file list, Live Sync, saved browser source, installer identity, or release channel changed."
+  },
+  {
+    "id": "native-obs-sdk-discovery-retry",
+    "kind": "maintenance",
+    "areas": [
+      "B04",
+      "R01"
+    ],
+    "tests": [
+      "experiments/presentation/obs-smoke.cpp"
+    ],
+    "reason": "Raw attempt 93 passed native protocol/TLS tests but Ubuntu 26.04 libobs 32.1.0 pkg-config exported C-only -std=gnu17 and did not locate obs-module.h. Obtain header from signed installed SDK package file list, link the matching pkg-config library, discover installed graphics module from loader cache; rerun all unchanged render/lifecycle checks before packaging logical 88."
   }
 ]
