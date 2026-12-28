@@ -25,8 +25,29 @@ jobs:
           g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror experiments/presentation/receiver.cpp -lz -o "$RUNNER_TEMP/presentation-receiver"
           python3 experiments/presentation/proof.py --protocol-only --receiver "$RUNNER_TEMP/presentation-receiver"
           node experiments/presentation/frame-test.cjs --receiver "$RUNNER_TEMP/presentation-receiver"
+          g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread experiments/presentation/session-test.cpp -lz -o "$RUNNER_TEMP/presentation-session-test"
+          "$RUNNER_TEMP/presentation-session-test"
+          node experiments/presentation/delta-test.cjs
+  presentation-obs-sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install genuine Linux OBS SDK and software graphics environment
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libobs-dev libsimde-dev xvfb xauth libgl1-mesa-dri
+      - name: Load actual libobs module and verify rendered pixels and source lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkg-config --modversion libobs
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -fPIC -shared -pthread $(pkg-config --cflags libobs) experiments/presentation/obs-source.cpp -o "$RUNNER_TEMP/overlay-studio-native-mirror.so" $(pkg-config --libs libobs) -lz
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread $(pkg-config --cflags libobs) experiments/presentation/obs-smoke.cpp -o "$RUNNER_TEMP/obs-smoke" $(pkg-config --libs libobs) -lz
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" "$RUNNER_TEMP/obs-smoke" "$RUNNER_TEMP/overlay-studio-native-mirror.so" libobs-opengl.so.1 | tee "$RUNNER_TEMP/obs-smoke.log"
+          grep -F "PASS: actual libobs native source render/lifecycle" "$RUNNER_TEMP/obs-smoke.log"
   nightly:
-    needs: presentation-protocol
+    needs: [presentation-protocol, presentation-obs-sdk]
     if: github.ref == 'refs/heads/nightly'
     runs-on: windows-latest
     timeout-minutes: 25
@@ -73,6 +94,19 @@ jobs:
           set -euo pipefail
           npx --no-install electron experiments/presentation/offscreen.cjs | tee "$RUNNER_TEMP/presentation-paint.log"
           grep -F "PASS: actual Electron offscreen paint" "$RUNNER_TEMP/presentation-paint.log"
+      - name: Compile Windows D3D11 NT texture capability helper
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /std:c++17 /EHsc /W4 experiments\presentation\texture-probe.cpp /Fe:"%RUNNER_TEMP%\texture-probe.exe" /Fo:"%RUNNER_TEMP%\texture-probe.obj" d3d11.lib dxgi.lib
+      - name: Diagnose actual Electron accelerated texture handle capability
+        # Hosted Windows may have no compatible GPU. This diagnostic clearly
+        # distinguishes an observed external import from hardware unavailability.
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --no-install electron experiments/presentation/shared-texture.cjs "$RUNNER_TEMP/texture-probe.exe" | tee "$RUNNER_TEMP/shared-texture.log"
+          grep -E "^(PASS: accelerated shared texture static import experiment|UNAVAILABLE: accelerated shared texture import not proven on this host)$" "$RUNNER_TEMP/shared-texture.log"
       - run: npm run dist
       - name: Stage artifact and integrity manifest
         shell: bash

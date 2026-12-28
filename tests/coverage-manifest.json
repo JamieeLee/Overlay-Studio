@@ -89,7 +89,7 @@
         "tests/studio-electron.cjs",
         "tests/suite-isolation.cjs"
       ],
-      "remaining": "Keyboard, screen reader, contrast, focus rings and 100–150% DPI acceptance."
+      "remaining": "Keyboard, screen reader, contrast, focus rings and 100\u2013150% DPI acceptance."
     },
     "G01": {
       "status": "partial",
@@ -252,7 +252,7 @@
         "tests/studio-electron.cjs",
         "tests/molten.cjs"
       ],
-      "remaining": "7 surfaces × 7 effects × 4 placements pixel checks; native FFmpeg/OBS GPU and complex combinations."
+      "remaining": "7 surfaces \u00d7 7 effects \u00d7 4 placements pixel checks; native FFmpeg/OBS GPU and complex combinations."
     },
     "S01": {
       "status": "partial",
@@ -376,9 +376,13 @@
         "tests/studio-electron.cjs",
         "experiments/presentation/proof.py",
         "experiments/presentation/frame-test.cjs",
-        "experiments/presentation/offscreen.cjs"
+        "experiments/presentation/offscreen.cjs",
+        "experiments/presentation/session-test.cpp",
+        "experiments/presentation/obs-smoke.cpp",
+        "experiments/presentation/delta-test.cjs",
+        "experiments/presentation/shared-texture.cjs"
       ],
-      "remaining": "Seven simulated transfers and seven Windows cold renders; physical 1/2/5/10/25/50/100 MiB local+two-PC and silent receiver cache recovery. Native RGBA loopback and isolated software Electron paint candidate are not an OBS source; exact candidate CI, GPU texture, LAN delta codec, authenticated pairing, source lifecycle/fallback, actual OBS and throughput gates remain."
+      "remaining": "Seven simulated transfers and seven Windows cold renders; physical 1/2/5/10/25/50/100 MiB local+two-PC and silent receiver cache recovery. Native OSP1 libobs plugin and independent worker tests, acknowledged OSD1 TLS loopback and Windows NT-handle probe are isolated candidates; exact SDK/render CI, Windows libobs SDK build, synchronized GPU import, actual LAN throughput/pairing, native-vs-browser handoff and physical OBS remain."
     },
     "B05": {
       "status": "deferred",

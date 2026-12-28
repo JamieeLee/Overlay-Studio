@@ -59,3 +59,52 @@ The pure bitmap checks and cross-language Node packet / native C++ receiver chec
 Local two-run evidence: 54–56 callbacks during a one-second animation, 4.40–5.31 ms mean bitmap acquisition, 3.4–3.5% mean reported damage, 53–55 stale pending frames overwritten. Three converted and compressed full frames plus inflate/checks took 176.7–245.9 ms total, wire 54,607–55,159 bytes. Local headless Linux required an explicit 1920×1080 virtual screen size; a display-limited launch failed safely after adding the window lifecycle guard. The observed paint count/copy times and dirty area are only software-renderer measurements, not end-to-end sustained 60 fps, GPU texture, network or OBS evidence. The pending slot owns a complete bitmap; dirty rectangles are diagnostic only because an overwritten frame can contain updates the consumer never saw. Production delta transport will need acknowledged/full-reference recovery. The existing proof receiver still validates OSP1 payloads; adding a true libobs adapter and Windows/Linux plugin build is the next independent step after actual paint validation. The installed app, Live Sync, Save, export, actual event FIFO and updater are unchanged; isolated HTML closure is not a native OBS Stop/fallback handoff.
 
 **Logical Nightly 87 retry:** the first Windows candidate correctly failed because its hidden native window was clamped to 1024×720. On Linux, the preceding script reproduced the exact mismatch on a 1024×720 virtual screen; explicit document-size window constraints and content size correction passed all unchanged 1920×1080 pixel/alpha/video/export assertions (51 paint callbacks in one second, 5.15 ms mean bitmap acquisition). Strict frame-size refusal remains. Windows retry pending; this is not a workaround that stretches a clipped image.
+
+## Native libobs receiver and transport experiments — logical Nightly 88 candidate
+
+The previous exact Nightly 87 passed [Windows raw attempt 92](https://github.com/JamieeLee/Overlay-Studio/actions/runs/52380811316); actual 1080p Electron paint and all four artifacts succeeded. This candidate deliberately stays outside Studio's package file list. Nothing in existing Live Sync, saved HTML, OBS scene configuration, updater, or event behavior is replaced.
+
+### Actual native source
+
+`obs-source.cpp` implements a registered libobs input (`overlay_studio_native_mirror_experiment`, displayed as **Overlay Studio Native Mirror (Experimental)**). This is a native dynamically loaded module, not a browser source or a mock OBS header. Each configured source starts an independent loopback TCP client; port 0 disables it. It accepts complete OSP1 straight RGBA frames only at its configured canvas width/height (1920×1080 by default). It uploads a new frame once to a dynamic RGBA texture on the graphics thread, explicitly blends straight-alpha RGB and preserves the caller's graphics state. Network/decompression is off-thread, with an immutable single latest-frame mailbox, a three-second absolute frame deadline and bounded reconnect/cancellation. Invalid payload, mismatched canvas, timeout and disconnect clear output; reconnect starts fresh sequence numbering. No LAN connection or automatic pairing is possible in this module.
+
+The isolated code was compiled locally against genuine Debian libobs 30.2.3 development/runtime packages (version string 30.2.3.1-3), extracted to a temporary directory from signed apt packages without system installation. Native CLI wire tests and the source worker/lifecycle fixture passed. Local policy prohibits Unix-domain sockets, so Xvfb and actual libobs graphics startup could not be used here. The Linux CI job installs the genuine SDK and uses Mesa/Xvfb to load the actual module into libobs, restage source pixels (including transparency and alpha compositing over blue), test independent sources, newest frames, invalid data, reconnect, idle expiry, port change and release. CI must pass before Windows packaging. The Windows OBS SDK build and actual OBS desktop/scene use remain outstanding even if the Linux libobs smoke passes.
+
+Build in an SDK environment with matching libobs, zlib and CMake (do not use a guessed OBS DLL or package an unverified ABI):
+
+```sh
+cmake -S experiments/presentation -B /tmp/overlay-native -DCMAKE_BUILD_TYPE=Release
+cmake --build /tmp/overlay-native --config Release
+xvfb-run -a /tmp/overlay-native/obs-smoke /tmp/overlay-native/overlay-studio-native-mirror.so libobs-opengl.so.1
+```
+
+Windows users can configure the standalone CMake target with the matching official OBS SDK and zlib CMake prefixes, but this has not yet been built/loaded on Windows. No binary is distributed or installed. Original experiment source stays MIT; distribution of a module linked to GPL libobs must satisfy upstream licensing and corresponding-source obligations separately from the Studio application.
+
+For an isolated manual demonstration with a **matching locally built module**, load the module in a disposable OBS test installation, create the native mirror source at 1920×1080 and port 19987, and start the synthetic canonical-renderer producer with dependencies installed:
+
+```sh
+npx --no-install electron experiments/presentation/mirror-demo.cjs 19987
+```
+
+It binds only 127.0.0.1, accepts one consumer, calibrates the native bitmap, retains the latest paint and at most one in-flight OSP1 packet, and sends at a conservative 10 Hz. Ctrl+C closes the demo; disconnect/timeout clears the native source. It does not read or change a user's artwork, saved HTML, scenes, credentials or settings. The demo requires a native display and remains a manual experiment.
+
+### Efficient LAN candidate (not production LAN)
+
+`delta.cjs` compares complete frames against the last acknowledged exact reference, never the last paint callback. OSD1 uses 64×64 tiles, a canonical bitmap, one bounded zlib stream, full-image CRC, strict sequence/base/canvas validation and full refresh when no compatible reference exists or more than 60% of raw bytes are changed. Missing/wrong base, stale sequence, truncated/trailing zlib data, corruption and oversized output are rejected; odd edge tiles and reconnect are tested. TLS proof uses Node's real TLS 1.3 with separate ephemeral server/client certificates and mutual certificate verification, length-bounded records and exact per-frame acknowledgments on **127.0.0.1 only**, rejects an untrusted client and starts fresh on reconnect. Certificates are synthetic and removed; trusted user pairing, key lifecycle, physical LAN, rate limits, native OSD1 decoding and production authentication remain open.
+
+Local 12-frame 1080p fixtures (excluding initial reference, exact bytes reconstructed):
+
+| Synthetic work | Full OSD1 bytes | Delta bytes | Full encode ms | Delta encode ms | Delta decode ms |
+|---|---:|---:|---:|---:|---:|
+| Transparent overlay, small moving artwork | 440,629 | 11,647 | 85.3 | 71.4 | 105.7 |
+| Static high-entropy background, small moving artwork | 98,850,142 | 711,587 | 2167.1 | 85.3 | 39.5 |
+
+The texture fixture is synthetic; a changing media-heavy frame can force full refresh and approach raw bandwidth. Times include codec work only and are not measured physical LAN, live video, total latency or sustained FPS. Do not select a production codec solely from these numbers.
+
+### Shared GPU texture candidate
+
+`shared-texture.cjs` requests Electron's experimental ARGB shared texture on actual Windows paint events. It validates metadata and retains each texture until an external D3D11 child (`texture-probe.cpp`) closes, duplicates the process-local NT handle with explicit process ownership, enumerates compatible adapter devices and attempts static red/blue/transparent pixel readback. Every texture is released, including unsupported metadata/failed imports; raw handle values are never logged or saved. A hosted machine may return explicit UNAVAILABLE, not a false PASS. The required Windows compile and diagnostic are separate from the software-paint gate.
+
+This is an accelerated capability test, not zero-copy OBS integration. Electron's RGBA/BGRA NT handles lack a keyed mutex; OBS's legacy shared-texture handle API is not interchangeable with an NT handle. Never guess a mutex key or hand a process-local handle to OBS. Next prove an explicit GPU synchronization/lifetime strategy, actual same-adapter OBS import, alpha/color-space correctness, multiple live frames and fallback on physical Windows hardware. No hardware success is claimed pending CI/physical evidence.
+
+Upstream: [OBS source API](https://docs.obsproject.com/reference-sources), [OBS graphics API](https://docs.obsproject.com/reference-libobs-graphics-graphics), [Electron offscreen rendering](https://www.electronjs.org/docs/latest/tutorial/offscreen-rendering/), [Electron shared texture handle](https://www.electronjs.org/docs/latest/api/structures/shared-texture-handle). Original experimental code, no upstream implementation copied.
