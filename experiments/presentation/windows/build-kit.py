@@ -1,6 +1,6 @@
 """Build isolated OBS 33.0.3 x64 test kit using exact official runtime and public headers."""
 from pathlib import Path
-import argparse, concurrent.futures, hashlib, json, os, re, shutil, subprocess, sys, zipfile
+import argparse, concurrent.futures, hashlib, json, os, re, shutil, struct, subprocess, sys, zipfile
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -42,11 +42,41 @@ def one(root, name):
         raise RuntimeError(f"Expected exactly one {name} below {root}, got {files}")
     return files[0]
 
+def export_names(dll):
+    # Read the PE32+ export name table directly, independent of dumpbin's
+    # localized formatting, inline aliases and symbol annotations.
+    data = dll.read_bytes()
+    def u16(o): return struct.unpack_from("<H", data, o)[0]
+    def u32(o): return struct.unpack_from("<I", data, o)[0]
+    pe = u32(0x3c)
+    if data[:2] != b"MZ" or data[pe:pe+4] != b"PE\0\0" or u16(pe+4) != 0x8664 or u16(pe+24) != 0x20b:
+        raise RuntimeError("Expected x64 PE32+ official OBS DLL")
+    opt = pe+24
+    section = opt+u16(pe+20)
+    sections = [(u32(o+12), u32(o+16), u32(o+20)) for o in range(section,section+40*u16(pe+6),40)]
+    def offset(rva,size=1):
+        for address, length, raw in sections:
+            if rva >= address and rva-address+size <= length and raw+rva-address+size <= len(data):
+                return raw+rva-address
+        raise RuntimeError(f"OBS PE invalid export RVA {rva:#x}")
+    directory = offset(u32(opt+112),40)
+    count = u32(directory+24)
+    if not 0 < count < 100000:
+        raise RuntimeError("Unexpected OBS export count")
+    names = offset(u32(directory+32), count*4)
+    exports = []
+    for i in range(count):
+        o = offset(u32(names+4*i))
+        end = data.index(b"\x00",o,min(len(data),o+4096))
+        name = data[o:end].decode("ascii")
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*",name):
+            exports.append(name)
+    return sorted(set(exports))
+
 def import_library(dll, work):
     # Real export names from the hash-verified official release DLL, never a
     # fabricated import ABI. x64 uses undecorated C symbols.
-    output = run("dumpbin", "/NOLOGO", "/EXPORTS", dll, capture_output=True, text=True).stdout
-    exports = sorted(set(re.findall(r"^\s*\d+\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+([A-Za-z_][A-Za-z0-9_]*)\s*$", output, re.M)))
+    exports = export_names(dll)
     for needed in ["obs_startup", "obs_open_module", "obs_register_source_s", "gs_texture_create", "obs_source_create"]:
         if needed not in exports:
             raise RuntimeError(f"Actual OBS runtime export absent: {needed}")

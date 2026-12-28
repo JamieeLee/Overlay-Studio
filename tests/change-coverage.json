@@ -451,5 +451,17 @@
       "experiments/presentation/windows/install-test.ps1"
     ],
     "reason": "Isolated Windows x64 package for OBS 33.0.3 with exact pinned official runtime exports and headers, real headless source module load, actual canonical Electron sender pixel/alpha/coordinate test and portable install/reinstall/remove safeguards. No production app, updater or existing browser sources changed; physical GPU validation and optional in-app installer remain pending."
+  },
+  {
+    "id": "native-obs-33-pe-export-retry",
+    "kind": "behavior",
+    "areas": [
+      "B04",
+      "R01"
+    ],
+    "tests": [
+      "experiments/presentation/windows/pe-test.py"
+    ],
+    "reason": "Test kit run 52392233479 verified exact official OBS, Electron and zlib archives but dumpbin text export extraction did not recognize obs_startup. Read actual x64 PE export directory names directly with bounded offsets and regression, preserve exact DLL and required exported symbol gates. No module build claimed yet."
   }
 ]

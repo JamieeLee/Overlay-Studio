@@ -383,7 +383,8 @@
         "experiments/presentation/shared-texture.cjs",
         "experiments/presentation/shared-texture-run.cjs",
         "experiments/presentation/windows/sender-test.cjs",
-        "experiments/presentation/windows/install-test.ps1"
+        "experiments/presentation/windows/install-test.ps1",
+        "experiments/presentation/windows/pe-test.py"
       ],
       "remaining": "Seven simulated transfers and seven Windows cold renders; physical 1/2/5/10/25/50/100 MiB local+two-PC and silent receiver cache recovery. Native OSP1 libobs plugin and independent worker tests, acknowledged OSD1 TLS loopback and Windows NT-handle probe are isolated candidates; exact SDK/render CI, Windows libobs SDK build, synchronized GPU import, actual LAN throughput/pairing, native-vs-browser handoff and physical OBS remain. Exact OBS 33.0.3 Windows test kit isolated CI and physical test; editor A05 canvas origin/overscan mismatch reported, fix separately."
     },
