@@ -349,5 +349,17 @@
       "experiments/presentation/offscreen.cjs"
     ],
     "reason": "Add isolated native Electron software paint acceptance with calibrated native bitmap layout, straight alpha, full-canvas draft coordinates, real decoded video continuity, independent timer origin, latest-only frame slot, OSP1 packet/CRC and independent published export/reopen. Linux Node-to-C++ exchange proves protocol compatibility; Windows actual paint gate runs before packaging. No installed runtime, existing Live Sync, source identity or export behavior modified."
+  },
+  {
+    "id": "native-paint-fixed-document-size-retry",
+    "kind": "behavior",
+    "areas": [
+      "B04",
+      "R01"
+    ],
+    "tests": [
+      "experiments/presentation/offscreen.cjs"
+    ],
+    "reason": "Exact Windows raw attempt 91 refused a 1024x720 viewport on a 1920x1080 requested canvas. Reproduced on the same-sized Linux headless desktop with prior code, then explicitly bound min/max and applied the native fixed content size at creation; actual offscreen regression passes unchanged 1080p, color, alpha, video, timing and export assertions. Never upscale a clamped image or relax frame-size validation. Retry the same logical Nightly 87."
   }
 ]

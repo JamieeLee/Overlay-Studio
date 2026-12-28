@@ -29,8 +29,13 @@ async function createSurface(html){
  isolated.setPermissionCheckHandler(()=>false);
  isolated.webRequest.onBeforeRequest((details,callback)=>callback({cancel:details.url!==renderURL&&!/^(data:|about:blank$)/i.test(details.url)}));
  isolated.on('will-download',e=>e.preventDefault());
- const win=new BrowserWindow({width,height,useContentSize:true,enableLargerThanScreen:true,show:false,frame:false,transparent:true,backgroundColor:'#00000000',
+ const win=new BrowserWindow({width,height,minWidth:width,minHeight:height,maxWidth:width,maxHeight:height,useContentSize:true,enableLargerThanScreen:true,show:false,frame:false,transparent:true,backgroundColor:'#00000000',
   webPreferences:{session:isolated,offscreen:{deviceScaleFactor:1},contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true,backgroundThrottling:false}});
+ // A hosted Windows session may clamp initial native-window bounds to its
+ // display. Request the fixed document content size explicitly after creation.
+ // Do not resize/stretch a smaller bitmap; the paint path below stays strict.
+ win.setMinimumSize(width,height);win.setMaximumSize(width,height);
+ win.setContentSize(width,height);
  const wc=win.webContents,slot=new LatestFrame(),metrics={paint:0,damagedPixels:0,copyMs:0},errors=[];
  const onPaint=(_event,dirty,image)=>{
   // Never call capturePage, export HTML or PNG encode in the mirror paint path.
