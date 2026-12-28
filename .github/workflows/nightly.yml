@@ -15,12 +15,16 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - name: Compile isolated proof receiver and verify native frame boundaries
         shell: bash
         run: |
           set -euo pipefail
           g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror experiments/presentation/receiver.cpp -lz -o "$RUNNER_TEMP/presentation-receiver"
           python3 experiments/presentation/proof.py --protocol-only --receiver "$RUNNER_TEMP/presentation-receiver"
+          node experiments/presentation/frame-test.cjs --receiver "$RUNNER_TEMP/presentation-receiver"
   nightly:
     needs: presentation-protocol
     if: github.ref == 'refs/heads/nightly'
@@ -63,6 +67,12 @@ jobs:
           version=$(node -p 'require("./package.json").version')
           python tools/build.py "$version" nightly-notes.json
       - run: npm install --no-audit --no-fund
+      - name: Verify isolated Electron offscreen presentation paint
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --no-install electron experiments/presentation/offscreen.cjs | tee "$RUNNER_TEMP/presentation-paint.log"
+          grep -F "PASS: actual Electron offscreen paint" "$RUNNER_TEMP/presentation-paint.log"
       - run: npm run dist
       - name: Stage artifact and integrity manifest
         shell: bash

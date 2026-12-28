@@ -336,5 +336,18 @@
       "experiments/presentation/proof.py"
     ],
     "reason": "Isolated native loopback protocol proof now executes before Nightly Windows packaging; validate complete RGBA frame integrity, dimensions, stale sequences, reconnect, malformed/truncated and trailing payloads. Manual browser fixture verifies canonical projection and independent export; no application live transport or installer payload changed."
+  },
+  {
+    "id": "native-offscreen-paint-candidate",
+    "kind": "behavior",
+    "areas": [
+      "B04",
+      "R01"
+    ],
+    "tests": [
+      "experiments/presentation/frame-test.cjs",
+      "experiments/presentation/offscreen.cjs"
+    ],
+    "reason": "Add isolated native Electron software paint acceptance with calibrated native bitmap layout, straight alpha, full-canvas draft coordinates, real decoded video continuity, independent timer origin, latest-only frame slot, OSP1 packet/CRC and independent published export/reopen. Linux Node-to-C++ exchange proves protocol compatibility; Windows actual paint gate runs before packaging. No installed runtime, existing Live Sync, source identity or export behavior modified."
   }
 ]

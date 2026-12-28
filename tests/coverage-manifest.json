@@ -374,9 +374,11 @@
         "tests/obs-connection.cjs",
         "tests/obs-rehearsal.cjs",
         "tests/studio-electron.cjs",
-        "experiments/presentation/proof.py"
+        "experiments/presentation/proof.py",
+        "experiments/presentation/frame-test.cjs",
+        "experiments/presentation/offscreen.cjs"
       ],
-      "remaining": "Seven simulated transfers and seven Windows cold renders; physical 1/2/5/10/25/50/100 MiB local+two-PC and silent receiver cache recovery. Isolated native RGBA loopback proof is not an OBS source; Electron paint/GPU, LAN delta codec, authenticated pairing, source lifecycle/fallback, actual OBS and throughput gates remain."
+      "remaining": "Seven simulated transfers and seven Windows cold renders; physical 1/2/5/10/25/50/100 MiB local+two-PC and silent receiver cache recovery. Native RGBA loopback and isolated software Electron paint candidate are not an OBS source; exact candidate CI, GPU texture, LAN delta codec, authenticated pairing, source lifecycle/fallback, actual OBS and throughput gates remain."
     },
     "B05": {
       "status": "deferred",

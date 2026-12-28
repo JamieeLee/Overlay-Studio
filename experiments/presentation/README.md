@@ -40,3 +40,20 @@ All integer header fields are unsigned 32-bit big-endian. Header is 24 bytes: ma
 5. Update all mapped tests together with behavior changes: canonical capture, wire, native receiver, release packaging, OBS hardware/manual checklist. This proof adds automated protocol checks; full browser proof is repeatable but not yet part of CI.
 
 Upstream interfaces: [Electron offscreen rendering](https://www.electronjs.org/docs/latest/tutorial/offscreen-rendering/), [OBS source API](https://docs.obsproject.com/reference-sources) (asynchronous raw video uses `OBS_SOURCE_ASYNC_VIDEO` and `obs_source_output_video`), [OBS graphics API](https://docs.obsproject.com/reference-libobs-graphics-graphics). These APIs support the candidate direction; no upstream implementation copied.
+
+
+## Electron offscreen follow-up (2026-12-28 candidate)
+
+Logical Nightly 86 passed native protocol and Windows packaging. This next isolated proof uses the actual Electron `paint` callback instead of screenshot polling and shares the existing canonical renderer. The code is deliberately outside the installed application's file list.
+
+With Node 24, project dependencies installed, and a supported native desktop/display environment:
+
+```sh
+node experiments/presentation/frame-test.cjs
+node experiments/presentation/frame-test.cjs --receiver /tmp/presentation-receiver
+npx --no-install electron experiments/presentation/offscreen.cjs
+```
+
+The pure bitmap checks and cross-language Node packet / native C++ receiver checks passed locally. The Electron script is a Windows Nightly pre-package gate, with an explicit PASS marker as well as exit status. Actual Electron 45.7.0 software paint passed twice locally on Linux; exact Windows CI remains pending. It checks 1920×1080 full-canvas red/blue/translucent and transparent pixels, explicit calibration of native RGBA/BGRA and alpha convention (never assumes host endianness), real synthetic two-color VP8 decode and retained video element/time, timer origin across unrelated draft edits, full-frame checksum, and bounded newest-frame handoff during autonomous paint. It separately reads last-published and newly exported HTML in isolated surfaces and confirms the latter continues independently when the mirror closes. The synthetic clip is reproducible with FFmpeg: concatenate 1s blue and 1s red 32×32 10 fps solid-color inputs, encode muted VP8 (`libvpx`), base64 the WebM. No screenshot calls in the mirror and no credentials, network or personal assets.
+
+Local two-run evidence: 54–56 callbacks during a one-second animation, 4.40–5.31 ms mean bitmap acquisition, 3.4–3.5% mean reported damage, 53–55 stale pending frames overwritten. Three converted and compressed full frames plus inflate/checks took 176.7–245.9 ms total, wire 54,607–55,159 bytes. Local headless Linux required an explicit 1920×1080 virtual screen size; a display-limited launch failed safely after adding the window lifecycle guard. The observed paint count/copy times and dirty area are only software-renderer measurements, not end-to-end sustained 60 fps, GPU texture, network or OBS evidence. The pending slot owns a complete bitmap; dirty rectangles are diagnostic only because an overwritten frame can contain updates the consumer never saw. Production delta transport will need acknowledged/full-reference recovery. The existing proof receiver still validates OSP1 payloads; adding a true libobs adapter and Windows/Linux plugin build is the next independent step after actual paint validation. The installed app, Live Sync, Save, export, actual event FIFO and updater are unchanged; isolated HTML closure is not a native OBS Stop/fallback handoff.
