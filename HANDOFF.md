@@ -12,6 +12,8 @@ B04 authorized isolated continuation: actual libobs SDK module now exists, one i
 
 **Logical 88 fourth retry:** raw attempt 96 ([run 52387859727](https://github.com/JamieeLee/Overlay-Studio/actions/runs/52387859727), 43d26a6) passed actual libobs (job 162044607714) and protocol/TLS/classifier (162044608193) again, but Windows software paint received a true empty 0x0 native notification. Ignore only an explicitly empty NativeImage without publishing a bitmap; require the same genuine 1920×1080 frame and all pixel assertions or fail. No installer/number consumed.
 
+**Logical 88 fifth retry:** raw attempt 97 ([run 52388332443](https://github.com/JamieeLee/Overlay-Studio/actions/runs/52388332443), 8f83fa1) passed native SDK/protocol, Windows full source/actual software paint (61 callbacks, 1.29 ms copy, 3.3% damage, 60 drops) and D3D11 compile. Direct Electron launch returned the exact same GPU-unusable fatal with native Windows STATUS_BREAKPOINT 0x80000003 rather than npm's exit 3. Correct classifier for the exact native code + fatal signature only. All production and software gates stay mandatory; no GPU import, installer or number consumed.
+
 # Native Live Sync paint boundary — isolated candidate, 2026-12-28
 
 **Verified baseline: logical Nightly 86**, exact commit `75560c8300088a0e14d16c1a444c7ad9e9879c69`, [run 51109458271](https://github.com/JamieeLee/Overlay-Studio/actions/runs/51109458271), raw attempt 90. Linux native wire job 157825619598 and Windows source, native Electron, NSIS and all four artifact jobs passed; installer 17568488212, integrity manifest 17570200732, QA fixtures 17568632970, version marker 17568973847. Seven-day retention (expires December 29). This is not physical OBS/DEFCON signoff.

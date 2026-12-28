@@ -425,5 +425,17 @@
       "experiments/presentation/offscreen.cjs"
     ],
     "reason": "Raw 96 passed actual libobs/protocol but Windows software Electron emitted one true empty 0x0 NativeImage callback. Treat this as no frame, verify helper never converts or publishes it, and keep all exact 1920x1080 nonempty size, bitmap length, pixel, alpha, video, timer and export gates. A missing real paint still fails the deadline; do not stretch mismatched images."
+  },
+  {
+    "id": "shared-texture-native-windows-status-retry",
+    "kind": "behavior",
+    "areas": [
+      "B04",
+      "R01"
+    ],
+    "tests": [
+      "experiments/presentation/shared-texture-run.cjs"
+    ],
+    "reason": "Raw 97 passed genuine libobs, protocol, Windows source, software paint and D3D11 compile. Direct Electron spawn exposed exact same known fatal GPU process unusable but native Windows breakpoint status 0x80000003 (2147483651), rather than npm-mapped 3. Classify that exact signed/unsigned status only together with the explicit GPU fatal and absence of a success marker; regression rejects unrelated breakpoint/logs. No GPU proof claimed."
   }
 ]

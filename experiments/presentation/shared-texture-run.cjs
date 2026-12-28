@@ -15,13 +15,16 @@ function classify(result){
  if(result.status===0&&has(UNAVAILABLE)&&!has(PASS))return 'unavailable';
  // Exact known Chromium fatal from the hosted GPU startup crash. Preserve
  // all original logs and the exit status, and explicitly mark NOT verified.
- if(result.status===3&&!has(PASS)&&err.includes("GPU process isn't usable. Goodbye."))return 'gpu-unavailable';
+ if([3,0x80000003,-2147483645].includes(result.status)&&!has(PASS)&&err.includes("GPU process isn't usable. Goodbye."))return 'gpu-unavailable';
  return 'failed';
 }
 if(process.argv[2]==='--self-test'){
  assert.equal(classify({status:0,stdout:PASS+'\r\n'}),'verified');
  assert.equal(classify({status:0,stdout:UNAVAILABLE}),'unavailable');
  assert.equal(classify({status:3,stderr:"FATAL: GPU process isn't usable. Goodbye."}),'gpu-unavailable');
+ assert.equal(classify({status:0x80000003,stderr:"FATAL: GPU process isn't usable. Goodbye."}),'gpu-unavailable');
+ assert.equal(classify({status:-2147483645,stderr:"FATAL: GPU process isn't usable. Goodbye."}),'gpu-unavailable');
+ assert.equal(classify({status:0x80000003,stderr:"unrelated breakpoint"}),'failed');
  assert.equal(classify({status:3,stderr:"other process failure"}),'failed');
  assert.equal(classify({status:1,stderr:"GPU process isn't usable. Goodbye."}),'failed');
  assert.equal(classify({status:0,stdout:'no explicit outcome'}),'failed');
