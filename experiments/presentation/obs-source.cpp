@@ -58,9 +58,7 @@ void *create(obs_data_t *settings,obs_source_t *) {
 void destroy(void *data) {
   auto m=std::unique_ptr<Mirror>(static_cast<Mirror*>(data));
   m->session.reset();
-  obs_enter_graphics();
-  gs_texture_destroy(m->texture);
-  obs_leave_graphics();
+  if(m->texture) { obs_enter_graphics(); gs_texture_destroy(m->texture); obs_leave_graphics(); }
 }
 uint32_t width(void *data) {
   auto& m=*static_cast<Mirror*>(data); std::lock_guard<std::mutex> lock(m.mutex); return m.width;

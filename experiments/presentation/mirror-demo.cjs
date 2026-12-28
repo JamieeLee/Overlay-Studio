@@ -6,14 +6,17 @@ const net=require('node:net'),fs=require('node:fs/promises'),path=require('node:
 const {randomUUID}=require('node:crypto');
 const {calibrate,LatestFrame,packet,paintBitmap}=require('./frame.cjs');
 const {loadArtwork,renderURL}=require('../../desktop/overlay-raster.cjs');
-const W=1920,H=1080,port=Number(process.argv[2]||19987);
+const W=1920,H=1080,port=Number(process.argv[2]||19987),triangleX=Number(process.argv[3]||0);
+if(![0,-80].includes(triangleX))throw Error("Triangle test X must be 0 or -80");
 if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid loopback port');
+const userData=path.join(app.getPath('temp'),'overlay-native-mirror-demo-'+randomUUID());
+require('node:fs').mkdirSync(userData,{recursive:true});app.setPath('userData',userData);
 app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('force-device-scale-factor','1');
 app.on('window-all-closed',()=>{});
 let win,server,peer,tick,format,current,closed=false;
 const slot=new LatestFrame();
-const probes=[[100,100,[255,0,0,255]],[320,100,[0,0,255,255]],[500,100,[128,64,32,128]],[1880,1040,[0,0,0,0]]];
+const probes=[[450,100,[255,0,0,255]],[670,100,[0,0,255,255]],[880,100,[128,64,32,128]],[1880,1040,[0,0,0,0]]];
 async function close(code=0){
  if(closed)return;closed=true;clearInterval(tick);slot.close();
  if(peer)peer.socket.destroy();if(server)server.close();
@@ -36,7 +39,7 @@ async function main(){
  const html='<!doctype html><html><head>'+policy+'<style>'+css+'\nhtml,body{margin:0;background:transparent;width:100%;height:100%;overflow:hidden}#stage{position:absolute;inset:0}</style></head><body><div id="stage"></div>'+scripts+'</body></html>';
  win=new BrowserWindow({width:W,height:H,minWidth:W,minHeight:H,maxWidth:W,maxHeight:H,useContentSize:true,enableLargerThanScreen:true,show:false,frame:false,transparent:true,backgroundColor:'#00000000',
   webPreferences:{session:isolated,offscreen:{deviceScaleFactor:1},contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true,backgroundThrottling:false}});
- win.setContentSize(W,H);
+ win.setMinimumSize(W,H);win.setMaximumSize(W,H);win.setContentSize(W,H);
  const wc=win.webContents;
  wc.setWindowOpenHandler(()=>({action:'deny'}));
  wc.on('will-navigate',e=>e.preventDefault());
@@ -52,10 +55,12 @@ async function main(){
  await wc.executeJavaScript(`(async()=>{
   const M=OverlayModel,d=M.create('blank');
   d.layers=[
-   M.layer('rectangle',{id:'red',x:64,y:64,w:160,h:160,fill:'#ff0000',radius:0}),
-   M.layer('rectangle',{id:'blue',x:288,y:64,w:100,h:160,fill:'#0000ff',radius:0}),
-   M.layer('rectangle',{id:'half',x:416,y:64,w:240,h:160,fill:'#804020',opacity:50,radius:0}),
-   M.layer('rectangle',{id:'motion',x:80,y:400,w:200,h:100,fill:'#22dd99',radius:0})
+   M.layer('triangle',{id:'origin',x:${triangleX},y:0,w:360,h:160,fill:'#b4b4ff',radius:0}),
+   M.layer('rectangle',{id:'red',x:400,y:64,w:160,h:160,fill:'#ff0000',radius:0}),
+   M.layer('rectangle',{id:'blue',x:640,y:64,w:100,h:160,fill:'#0000ff',radius:0}),
+   M.layer('rectangle',{id:'half',x:820,y:64,w:240,h:160,fill:'#804020',opacity:50,radius:0}),
+   M.layer('rectangle',{id:'motion',x:80,y:400,w:200,h:100,fill:'#22dd99',radius:0}),
+   ...[[0,0],[1904,0],[0,1064],[1904,1064]].map(([x,y],i)=>M.layer('rectangle',{id:'corner-'+i,x,y,w:16,h:16,fill:'#ff8800',radius:0}))
   ];
   renderOverlayDocument(document.getElementById('stage'),M.normalize(d),false,new Map(),true);
   await document.fonts.ready;
@@ -72,7 +77,7 @@ async function main(){
  });
  server.on('error',fatal);
  await new Promise(resolve=>server.listen(port,'127.0.0.1',resolve));
- console.log('Native demo live: OBS experimental source port '+port+', canvas '+W+'x'+H+'; Ctrl+C stops. Loopback only.');
+ console.log('Native demo live: OBS experimental source port '+port+', canvas '+W+'x'+H+', triangle X '+triangleX+'; Ctrl+C stops. Loopback only.');
  tick=setInterval(()=>{
   try{
    current=slot.take()||current;

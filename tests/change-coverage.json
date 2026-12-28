@@ -437,5 +437,19 @@
       "experiments/presentation/shared-texture-run.cjs"
     ],
     "reason": "Raw 97 passed genuine libobs, protocol, Windows source, software paint and D3D11 compile. Direct Electron spawn exposed exact same known fatal GPU process unusable but native Windows breakpoint status 0x80000003 (2147483651), rather than npm-mapped 3. Classify that exact signed/unsigned status only together with the explicit GPU fatal and absence of a success marker; regression rejects unrelated breakpoint/logs. No GPU proof claimed."
+  },
+  {
+    "id": "native-obs-33-maintainer-test-kit",
+    "kind": "behavior",
+    "areas": [
+      "B04",
+      "R01"
+    ],
+    "tests": [
+      "experiments/presentation/obs-smoke.cpp",
+      "experiments/presentation/windows/sender-test.cjs",
+      "experiments/presentation/windows/install-test.ps1"
+    ],
+    "reason": "Isolated Windows x64 package for OBS 33.0.3 with exact pinned official runtime exports and headers, real headless source module load, actual canonical Electron sender pixel/alpha/coordinate test and portable install/reinstall/remove safeguards. No production app, updater or existing browser sources changed; physical GPU validation and optional in-app installer remain pending."
   }
 ]

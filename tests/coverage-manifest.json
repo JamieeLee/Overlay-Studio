@@ -381,9 +381,11 @@
         "experiments/presentation/obs-smoke.cpp",
         "experiments/presentation/delta-test.cjs",
         "experiments/presentation/shared-texture.cjs",
-        "experiments/presentation/shared-texture-run.cjs"
+        "experiments/presentation/shared-texture-run.cjs",
+        "experiments/presentation/windows/sender-test.cjs",
+        "experiments/presentation/windows/install-test.ps1"
       ],
-      "remaining": "Seven simulated transfers and seven Windows cold renders; physical 1/2/5/10/25/50/100 MiB local+two-PC and silent receiver cache recovery. Native OSP1 libobs plugin and independent worker tests, acknowledged OSD1 TLS loopback and Windows NT-handle probe are isolated candidates; exact SDK/render CI, Windows libobs SDK build, synchronized GPU import, actual LAN throughput/pairing, native-vs-browser handoff and physical OBS remain."
+      "remaining": "Seven simulated transfers and seven Windows cold renders; physical 1/2/5/10/25/50/100 MiB local+two-PC and silent receiver cache recovery. Native OSP1 libobs plugin and independent worker tests, acknowledged OSD1 TLS loopback and Windows NT-handle probe are isolated candidates; exact SDK/render CI, Windows libobs SDK build, synchronized GPU import, actual LAN throughput/pairing, native-vs-browser handoff and physical OBS remain. Exact OBS 33.0.3 Windows test kit isolated CI and physical test; editor A05 canvas origin/overscan mismatch reported, fix separately."
     },
     "B05": {
       "status": "deferred",
@@ -402,7 +404,8 @@
         "tests/update-poll.cjs",
         "tests/nightly-notes.py",
         "tests/coverage-contract.cjs",
-        "tests/studio-electron.cjs"
+        "tests/studio-electron.cjs",
+        "experiments/presentation/windows/install-test.ps1"
       ],
       "remaining": "Actual fresh Windows install, staged update, authorized channel switching, rollback, installation checksum/signature and promotion; GitHub CLI requirement deferred P2."
     }
@@ -1090,6 +1093,10 @@
     "js/vendor/bezier-easing.js": [
       "T01",
       "T02"
+    ],
+    ".github/workflows/native-mirror-test.yml": [
+      "B04",
+      "R01"
     ]
   }
 }

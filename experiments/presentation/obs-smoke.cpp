@@ -127,6 +127,25 @@ int main(int argc,char **argv) {
   try {
     require(argc==3,"usage: obs-smoke MODULE GRAPHICS_MODULE");
     require(obs_startup("en-US",nullptr,nullptr),"actual libobs startup"); started=true;
+    if(std::string(argv[2])=="--headless") {
+      // Load the exact installed runtime and create real source/socket instances
+      // without initializing a graphics device on the hosted Windows runner.
+      require(obs_get_version()==LIBOBS_API_VER,"runtime/header API version mismatch");
+      obs_module_t *module=nullptr;
+      require(obs_open_module(&module,argv[1],".")==MODULE_SUCCESS,"load actual module");
+      require(obs_init_module(module),"register actual native input");
+      {
+        Server a,b;
+        Source one("native-one",a.port),two("native-two",b.port);
+        a.accept_peer(); b.accept_peer();
+        a.send_frame(1,200); b.send_frame(1,80);
+        require(std::string(obs_source_get_id(one.source))=="overlay_studio_native_mirror_experiment","source registration identity");
+      }
+      obs_wait_for_destroy_queue();
+      obs_shutdown(); started=false;
+      std::cout<<"PASS: actual OBS "<<LIBOBS_API_MAJOR_VER<<"."<<LIBOBS_API_MINOR_VER<<"."<<LIBOBS_API_PATCH_VER<<" runtime loaded and native source sessions destroyed (headless)"<<std::endl;
+      return 0;
+    }
     obs_video_info video{};
     video.graphics_module=argv[2]; video.fps_num=30; video.fps_den=1;
     video.base_width=video.output_width=W; video.base_height=video.output_height=H;

@@ -1,0 +1,49 @@
+name: Native OBS 33.0.3 test kit
+on:
+  push:
+    branches: [nightly]
+    paths:
+      - 'experiments/presentation/**'
+      - '.github/workflows/native-mirror-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-test-kit:
+    if: github.ref == 'refs/heads/nightly'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: obsproject/obs-studio
+          ref: f2aa9ce69caa7239ef26660b5889de4f53d9880e
+          path: .obs33-src
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build against actual official OBS 33.0.3 x64 exports and load module
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          python experiments\presentation\windows\build-kit.py --obs-source .obs33-src --work "%RUNNER_TEMP%\native-mirror" --kit "%RUNNER_TEMP%\native-mirror-kit"
+          if errorlevel 1 exit /b 1
+      - name: Verify reversible installation in isolated official OBS distribution
+        shell: powershell
+        run: |
+          $root = Get-Content (Join-Path $env:RUNNER_TEMP 'native-mirror\obs-root.txt') -Raw
+          & experiments/presentation/windows/install-test.ps1 -Kit (Join-Path $env:RUNNER_TEMP 'native-mirror-kit') -ObsRoot $root
+      - name: Verify official Windows Electron sender output coordinates and alpha
+        shell: pwsh
+        run: node experiments/presentation/windows/sender-test.cjs "$env:RUNNER_TEMP/native-mirror-kit"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Overlay-Studio-Native-Mirror-OBS-33.0.3-x64-TestKit
+          path: ${{ runner.temp }}/native-mirror-kit/
+          if-no-files-found: error
+          retention-days: 7

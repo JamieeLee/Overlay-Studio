@@ -5,6 +5,7 @@
 constexpr uint32_t W=320,H=180;
 void require(bool condition,const char *message) { if(!condition) throw std::runtime_error(message); }
 struct Server {
+  [[maybe_unused]] SocketRuntime runtime;
   Connection listener,peer;
   uint16_t port=0;
   Server() {
@@ -12,7 +13,11 @@ struct Server {
     require(listener.fd!=invalid_socket,"listener socket");
     sockaddr_in addr{}; addr.sin_family=AF_INET; addr.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
     require(bind(listener.fd,reinterpret_cast<sockaddr*>(&addr),sizeof(addr))==0,"bind loopback");
+#ifdef _WIN32
+    int size=sizeof(addr);
+#else
     socklen_t size=sizeof(addr);
+#endif
     require(getsockname(listener.fd,reinterpret_cast<sockaddr*>(&addr),&size)==0,"local port");
     port=ntohs(addr.sin_port);
     require(listen(listener.fd,4)==0,"listen");
@@ -23,14 +28,23 @@ struct Server {
   void accept_peer() {
     close_peer();
     fd_set set; FD_ZERO(&set); FD_SET(listener.fd,&set); timeval wait{5,0};
-    require(select(listener.fd+1,&set,nullptr,nullptr,&wait)==1,"receiver did not connect");
+#ifdef _WIN32
+    constexpr int nfds=0;
+#else
+    const int nfds=listener.fd+1;
+#endif
+    require(select(nfds,&set,nullptr,nullptr,&wait)==1,"receiver did not connect");
     peer.fd=accept(listener.fd,nullptr,nullptr);
     require(peer.fd!=invalid_socket,"accept receiver");
   }
   void send_bytes(const std::vector<uint8_t>& bytes) {
     size_t offset=0;
     while(offset<bytes.size()) {
+#ifdef _WIN32
+      auto n=send(peer.fd,reinterpret_cast<const char*>(bytes.data()+offset),static_cast<int>(bytes.size()-offset),0);
+#else
       auto n=send(peer.fd,bytes.data()+offset,bytes.size()-offset,MSG_NOSIGNAL);
+#endif
       require(n>0,"send fixture");
       offset+=static_cast<size_t>(n);
     }
