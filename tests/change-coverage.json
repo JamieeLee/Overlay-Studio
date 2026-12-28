@@ -400,5 +400,17 @@
       "experiments/presentation/obs-smoke.cpp"
     ],
     "reason": "Raw attempt 94 compiled the actual libobs 32.1.0 source module, but the smoke CLI retained the now-deprecated optional obs_add_data_path API; remove that unused installed-SDK argument rather than suppress warnings. Strengthen disabled port assertion by first resuming visible frames after idle. Keep all other actual libobs render and lifecycle gates unchanged."
+  },
+  {
+    "id": "shared-texture-host-gpu-unavailable",
+    "kind": "behavior",
+    "areas": [
+      "B04",
+      "R01"
+    ],
+    "tests": [
+      "experiments/presentation/shared-texture-run.cjs"
+    ],
+    "reason": "Raw attempt 95 passed actual libobs 32.1.0 render/lifecycle, protocol, Windows source/paint and D3D11 helper compile, but hosted Chromium itself exited 3 with explicit fatal GPU process isn't usable. Classify only that observed host-unavailable signature or explicit diagnostic outcome; reject all other crashes, timeouts or missing/contradictory markers. No GPU import is claimed, mandatory software paint and actual libobs gates remain."
   }
 ]

@@ -8,6 +8,8 @@ B04 authorized isolated continuation: actual libobs SDK module now exists, one i
 
 **Logical 88 second retry:** raw attempt 94 ([run 52387084311](https://github.com/JamieeLee/Overlay-Studio/actions/runs/52387084311), 69d249a) compiled the native libobs 32.1 module against /usr/include/obs; smoke harness failed strict compile on unused deprecated obs_add_data_path. Remove optional path and strengthen active port-off assertion. Protocol passed; Windows skipped; no number consumed.
 
+**Logical 88 third retry:** raw attempt 95 ([run 52387299837](https://github.com/JamieeLee/Overlay-Studio/actions/runs/52387299837), ac5376d) passed native protocol/TLS; **actual libobs 32.1.0 pixel/alpha/lifecycle smoke PASSED** (job 162042689050, Mesa llvmpipe, both source instances destroyed). Windows source, 1080p actual software paint (61 callbacks, 1.72 ms average copy, 3.2% damage, 60 drops), and D3D11 helper compile passed, but Chromium accelerated GPU crashed before JS with exit 3 and exact GPU process unusable fatal. No GPU import proven. Wrap diagnostic with exact fatal classification, preserve other failures and mandatory render gates; retry 88 without consuming a number.
+
 # Native Live Sync paint boundary — isolated candidate, 2026-12-28
 
 **Verified baseline: logical Nightly 86**, exact commit `75560c8300088a0e14d16c1a444c7ad9e9879c69`, [run 51109458271](https://github.com/JamieeLee/Overlay-Studio/actions/runs/51109458271), raw attempt 90. Linux native wire job 157825619598 and Windows source, native Electron, NSIS and all four artifact jobs passed; installer 17568488212, integrity manifest 17570200732, QA fixtures 17568632970, version marker 17568973847. Seven-day retention (expires December 29). This is not physical OBS/DEFCON signoff.

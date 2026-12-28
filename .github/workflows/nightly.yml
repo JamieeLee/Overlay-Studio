@@ -28,6 +28,7 @@ jobs:
           g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread experiments/presentation/session-test.cpp -lz -o "$RUNNER_TEMP/presentation-session-test"
           "$RUNNER_TEMP/presentation-session-test"
           node experiments/presentation/delta-test.cjs
+          node experiments/presentation/shared-texture-run.cjs --self-test
   presentation-obs-sdk:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -114,7 +115,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx --no-install electron experiments/presentation/shared-texture.cjs "$RUNNER_TEMP/texture-probe.exe" | tee "$RUNNER_TEMP/shared-texture.log"
+          node experiments/presentation/shared-texture-run.cjs "$RUNNER_TEMP/texture-probe.exe" | tee "$RUNNER_TEMP/shared-texture.log"
           grep -E "^(PASS: accelerated shared texture static import experiment|UNAVAILABLE: accelerated shared texture import not proven on this host)$" "$RUNNER_TEMP/shared-texture.log"
       - run: npm run dist
       - name: Stage artifact and integrity manifest
