@@ -9,7 +9,7 @@ const os=require('node:os');
 const {randomUUID}=require('node:crypto');
 const {performance}=require('node:perf_hooks');
 const {inflateSync,crc32}=require('node:zlib');
-const {near,pixel,calibrate,LatestFrame,packet}=require('./frame.cjs');
+const {near,pixel,calibrate,LatestFrame,packet,paintBitmap}=require('./frame.cjs');
 const {loadArtwork,renderURL}=require('../../desktop/overlay-raster.cjs');
 const root=path.resolve(__dirname,'../..');
 const width=1920,height=1080;
@@ -36,14 +36,13 @@ async function createSurface(html){
  // Do not resize/stretch a smaller bitmap; the paint path below stays strict.
  win.setMinimumSize(width,height);win.setMaximumSize(width,height);
  win.setContentSize(width,height);
- const wc=win.webContents,slot=new LatestFrame(),metrics={paint:0,damagedPixels:0,copyMs:0},errors=[];
+ const wc=win.webContents,slot=new LatestFrame(),metrics={paint:0,empty:0,damagedPixels:0,copyMs:0},errors=[];
  const onPaint=(_event,dirty,image)=>{
   // Never call capturePage, export HTML or PNG encode in the mirror paint path.
   try{
-   const start=performance.now(),size=image.getSize(1);
-   if(size.width!==width||size.height!==height)throw Error('Unexpected paint size '+JSON.stringify(size));
-   const raw=image.toBitmap({scaleFactor:1});
-   slot.offer({width,height,raw,dirty,time:performance.now()});
+   const start=performance.now(),frame=paintBitmap(image,width,height);
+   if(!frame){metrics.empty++;return}
+   slot.offer({...frame,dirty,time:performance.now()});
    metrics.paint++;metrics.damagedPixels+=Math.max(0,dirty.width)*Math.max(0,dirty.height);metrics.copyMs+=performance.now()-start;
   }catch(error){errors.push(error)}
  };
@@ -170,6 +169,7 @@ async function run(){
   assert(checkPaint(newFrame.frame,newFrame.result,movedProbes));
   await live.close();surfaces.splice(surfaces.indexOf(live),1);
   await nextMatching(current,'Published art still independent after mirror closes',f=>checkPaint(f,newFrame.result,movedProbes));
+  console.log('Discarded empty native paint notifications: '+live.metrics.empty);
   console.log('PASS: actual Electron offscreen paint, clean native coordinates, partial alpha, real video, timer origin, latest-only backpressure, independent export/reopen and mirror closure. No OBS input or LAN proof.');
  }finally{
   for(const surface of surfaces.reverse())await surface.close();

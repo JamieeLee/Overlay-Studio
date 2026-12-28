@@ -11,6 +11,14 @@ function validate(frame){
   throw Error('Invalid full paint bitmap');
  return frame;
 }
+// Empty native paint notifications do not represent a bitmap. Never convert
+// them to frames, and never stretch a real, dimension-mismatched bitmap.
+function paintBitmap(image,width,height){
+ const size=image.getSize(1);
+ if(size.width===0&&size.height===0&&image.isEmpty())return null;
+ if(size.width!==width||size.height!==height)throw Error('Unexpected paint size '+JSON.stringify(size));
+ return validate({width,height,raw:image.toBitmap({scaleFactor:1})});
+}
 const formats=['bgra-premultiplied','rgba-premultiplied','bgra-straight','rgba-straight'];
 function pixel(frame,x,y,format){
  if(!formats.includes(format))throw Error('Unrecognized native bitmap format');
@@ -67,4 +75,4 @@ function packet(sequence,frame,format){
  [frame.width,frame.height,sequence,payload.length,checksum].forEach((n,i)=>header.writeUInt32BE(n,4+i*4));
  return {wire:Buffer.concat([header,payload]),checksum,rgba};
 }
-module.exports={validate,near,pixel,calibrate,straightRGBA,LatestFrame,packet};
+module.exports={validate,paintBitmap,near,pixel,calibrate,straightRGBA,LatestFrame,packet};

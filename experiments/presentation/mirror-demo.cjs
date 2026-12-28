@@ -4,7 +4,7 @@
 const {app,BrowserWindow,session}=require('electron');
 const net=require('node:net'),fs=require('node:fs/promises'),path=require('node:path');
 const {randomUUID}=require('node:crypto');
-const {calibrate,LatestFrame,packet}=require('./frame.cjs');
+const {calibrate,LatestFrame,packet,paintBitmap}=require('./frame.cjs');
 const {loadArtwork,renderURL}=require('../../desktop/overlay-raster.cjs');
 const W=1920,H=1080,port=Number(process.argv[2]||19987);
 if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid loopback port');
@@ -43,9 +43,7 @@ async function main(){
  wc.on('render-process-gone',(_event,d)=>fatal(Error('Renderer exited '+d.reason)));
  wc.on('paint',(_event,_dirty,image)=>{
   try{
-   const size=image.getSize(1);
-   if(size.width!==W||size.height!==H)throw Error('Unexpected native paint size '+JSON.stringify(size));
-   const frame={width:W,height:H,raw:image.toBitmap({scaleFactor:1})};
+   const frame=paintBitmap(image,W,H);if(!frame)return;
    if(!format){try{format=calibrate(frame,probes)}catch{return}}
    slot.offer(frame);
   }catch(error){fatal(error)}

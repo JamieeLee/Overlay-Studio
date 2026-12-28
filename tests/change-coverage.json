@@ -412,5 +412,18 @@
       "experiments/presentation/shared-texture-run.cjs"
     ],
     "reason": "Raw attempt 95 passed actual libobs 32.1.0 render/lifecycle, protocol, Windows source/paint and D3D11 helper compile, but hosted Chromium itself exited 3 with explicit fatal GPU process isn't usable. Classify only that observed host-unavailable signature or explicit diagnostic outcome; reject all other crashes, timeouts or missing/contradictory markers. No GPU import is claimed, mandatory software paint and actual libobs gates remain."
+  },
+  {
+    "id": "native-empty-paint-notification-retry",
+    "kind": "behavior",
+    "areas": [
+      "B04",
+      "R01"
+    ],
+    "tests": [
+      "experiments/presentation/frame-test.cjs",
+      "experiments/presentation/offscreen.cjs"
+    ],
+    "reason": "Raw 96 passed actual libobs/protocol but Windows software Electron emitted one true empty 0x0 NativeImage callback. Treat this as no frame, verify helper never converts or publishes it, and keep all exact 1920x1080 nonempty size, bitmap length, pixel, alpha, video, timer and export gates. A missing real paint still fails the deadline; do not stretch mismatched images."
   }
 ]

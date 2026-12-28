@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {inflateSync,crc32}=require('node:zlib');
-const {validate,calibrate,pixel,straightRGBA,LatestFrame,packet}=require('./frame.cjs');
+const {validate,paintBitmap,calibrate,pixel,straightRGBA,LatestFrame,packet}=require('./frame.cjs');
 const colors=[[255,0,0,255],[0,0,255,255],[128,64,32,128],[0,0,0,0]];
 const probes=colors.map((rgba,x)=>[x,0,rgba]);
 for(const format of ['bgra-premultiplied','rgba-premultiplied','bgra-straight','rgba-straight']){
@@ -22,6 +22,12 @@ for(const format of ['bgra-premultiplied','rgba-premultiplied','bgra-straight','
  assert.throws(()=>calibrate(frame,[[0,0,colors[0]]]),/uniquely/);
 }
 const a={width:1,height:1,raw:Buffer.alloc(4)},b={...a,raw:Buffer.from([1,2,3,4])};
+const emptyPaint={getSize:()=>({width:0,height:0}),isEmpty:()=>true,toBitmap:()=>{throw Error('must not convert empty paint')}};
+assert.equal(paintBitmap(emptyPaint,1920,1080),null);
+assert.throws(()=>paintBitmap({...emptyPaint,isEmpty:()=>false},1920,1080),/Unexpected paint size/);
+assert.throws(()=>paintBitmap({...emptyPaint,getSize:()=>({width:1024,height:720})},1920,1080),/Unexpected paint size/);
+assert.deepEqual(paintBitmap({getSize:()=>({width:1,height:1}),isEmpty:()=>false,toBitmap:()=>a.raw},1,1),a);
+assert.throws(()=>paintBitmap({getSize:()=>({width:1,height:1}),isEmpty:()=>false,toBitmap:()=>Buffer.alloc(0)},1,1),/Invalid full paint bitmap/);
 assert.throws(()=>validate({...a,width:3841}),/Invalid/);
 assert.throws(()=>validate({...a,raw:Buffer.alloc(3)}),/Invalid/);
 assert.throws(()=>pixel(a,-1,0,'bgra-straight'),/outside/);
