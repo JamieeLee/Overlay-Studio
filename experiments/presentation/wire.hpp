@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <sys/types.h>
 #include <cstdint>
@@ -44,12 +46,17 @@ static uint32_t be32(const uint8_t* b) {
 }
 // EOF only counts as clean when between complete frame headers.
 using Deadline = std::chrono::steady_clock::time_point;
-static bool read_exact(Socket fd, uint8_t* bytes, size_t n, Deadline deadline, bool allow_eof=false) {
+static bool read_exact(Socket fd, uint8_t* bytes, size_t n, Deadline deadline, bool allow_eof=false,const std::atomic<bool>* stopping=nullptr) {
   size_t offset=0;
   while(offset<n) {
+    if(stopping&&stopping->load()) throw std::runtime_error("frame receive cancelled");
     const auto remaining=std::chrono::duration_cast<std::chrono::microseconds>(deadline-std::chrono::steady_clock::now()).count();
     if(remaining<=0) throw std::runtime_error("frame receive deadline");
-    timeval wait{static_cast<long>(remaining/1000000),static_cast<long>(remaining%1000000)};
+    // Winsock shutdown from another thread does not reliably interrupt an
+    // in-progress select. Poll cancellation at most every 50 ms, without
+    // extending the absolute frame deadline or spinning on idle sockets.
+    const auto slice=stopping?std::min<int64_t>(remaining,50000):remaining;
+    timeval wait{static_cast<long>(slice/1000000),static_cast<long>(slice%1000000)};
   #ifdef _WIN32
     constexpr int nfds=0;
 #else
@@ -57,7 +64,10 @@ static bool read_exact(Socket fd, uint8_t* bytes, size_t n, Deadline deadline, b
     const int nfds=fd+1;
 #endif
     fd_set readable; FD_ZERO(&readable); FD_SET(fd,&readable);
-    if(select(nfds,&readable,nullptr,nullptr,&wait)<=0) throw std::runtime_error("frame receive deadline");
+    const int ready=select(nfds,&readable,nullptr,nullptr,&wait);
+    if(ready<0) throw std::runtime_error("frame receive select failed");
+    if(!ready) continue;
+    if(stopping&&stopping->load()) throw std::runtime_error("frame receive cancelled");
     auto got=recv(fd, reinterpret_cast<char*>(bytes+offset), static_cast<int>(n-offset), 0);
     if(got==0 && offset==0 && allow_eof) return false;
     if(got<=0) throw std::runtime_error("truncated frame or receive timeout");
@@ -69,10 +79,10 @@ struct Frame {
   uint32_t width=0,height=0,sequence=0,checksum=0;
   std::vector<uint8_t> rgba;
 };
-static bool receive_frame(Socket fd, uint32_t last, Frame& out) {
+static bool receive_frame(Socket fd, uint32_t last, Frame& out,const std::atomic<bool>* stopping=nullptr) {
   const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(3);
   std::array<uint8_t,header_size> header{};
-  if(!read_exact(fd,header.data(),header.size(),deadline,true)) return false;
+  if(!read_exact(fd,header.data(),header.size(),deadline,true,stopping)) return false;
   if(header[0]!='O'||header[1]!='S'||header[2]!='P'||header[3]!='1') throw std::runtime_error("bad magic");
   Frame candidate;
   candidate.width=be32(&header[4]); candidate.height=be32(&header[8]);
@@ -82,7 +92,7 @@ static bool receive_frame(Socket fd, uint32_t last, Frame& out) {
   const auto bytes=static_cast<uLong>(candidate.width)*candidate.height*4;
   if(!packed||packed>compressBound(bytes)) throw std::runtime_error("invalid compressed size");
   std::vector<uint8_t> compressed(packed);
-  read_exact(fd, compressed.data(), compressed.size(),deadline);
+  read_exact(fd, compressed.data(), compressed.size(),deadline,false,stopping);
   candidate.rgba.resize(bytes);
   uLongf decoded=bytes;
   uLong consumed=packed;

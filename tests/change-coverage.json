@@ -463,5 +463,17 @@
       "experiments/presentation/windows/pe-test.py"
     ],
     "reason": "Test kit run 52392233479 verified exact official OBS, Electron and zlib archives but dumpbin text export extraction did not recognize obs_startup. Read actual x64 PE export directory names directly with bounded offsets and regression, preserve exact DLL and required exported symbol gates. No module build claimed yet."
+  },
+  {
+    "id": "native-obs-winsock-cancel-retry",
+    "kind": "behavior",
+    "areas": [
+      "B04",
+      "R01"
+    ],
+    "tests": [
+      "experiments/presentation/session-test.cpp"
+    ],
+    "reason": "Exact OBS 33.0.3 Windows kit run 52392504538 compiled all native targets from 1,781 actual DLL exports but Windows stalled-header receiver failed bounded shutdown. Poll cancellation at 50 ms during read without extending the absolute deadline; retain existing one-second bound, explicitly enter stalled read before timing. No artifact until all gates pass."
   }
 ]

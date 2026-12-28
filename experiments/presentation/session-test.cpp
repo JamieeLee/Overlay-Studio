@@ -41,9 +41,13 @@ int main() {
     a.accept_peer();
     // Stall mid-header; worker destruction must cancel a live recv and join.
     a.send_bytes({'O','S'});
+    // Ensure the worker is waiting mid-frame, not just about to enter the read.
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     const auto start=std::chrono::steady_clock::now();
     one.reset(); two.reset();
-    require(std::chrono::steady_clock::now()-start<std::chrono::seconds(1),"bounded shutdown");
+    const auto elapsed=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-start);
+    std::cout<<"Receiver shutdown milliseconds: "<<elapsed.count()<<std::endl;
+    require(elapsed<std::chrono::seconds(1),"bounded shutdown");
     std::cout<<"PASS: independent native receiver sessions, latest ownership, reconnect, invalid input, idle, cancellation"<<std::endl;
     return 0;
   } catch(const std::exception& e) { std::cerr<<e.what()<<std::endl; return 1; }

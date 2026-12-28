@@ -84,7 +84,7 @@ class MirrorSession {
               uint32_t seq=0;
               while(!stopping) {
                 auto frame=std::make_shared<Frame>();
-                if(!receive_frame(connection.fd,seq,*frame)) break;
+                if(!receive_frame(connection.fd,seq,*frame,&stopping)) break;
                 if(frame->width!=width||frame->height!=height) break;
                 seq=frame->sequence;
                 std::lock_guard<std::mutex> lock(mutex);

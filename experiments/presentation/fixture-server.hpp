@@ -56,13 +56,13 @@ struct Server {
       if(x<w/3) { rgba[i]=red; rgba[i+3]=255; }
       else if(x<2*w/3) { rgba[i]=255; rgba[i+3]=128; }
     }
-    uLongf size=compressBound(rgba.size());
+    uLongf size=compressBound(static_cast<uLong>(rgba.size()));
     std::vector<uint8_t> bytes(header_size+size);
-    require(compress2(bytes.data()+header_size,&size,rgba.data(),rgba.size(),1)==Z_OK,"fixture compression");
+    require(compress2(bytes.data()+header_size,&size,rgba.data(),static_cast<uLong>(rgba.size()),1)==Z_OK,"fixture compression");
     bytes.resize(header_size+size);
     bytes[0]='O'; bytes[1]='S'; bytes[2]='P'; bytes[3]='1';
     const std::array<uint32_t,5> fields{w,h,seq,static_cast<uint32_t>(size),
-      static_cast<uint32_t>(crc32(0,rgba.data(),rgba.size()))^(invalid?1u:0u)};
+      static_cast<uint32_t>(crc32(0,rgba.data(),static_cast<uInt>(rgba.size())))^(invalid?1u:0u)};
     for(size_t i=0;i<fields.size();i++) for(size_t n=0;n<4;n++)
       bytes[4+i*4+n]=static_cast<uint8_t>(fields[i]>>(24-8*n));
     send_bytes(bytes);
